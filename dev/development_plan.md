@@ -26,7 +26,7 @@
 
 ### 阶段① 协议规格 + golden vectors —— ✅ 已完成
 
-- 在 `code/spec/` 逐模块写规格文档：identity / sync-evidence / p2p-messages / org / data-mgmt 五份；
+- 逐模块写规格文档：identity / sync-evidence / p2p-messages / org / data-mgmt 五份（现维护于 wiki [协议规格专区](../protocol/README.md)，与 code 仓库 spec 保持同步）；
 - 从旧 TS 实现反向提取 golden vectors（`code/spec/vectors/`，JSON：输入 → 预期输出/哈希/密文结构），解决 JS `JSON.stringify` 与 serde_json 的 key 序/数字格式差异这一最高优先级风险；
 - **验收（已达成）**：每个算法至少 3 组向量，TS 侧提取脚本跑通。
 
@@ -98,4 +98,4 @@
 - 旧 TS 侧冻结：只修 bug，不加新功能；
 - 每个阶段完成验收后再进下一阶段；
 - 内核 crate 不依赖 Tauri/Electron 任何 API，保证可独立测试；
-- 协议行为变更必须先改 `code/spec/` 规格与 golden vectors，再改实现。
+- 协议行为变更必须先改[协议规格](../protocol/README.md)与 golden vectors，再改实现。

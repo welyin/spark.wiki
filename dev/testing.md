@@ -38,7 +38,7 @@ cd code/desktop/src-tauri && cargo test --lib   # 命令层 *_inner 直调 + 市
 | C node-announce | 双向验签通过，verified 入池 |
 | D peer-exchange | 双向请求响应并入池 |
 
-实验发现的真实线级不一致仅版本协议一处（修 Rust 侧）；muxer 与公钥线形差异按迁移桥接破例收口，TS 其余协议面未动。细节与协议坑位记录见 `code/spec/p2p-messages.md`（含 gossipsub 配置、直连读帧、冷却计时等 11 条实现注意）。
+实验发现的真实线级不一致仅版本协议一处（修 Rust 侧）；muxer 与公钥线形差异按迁移桥接破例收口，TS 其余协议面未动。细节与协议坑位记录见 [protocol/p2p-messages.md](../protocol/p2p-messages.md)（含 gossipsub 配置、直连读帧、冷却计时等 11 条实现注意）。
 
 ## 4. renderer 单测（vitest）
 

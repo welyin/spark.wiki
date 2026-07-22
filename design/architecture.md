@@ -18,9 +18,8 @@
 
 ```
 code/
-  spec/              ← 协议规格 + golden vectors（字节级权威）
-    identity.md sync-evidence.md p2p-messages.md org.md data-mgmt.md
-    vectors/         ← identity.json / org.json / sync-evidence.json
+  spec/vectors/      ← golden vectors（identity/org/sync-evidence.json，cargo 测试消费）
+                       ※ 五份协议规格文档已迁至 wiki protocol/（字节级权威地位不变）
   core/              ← spark-core：纯 Rust 内核 crate（lib，不依赖任何壳层框架）
     src/identity/ storage/ schema/ sync/ evidence/ collection/
         org/ data-mgmt/ p2p/ kernel/
@@ -71,7 +70,7 @@ code/
 - 自动更新、托盘、对话框等壳层能力；
 - 任何业务规则（投票、微博等业务语义全部在插件层）。
 
-**纪律**：内核 crate 不依赖 Tauri/Electron 任何 API，保证可独立测试；协议行为一律以 `code/spec/` 为字节级权威。
+**纪律**：内核 crate 不依赖 Tauri/Electron 任何 API，保证可独立测试；协议行为一律以 wiki [协议规格专区](../protocol/README.md) 为字节级权威。
 
 ### 壳层职责（desktop）
 

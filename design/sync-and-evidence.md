@@ -1,6 +1,6 @@
 # 同步与存证设计
 
-> 本文档讲清设计思想与机制要点。**字节级权威**是 `code/spec/sync-evidence.md`（+ `data-mgmt.md`）与 `code/spec/vectors/` golden vectors——实现与本文不一致时以 spec 为准。所有哈希根基（canonical JSON 规则）也在 spec 中逐条固化，包括"嵌套对象字符串化""整数型 key 数值升序"等 JS 兼容语义，改写任何序列化行为前必须先读 spec。
+> 本文档讲清设计思想与机制要点。**字节级权威**是 [protocol/sync-evidence.md](../protocol/sync-evidence.md)（+ [data-mgmt.md](../protocol/data-mgmt.md)）与 golden vectors（code 仓库 `spec/vectors/`）——实现与本文不一致时以 spec 为准。所有哈希根基（canonical JSON 规则）也在 spec 中逐条固化，包括"嵌套对象字符串化""整数型 key 数值升序"等 JS 兼容语义，改写任何序列化行为前必须先读 spec。
 
 ## 为什么不用全局 LWW
 
@@ -45,7 +45,7 @@ V1 设计是"全局默认 LWW，插件可自定义回调"。LWW 在网络分区�
 
 ## 水位线与数据治理的交集
 
-数据治理（详见 spec `data-mgmt.md`）按三级执行：
+数据治理（详见 [protocol/data-mgmt.md](../protocol/data-mgmt.md)）按三级执行：
 
 - **L1 可自动清理**：lww tombstone、P2P 节点活跃记录、组织同步记账，90 天保留期，每日 tick；
 - **L2 治理/业务文档**：仅管理员手动清理，硬前提 = 管理员身份 + 已导出 + K 副本充足（副本不足禁止执行）；

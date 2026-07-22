@@ -85,7 +85,23 @@ await sdk.docs.defineCollection('weibo_posts', { syncStrategy: 'append-only' });
 - 权限控制在业务层实现（如 weibo-core：仅主管理员可发帖，全员可评论，均限 260 字）；
 - 防抵赖操作（投票、签名）先 `sdk.identity.sign()` 再写入，签名与公钥随文档存储供跨节点验签。
 
-## 7. 打包与签名
+## 7. 市场链路总览
+
+```
+打包(code/plugins) → 签名产物 → 上传 GitHub Release(workflow) → 市场服务(src-tauri) → 安装/升级/启停 → 使用
+```
+
+各环节落点：
+
+| 环节 | 位置 |
+| --- | --- |
+| 打包脚本 | `code/plugins/scripts/build-weibo-package.mjs`（`npm run build:weibo`） |
+| 本地发布产物 | `code/desktop/dist-market/plugins/<pluginId>/`（gitignored） |
+| 发布 workflow | `code/.github/workflows/release-plugin-weibo.yml` |
+| 市场服务（Rust） | `code/desktop/src-tauri/src/market/`（命令层 `commands/market.rs`） |
+| 前端适配层 | `code/desktop/src/api/index.ts` 的 `pluginMarket.*`（AppsPage 零改动） |
+
+## 8. 打包与签名
 
 ```bash
 cd code/plugins
@@ -105,7 +121,7 @@ npm run build:weibo          # 等价于 node scripts/build-weibo-package.mjs
 
 签名私钥按优先级取：`SPARK_PLUGIN_SIGNING_PRIVATE_KEY` 环境变量 → `<workspace>/.secrets/spark-update-signing-private-key.pem` → `<workspace>/desktop/.secrets/...`（旧仓库约定，只读沿用）。
 
-## 8. 发布（GitHub Release）
+## 9. 发布（GitHub Release）
 
 `code/.github/workflows/release-plugin-weibo.yml`：
 
@@ -113,7 +129,7 @@ npm run build:weibo          # 等价于 node scripts/build-weibo-package.mjs
 - 步骤：checkout → 打包签名（私钥来自仓库 secret `SPARK_PLUGIN_SIGNING_PRIVATE_KEY`）→ 重命名为 `spark-plugin-<id>-manifest.json/.sig/.pub.pem/-checksums.txt` → 上传 Release 资产；
 - 上传后远端清单地址即 `.../releases/latest/download/spark-plugin-weibo-core-manifest.json`（已写入 manifest 的 `package.updateManifestUrl`，指向 `welyin/spark`）。
 
-## 9. 安装 / 升级 / 启停
+## 10. 安装 / 升级 / 启停
 
 前端 AppsPage → `window.electronAPI.pluginMarket.*` → Tauri 命令 `plugin_market_{list, check_updates, install, upgrade, set_enabled}` → Rust 市场服务：
 
@@ -122,7 +138,9 @@ npm run build:weibo          # 等价于 node scripts/build-weibo-package.mjs
 3. 落状态：`grantedPermissions = 基础权限 ∪ (声明 ∩ 高级权限)`，存 `<app_data_dir>/plugin-market-state.json`；
 4. 启动对账：本地 bundle 验签通过 → 已安装；否则源码目录标记 `bundled-dev-source`。
 
-## 10. 发版 checklist
+端到端验证（file:// 真实产物 e2e，含 opt-in 命令）见 [测试体系](testing.md) §5。
+
+## 11. 发版 checklist
 
 插件版本号有**三处**需同步：
 
@@ -134,7 +152,7 @@ npm run build:weibo          # 等价于 node scripts/build-weibo-package.mjs
 
 > 密钥提醒：市场内置公钥与本机 `.secrets` 私钥暂不对应，本地验证安装需注入 `SPARK_PLUGIN_UPDATE_PUBLIC_KEY_PEM`（取 `update-manifest.pub.pem` 内容）。正式发布前统一密钥对。
 
-## 11. 最小开发清单
+## 12. 最小开发清单
 
 1. 定义 manifest（id、domain、version、entryView、所需高级权限 permissions）；
 2. 创建 `plugins/<id>/index.ts` 入口并 `registerPluginView`；
