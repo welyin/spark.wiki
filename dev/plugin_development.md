@@ -1,6 +1,6 @@
 # 插件开发指南
 
-> 面向新 monorepo（[welyin/spark](https://github.com/welyin/spark)）的插件开发指南。设计背景见 [插件体系](../design/plugin_system.md)；同步策略语义见 [同步与存证](../design/sync-and-evidence.md)。
+> 面向新 monorepo（[welyin/spark](https://github.com/welyin/spark)）的插件开发指南。设计背景见 [插件体系](plugin_system)；同步策略语义见 [同步与存证](sync-and-evidence)。
 
 ## 1. 目标与原则
 
@@ -11,7 +11,7 @@
 
 ## 2. 目录结构与注册
 
-插件源码在 `code/plugins/<id>/`（与 `code/desktop/` 平级），以 weibo-core 为例：
+插件源码在 `code/plugins/<id>/`（与 `code/app/` 平级），以 weibo-core 为例：
 
 ```
 plugins/weibo-core/
@@ -26,7 +26,7 @@ plugins/weibo-core/
 
 ```typescript
 // plugins/weibo-core/index.ts
-import { registerPluginView } from '../../desktop/src/plugin-view-registry';
+import { registerPluginView } from '../../app/src/plugin-view-registry';
 import WeiboCoreView from './WeiboCoreView.vue';
 import { WEIBO_CORE_PLUGIN_MANIFEST } from './manifest';
 
@@ -37,9 +37,9 @@ registerPluginView(
 );
 ```
 
-desktop 的 `src/plugin-loader.ts` 用 Vite `import.meta.glob('../../plugins/*/index.ts')` 扫描全部插件入口，入口被 import 即完成注册。**新增插件只需创建目录与入口文件，无需修改内核。**
+app 的 `src/plugin-loader.ts` 用 Vite `import.meta.glob('../../plugins/*/index.ts')` 扫描全部插件入口，入口被 import 即完成注册。**新增插件只需创建目录与入口文件，无需修改内核。**
 
-> 注意：当前为编译期注册——运行时安装的远端插件包只改变市场状态与授权，不会带来新视图。动态加载是已知差距，见 [插件体系·现行为 vs 设计目标](../design/plugin_system.md)。
+> 注意：当前为编译期注册——运行时安装的远端插件包只改变市场状态与授权，不会带来新视图。动态加载是已知差距，见 [插件体系·现行为 vs 设计目标](plugin_system)。
 
 ## 3. SDK 接口
 
@@ -96,10 +96,10 @@ await sdk.docs.defineCollection('weibo_posts', { syncStrategy: 'append-only' });
 | 环节 | 位置 |
 | --- | --- |
 | 打包脚本 | `code/plugins/scripts/build-weibo-package.mjs`（`npm run build:weibo`） |
-| 本地发布产物 | `code/desktop/dist-market/plugins/<pluginId>/`（gitignored） |
+| 本地发布产物 | `code/app/dist-market/plugins/<pluginId>/`（gitignored） |
 | 发布 workflow | `code/.github/workflows/release-plugin-weibo.yml` |
-| 市场服务（Rust） | `code/desktop/src-tauri/src/market/`（命令层 `commands/market.rs`） |
-| 前端适配层 | `code/desktop/src/api/index.ts` 的 `pluginMarket.*`（AppsPage 零改动） |
+| 市场服务（Rust） | `code/app/src-tauri/src/market/`（命令层 `commands/market.rs`） |
+| 前端适配层 | `code/app/src/api/index.ts` 的 `pluginMarket.*`（AppsPage 零改动） |
 
 ## 8. 打包与签名
 
@@ -108,10 +108,10 @@ cd code/plugins
 npm run build:weibo          # 等价于 node scripts/build-weibo-package.mjs
 # 常用参数：--pluginId weibo-core --version 0.2.0 \
 #           --repository owner/repo --releaseTag v0.2.0 \
-#           --outputDir desktop/dist-market/plugins/weibo-core
+#           --outputDir app/dist-market/plugins/weibo-core
 ```
 
-产物（输出到 `desktop/dist-market/plugins/weibo-core/`，gitignored）：
+产物（输出到 `app/dist-market/plugins/weibo-core/`，gitignored）：
 
 - `spark-plugin-weibo-core-<version>.spkg` —— JSON 包 `{pluginId, domain, version, files:[{path, sha256, size, contentBase64}]}`；
 - `update-manifest.json` —— 更新清单（未传 repository/releaseTag 时资产 URL 为 `file://` 本地路径）；
@@ -138,15 +138,15 @@ npm run build:weibo          # 等价于 node scripts/build-weibo-package.mjs
 3. 落状态：`grantedPermissions = 基础权限 ∪ (声明 ∩ 高级权限)`，存 `<app_data_dir>/plugin-market-state.json`；
 4. 启动对账：本地 bundle 验签通过 → 已安装；否则源码目录标记 `bundled-dev-source`。
 
-端到端验证（file:// 真实产物 e2e，含 opt-in 命令）见 [测试体系](testing.md) §5。
+端到端验证（file:// 真实产物 e2e，含 opt-in 命令）见 [测试体系](testing) §5。
 
 ## 11. 发版 checklist
 
 插件版本号有**三处**需同步：
 
 1. `plugins/weibo-core/manifest.ts` 的 `version` 与 `package.packageName`；
-2. `desktop/src-tauri/src/market/catalog.rs` 的目录条目（`version` / `package.*`）；
-3. `desktop/src/api/index.ts` 的 `PLUGIN_CATALOG`（vendored 静态目录）。
+2. `app/src-tauri/src/market/catalog.rs` 的目录条目（`version` / `package.*`）；
+3. `app/src/api/index.ts` 的 `PLUGIN_CATALOG`（vendored 静态目录）。
 
 随后 `npm run build:weibo -- --version <x.y.z>` 打包，发 Release 触发 workflow 上传。
 
@@ -160,4 +160,4 @@ npm run build:weibo          # 等价于 node scripts/build-weibo-package.mjs
 4. `sdk.runtime.listMineOrganizations()` 选择组织上下文；
 5. `sdk.docs.defineCollection` 声明每个集合的 syncStrategy，再经 `sdk.docs` 读写并附带 `orgId`；
 6. 本地草稿类数据加 `__sync` 不同步声明；
-7. 单测放 `desktop/src/tests/plugins/`（参考 `weibo-core.service.test.ts`）。
+7. 单测放 `app/src/tests/plugins/`（参考 `weibo-core.service.test.ts`）。

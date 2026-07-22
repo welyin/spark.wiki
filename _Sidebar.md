@@ -4,22 +4,22 @@
 
 ### 设计文档
 
-- [整体架构](design/architecture.md)
-- [同步与存证](design/sync-and-evidence.md)
-- [组织与网络](design/organization.md)
-- [插件体系](design/plugin_system.md)
+- [整体架构](architecture)
+- [同步与存证](sync-and-evidence)
+- [组织与网络](organization)
+- [插件体系](plugin_system)
 
 ### 协议规格
 
-- [规格专区总览](protocol/README.md)
-- [identity](protocol/identity.md)
-- [sync-evidence](protocol/sync-evidence.md)
-- [p2p-messages](protocol/p2p-messages.md)
-- [org](protocol/org.md)
-- [data-mgmt](protocol/data-mgmt.md)
+- [协议规格专区](协议规格)
+- [identity](identity)
+- [sync-evidence](sync-evidence)
+- [p2p-messages](p2p-messages)
+- [org](org)
+- [data-mgmt](data-mgmt)
 
 ### 开发与计划
 
-- [开发计划](dev/development_plan.md)
-- [插件开发指南](dev/plugin_development.md)
-- [测试体系](dev/testing.md)
+- [开发计划](development_plan)
+- [插件开发指南](plugin_development)
+- [测试体系](testing)

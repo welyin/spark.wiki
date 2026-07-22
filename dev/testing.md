@@ -24,7 +24,7 @@ cd code/core && cargo test          # 282 个测试，当前全绿
 桌面壳层：
 
 ```bash
-cd code/desktop/src-tauri && cargo test --lib   # 命令层 *_inner 直调 + 市场服务
+cd code/app/src-tauri && cargo test --lib   # 命令层 *_inner 直调 + 市场服务
 ```
 
 ## 3. Rust↔TS 双端互通实验（阶段②收官，PASS）
@@ -38,12 +38,12 @@ cd code/desktop/src-tauri && cargo test --lib   # 命令层 *_inner 直调 + 市
 | C node-announce | 双向验签通过，verified 入池 |
 | D peer-exchange | 双向请求响应并入池 |
 
-实验发现的真实线级不一致仅版本协议一处（修 Rust 侧）；muxer 与公钥线形差异按迁移桥接破例收口，TS 其余协议面未动。细节与协议坑位记录见 [protocol/p2p-messages.md](../protocol/p2p-messages.md)（含 gossipsub 配置、直连读帧、冷却计时等 11 条实现注意）。
+实验发现的真实线级不一致仅版本协议一处（修 Rust 侧）；muxer 与公钥线形差异按迁移桥接破例收口，TS 其余协议面未动。细节与协议坑位记录见 [protocol/p2p-messages.md](p2p-messages)（含 gossipsub 配置、直连读帧、冷却计时等 11 条实现注意）。
 
 ## 4. renderer 单测（vitest）
 
 ```bash
-cd code/desktop && npm run test:unit   # 3 个文件 14 例，当前全绿
+cd code/app && npm run test:unit   # 3 个文件 14 例，当前全绿
 ```
 
 覆盖 invoke 适配层（`plugin-sdk-browser.test.ts`：域解析、权限透传、错误形状）与 weibo 插件业务（权限：仅主管理员发帖；260 字上限；评论回复结构；orgId 维度同步回归）。
@@ -55,7 +55,7 @@ cd code/desktop && npm run test:unit   # 3 个文件 14 例，当前全绿
 cd code/plugins && npm run build:weibo
 
 # 2) 市场服务单测 + 真实产物 e2e（opt-in）
-cd ../desktop/src-tauri
+cd ../app/src-tauri
 cargo test --lib
 SPARK_MARKET_E2E_RELEASE_DIR=$PWD/../dist-market/plugins \
 SPARK_MARKET_E2E_PUBLIC_KEY_PEM="$(cat ../dist-market/plugins/weibo-core/update-manifest.pub.pem)" \

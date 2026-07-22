@@ -1,6 +1,6 @@
 # 组织与网络设计
 
-> 本文档覆盖身份体系、组织模型、加入流程、K 副本与覆盖网恢复。字节级权威：[protocol/identity.md](../protocol/identity.md)、[protocol/org.md](../protocol/org.md)、[protocol/p2p-messages.md](../protocol/p2p-messages.md)。
+> 本文档覆盖身份体系、组织模型、加入流程、K 副本与覆盖网恢复。字节级权威：[protocol/identity.md](identity)、[protocol/org.md](org)、[protocol/p2p-messages.md](p2p-messages)。
 
 ## 组织域：系统的空间容器
 

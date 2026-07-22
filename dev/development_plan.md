@@ -26,7 +26,7 @@
 
 ### 阶段① 协议规格 + golden vectors —— ✅ 已完成
 
-- 逐模块写规格文档：identity / sync-evidence / p2p-messages / org / data-mgmt 五份（现维护于 wiki [协议规格专区](../protocol/README.md)，与 code 仓库 spec 保持同步）；
+- 逐模块写规格文档：identity / sync-evidence / p2p-messages / org / data-mgmt 五份（现维护于 wiki [协议规格专区](协议规格)，与 code 仓库 spec 保持同步）；
 - 从旧 TS 实现反向提取 golden vectors（`code/spec/vectors/`，JSON：输入 → 预期输出/哈希/密文结构），解决 JS `JSON.stringify` 与 serde_json 的 key 序/数字格式差异这一最高优先级风险；
 - **验收（已达成）**：每个算法至少 3 组向量，TS 侧提取脚本跑通。
 
@@ -36,17 +36,18 @@
 - 每模块对 golden vectors 逐字节验收；
 - P2P 直接上 yamux（rust-libp2p 已弃 mplex，无互通包袱——TS 版将被替换）；
 - 改造 p2p-lab 做 Rust↔TS 双端互通实验（`code/core/examples/lab_node.rs`，stdio JSON 行驱动）；
-- **验收（已达成）**：282 个 Rust 测试全绿；双端互通四场景 PASS（A 互连 + gossipsub 互见 + 版本探测双向 / B 双向签名 update / C node-announce 双向验签 / D peer-exchange 双向）——详见 [测试体系](testing.md)。
+- **验收（已达成）**：282 个 Rust 测试全绿；双端互通四场景 PASS（A 互连 + gossipsub 互见 + 版本探测双向 / B 双向签名 update / C node-announce 双向验签 / D peer-exchange 双向）——详见 [测试体系](testing)。
 
 ### 阶段③ Tauri PC 壳切换 —— ✅ 开发完成（收尾中）
 
-- 新建 Tauri 2.x 工程（`code/desktop/`），命令层 54 个 `#[tauri::command]` 内嵌 spark-core，每个命令是"锁定内核、调同步 API、错误文案对齐 TS"的薄壳；
+- 新建 Tauri 2.x 工程（`code/app/`），命令层 54 个 `#[tauri::command]` 内嵌 spark-core，每个命令是"锁定内核、调同步 API、错误文案对齐 TS"的薄壳；
 - renderer 复用旧 Vue3 + Element Plus UI，`src/api/index.ts` invoke 适配层保持 `window.electronAPI` 签名不变，页面零改动；
 - 插件市场 Rust 服务落地，`file://` 安装链路端到端验证通过；`accept_invite` 双 kernel 对跑验证通过；
-- **验收（进行中）**：PC 端完整功能可用、新旧实例互连同步正常。剩余：GUI 全量人工验证（清单见 [测试体系](testing.md)）通过后删除旧 TS 主进程，旧 `desktop/` 仓库退役。
+- **验收（进行中）**：PC 端完整功能可用、新旧实例互连同步正常。剩余：GUI 全量人工验证（清单见 [测试体系](testing)）通过后删除旧 TS 主进程，旧 `desktop/` 仓库退役。
 
 ### 阶段④ Tauri 移动壳 —— ⬜ 待启动
 
+- 与 PC 共用同一 Tauri 工程 `code/app/`：在 app 内 `tauri android init` 初始化 Android 目标，不再单设 `mobile/` 目录；
 - Android 先行：存储后端（SQLite）、P2P 前台服务、邀请码扫码加入；
 - iOS 随后：后台约束适配——iOS 后台会被挂起，**手机不计入 K 副本**，轻客户端定位，在线时同步，家庭台式机承担常驻副本；
 - **验收**：手机可注册 / 加入组织 / 查看与提交数据。
@@ -70,7 +71,7 @@
 | 事项 | 现状 | 决策点 / 触发条件 |
 | --- | --- | --- |
 | 插件签名密钥对统一 | 市场服务内置公钥与本机 `.secrets` 签名私钥**不对应**；本地验证需经 `SPARK_PLUGIN_UPDATE_PUBLIC_KEY_PEM` 注入 | 正式发布前统一密钥对并更新内置公钥 |
-| 插件动态加载 | 未做。现行为 = 编译期视图注册（`import.meta.glob`）+ 市场状态/授权管理；安装远端插件不会带来新视图 | 投票插件开发前评估是否引入运行时视图加载（见 [插件体系](../design/plugin_system.md)） |
+| 插件动态加载 | 未做。现行为 = 编译期视图注册（`import.meta.glob`）+ 市场状态/授权管理；安装远端插件不会带来新视图 | 投票插件开发前评估是否引入运行时视图加载（见 [插件体系](plugin_system)） |
 | 权限强制粒度 | tab 模式沿用旧语义：高级权限在安装时授权并落库，运行时按安装状态校验 | 沙箱化（独立 WebView/iframe 隔离）随动态加载一并评估 |
 | TS 主进程删除 | `desktop/`（Electron+TS）冻结只读，等 GUI 人工验证通过 | 验证清单全过后删除 TS 主进程、旧仓库退役 |
 | 存证导出包 + 独立核验工具 | 未实现，北极星硬性前置 | 阶段⑤交付，随投票插件一并验收 |
@@ -98,4 +99,4 @@
 - 旧 TS 侧冻结：只修 bug，不加新功能；
 - 每个阶段完成验收后再进下一阶段；
 - 内核 crate 不依赖 Tauri/Electron 任何 API，保证可独立测试；
-- 协议行为变更必须先改[协议规格](../protocol/README.md)与 golden vectors，再改实现。
+- 协议行为变更必须先改[协议规格](协议规格)与 golden vectors，再改实现。

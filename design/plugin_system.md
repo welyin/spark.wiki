@@ -1,6 +1,6 @@
 # 插件体系设计
 
-> 内核不包含任何业务逻辑，所有业务功能均以插件形式存在。本文档描述插件模型、SDK、权限、打包签名与市场信任链，并诚实标注"现行为 vs 设计目标"的差距。开发操作细节见 [插件开发指南](../dev/plugin_development.md)。
+> 内核不包含任何业务逻辑，所有业务功能均以插件形式存在。本文档描述插件模型、SDK、权限、打包签名与市场信任链，并诚实标注"现行为 vs 设计目标"的差距。开发操作细节见 [插件开发指南](plugin_development)。
 
 ## 核心定位
 
@@ -32,7 +32,7 @@ export const WEIBO_CORE_PLUGIN_MANIFEST = {
 
 ## 统一 SDK
 
-插件仅能通过统一 SDK 对象调用系统能力（`code/desktop/src/plugin-sdk-browser.ts`，`initializePluginSDK()` 获取实例）。设计目标的六个能力模块与当前实现对照：
+插件仅能通过统一 SDK 对象调用系统能力（`code/app/src/plugin-sdk-browser.ts`，`initializePluginSDK()` 获取实例）。设计目标的六个能力模块与当前实现对照：
 
 | SDK 模块 | 核心接口 | 当前实现 |
 | --- | --- | --- |
@@ -68,7 +68,7 @@ export const WEIBO_CORE_PLUGIN_MANIFEST = {
 
 ## 市场信任链（Rust 市场服务）
 
-市场服务（`code/desktop/src-tauri/src/market/`）对齐主程序 updater 的信任模型：
+市场服务（`code/app/src-tauri/src/market/`）对齐主程序 updater 的信任模型：
 
 1. **清单解析优先级**：本地 `dist-market/plugins/<id>/`（清单 + 签名齐备）优先 → 否则目录声明的远端 URL；`file://` 与绝对路径按本地文件读；`http://` 一律拒绝；其余按 https 下载（系统信任库）；
 2. **验签**：先验 `update-manifest.sig`（Ed25519 detached，复用内核 `verify_ed25519_signature` 原语），再下载插件包逐文件校验 sha256 与 size；
@@ -76,7 +76,7 @@ export const WEIBO_CORE_PLUGIN_MANIFEST = {
 4. **安装落库**：`grantedPermissions = 基础权限 ∪ (声明 ∩ 高级权限)`，状态存 `plugin-market-state.json`；
 5. **启动对账（reconcile）**：本地 bundle 验签通过 → 已安装；否则插件源码目录（含 manifest）→ 标记 `bundled-dev-source`。
 
-> ⚠️ 已知待办：当前内置公钥与本机 `.secrets` 签名私钥**不对应**，本地验证需经环境变量注入信任钥；正式发布前须统一密钥对并更新内置公钥（见 [开发计划·遗留决策点](../dev/development_plan.md)）。
+> ⚠️ 已知待办：当前内置公钥与本机 `.secrets` 签名私钥**不对应**，本地验证需经环境变量注入信任钥；正式发布前须统一密钥对并更新内置公钥（见 [开发计划·遗留决策点](development_plan)）。
 
 ## 现行为 vs 设计目标
 

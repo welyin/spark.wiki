@@ -4,7 +4,7 @@
 > peer-exchange / org-recovery / org-share-sync / org-pull-sync / overlay-peer-store /
 > peer-activity-store / stream-utils / peer-targets / constants）与 `desktop/src/main/db/collection.ts`。
 > Rust 实现必须逐字节对齐签名/哈希输入构造；行号对应 TS 源码，便于复核。
-> 组织层语义（邀请码、nodeInfoClaim、K 副本口径）见 [org.md](org.md)。
+> 组织层语义（邀请码、nodeInfoClaim、K 副本口径）见 [org.md](org)。
 
 ## 1. 网络栈与监听
 
@@ -113,7 +113,7 @@ meta 由 `generateUpdatedMeta` 生成（db/sync.ts:38-46）：`vv[nodeId] += 1`�
    调 `applyRemoteUpdate` 落库；若带 `evidenceHeadHash` 且与本地存证头不一致，仅告警不丢弃（:74-90）
 4. `history-response`：同样落库（meta 缺省归一 null）。**注意：当前代码库没有任何 history-response
    的发送方，也不存在 history-request 消息类型**——该分支仅为入站兼容保留（:92-101）
-5. `org-share`：交 OrgShareSyncService.applyIncomingOrgShare（见 [org.md](org.md) §8）；接受且有 syncId 时
+5. `org-share`：交 OrgShareSyncService.applyIncomingOrgShare（见 [org.md](org) §8）；接受且有 syncId 时
    经 `broadcast('spark-sync', { type:'org-share-ack', domain:'system', payload: ackPayload })` 回发 ack（:103-118）
 6. `org-share-ack`：按 `payload.syncId` 唤醒发送方等待器（只匹配 syncId，不校验 receiverRootId，:120-132）
 
@@ -124,8 +124,8 @@ meta 由 `generateUpdatedMeta` 生成（db/sync.ts:38-46）：`vv[nodeId] += 1`�
   payload = {
     targetRootId: string,           // 64 hex
     syncId: string,                 // 12 字节随机 → 24 hex（org-share-sync.ts:391）
-    organization: <组织记录或快照，两种线形并存，见 [org.md](org.md) §4.5>,
-    pluginDocs: PluginDocSyncItem[], // 见 [org.md](org.md) §11
+    organization: <组织记录或快照，两种线形并存，见 [org.md](org) §4.5>,
+    pluginDocs: PluginDocSyncItem[], // 见 [org.md](org) §11
     nodeInfo: { peerId?: string, addresses: string[] }   // 目标节点地址回显
   }
   ```
@@ -243,7 +243,7 @@ token      = sha256hex(`${orgId}:${recoverySecret}:${timeBucket}`)
 1. 读请求超时 3000ms；type/token 校验（token 必须匹配 `^[0-9a-f]{64}$`），不符回 `ok:false`
 2. 同一请求方服务间隔 ≥ 30s（`RECOVERY_QUERY_MIN_INTERVAL_MS`，constants.ts:135），命中回 `ok:false, reason:"rate-limited"`
 3. want 归一：缺省/非法 → 8，上限 8（`RECOVERY_QUERY_WANT`，constants.ts:130）
-4. 命中：遍历本机恢复视图（当前身份为成员的组织，见 [org.md](org.md) §10），
+4. 命中：遍历本机恢复视图（当前身份为成员的组织，见 [org.md](org) §10），
    token ∈ activeRecoveryTokens 即返回该组织 `memberNodeInfos` 前 want 条（仅含有地址的成员）
 5. 未命中且 `min(max(0,ttl), RECOVERY_TTL=2) > 0`：向**除请求方外**的已连接邻居取前 2 个，
    以 `ttl-1` 转发查询，结果按 peerId 去重合并地址后截断到 want；ttl≤0 回空
@@ -265,7 +265,7 @@ token      = sha256hex(`${orgId}:${recoverySecret}:${timeBucket}`)
 - 请求：`{"type":"org-share","payload":<§3.5 的 org-share payload>}`
 - 成功响应：`{"ok":true,"syncId":...,"orgId":...,"receiverRootId":...}`
 - 失败响应：`{"ok":false,"reason":<string>}`（含 'empty or invalid json' / 'invalid type' / 'not accepted' / 异常文本）
-- 响应侧读超时 4000ms；接收语义（targetRootId 匹配、成员包含校验、合并落库）见 [org.md](org.md) §8
+- 响应侧读超时 4000ms；接收语义（targetRootId 匹配、成员包含校验、合并落库）见 [org.md](org) §8
 - 请求侧 `tryDirectOrgShare`（org-share-sync.ts:320-382）：逐个拨号目标地址（buildDialTargets），
   读响应超时 4000ms；`ok && syncId 匹配` 即视为送达（等价于收到 ack），随后写 org-sync-state（§11）
 
@@ -277,7 +277,7 @@ token      = sha256hex(`${orgId}:${recoverySecret}:${timeBucket}`)
   ```
 - 响应：`{"ok":bool,"type":"org-pull-list-response","organizations":[{"orgId":string,"sync":<versions>}],"reason"?:string}`
   - 缺 requesterRootId → `ok:false, reason:"missing-requester-root"`
-  - 仅列出通过成员校验的组织（见 [org.md](org.md) §9.2），`sync` 为该组织 `record.sync.versions`
+  - 仅列出通过成员校验的组织（见 [org.md](org) §9.2），`sync` 为该组织 `record.sync.versions`
 - **nodeInfoClaim 处理顺序**（org-pull-sync.ts:162-198）：先判定 requesterRootId 是否为本地任一组织成员，
   是才处理 claim（claim 可能 bump 版本），处理后**重新读取全部组织记录**再生成响应列表
 
@@ -286,7 +286,7 @@ token      = sha256hex(`${orgId}:${recoverySecret}:${timeBucket}`)
 - 请求：`{"type":"org-pull-org","payload":{"requesterRootId":...,"requesterPeerId"?:...,"orgId":...}}`
 - 响应：`{"ok":bool,"type":"org-pull-org-response","orgId":...,"status"?:'member'|'removed',"organization"?:<快照>,"pluginDocs"?:[...],"reason"?:string}`
   - 组织不存在 → `ok:true, status:'removed', reason:'org-not-found'`
-  - 成员校验失败 → `ok:true, status:'removed', reason:'not-member'|'peer-mismatch'`（**与真删除不可区分**，见 [org.md](org.md) §9.4）
+  - 成员校验失败 → `ok:true, status:'removed', reason:'not-member'|'peer-mismatch'`（**与真删除不可区分**，见 [org.md](org) §9.4）
   - 成功 → `status:'member'` + `normalizeIncomingSnapshot(record)` 重建的快照 + pluginDocs
 - 请求侧读响应超时 4000ms，逐个地址尝试直到拿到可解析响应（org-pull-sync.ts:243-272）
 
@@ -354,7 +354,7 @@ token      = sha256hex(`${orgId}:${recoverySecret}:${timeBucket}`)
   1. 覆盖网维护（§10.1 拨号目标 + §7 peer-exchange + §5.4 周期通告）
   2. 组织候选拨号：按活跃度打分排序，每 tick 最多新拨 3 个
   3. 反熵拉取：从最多 2 个已连接候选执行 org-pull（捎带自签 nodeInfoClaim）
-  4. 管理员补副本（见 [org.md](org.md) §12）
+  4. 管理员补副本（见 [org.md](org) §12）
   5. org-recovery 触发判定（§8.4）
 - 登录引导 `bootstrapOrganizationNetworkOnLogin`（p2p-node.ts:252-293，由解锁 IPC 触发 ipc/identity.ts:22）：
   先覆盖网维护，再按打分遍历全部组织候选：连接 → org-pull（捎带 nodeInfoClaim）
@@ -370,7 +370,7 @@ token      = sha256hex(`${orgId}:${recoverySecret}:${timeBucket}`)
    由此 share 路径的 stale 检查（:396，`isOrganizationSyncStale(previousState.versions, snapshot.sync)`）
    传入的 incoming 是外壳对象，`summaryVersion` 等字段全为 undefined，四个比较恒 false →
    **只要存在历史 sync-state，后续对该 peer 的 org-share 推送恒被 "skip stale sync" 跳过**；
-   且 overview 的 coversCurrent 对污染记录恒为 true（见 [org.md](org.md) §12.3 的影响）
+   且 overview 的 coversCurrent 对污染记录恒为 true（见 [org.md](org) §12.3 的影响）
 3. **org-share 推送与 org-pull 响应的 organization 线形不同**：推送发的是**原始 OrganizationRecord**
    （service 传入的记录带 `sync` 字段，org-share-sync.ts:393 原样上线），pull 响应发的是
    `normalizeIncomingSnapshot` **重建的快照**（org-pull-sync.ts:232）。接收方两种都能吃

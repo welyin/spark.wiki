@@ -3,8 +3,8 @@
 > 来源：反向提取自 `desktop/src/main/organization/`（invite / node-info-claim / service / sync /
 > transaction-store / types）与 `desktop/src/main/p2p/`（org-share-sync / org-pull-sync /
 > org-recovery / org-share-snapshot / plugin-org-sync / p2p-node）、`desktop/src/main/bootstrap.ts`。
-> 网络层消息格式（信封签名、直连协议帧、node-announce、邻居池）见 [p2p-messages.md](p2p-messages.md)；
-> rootId/公钥派生见 [identity.md](identity.md)。
+> 网络层消息格式（信封签名、直连协议帧、node-announce、邻居池）见 [p2p-messages.md](p2p-messages)；
+> rootId/公钥派生见 [identity.md](identity)。
 
 ## 1. 身份锚点
 
@@ -242,7 +242,7 @@ createdAt/createdBy/updatedAt/members/sync，sync.ts:26-48）——`recoverySecr
 
 ## 8. org-sync-state 记账
 
-见 [p2p-messages.md](p2p-messages.md) §11。org.md 侧补充：K 副本概览（§12）是该记录的唯一消费者；
+见 [p2p-messages.md](p2p-messages) §11。org.md 侧补充：K 副本概览（§12）是该记录的唯一消费者；
 admin 补副本推送（§12.4）与"是否跳过推送"判定（§7.2）也读它。
 
 ## 9. org-pull 拉取/对账流程（org-pull-sync.ts:298-467）
@@ -272,12 +272,12 @@ admin 补副本推送（§12.4）与"是否跳过推送"判定（§7.2）也读�
 
 ## 10. org-recovery 流程
 
-- token 算法与协议帧见 [p2p-messages.md](p2p-messages.md) §8
+- token 算法与协议帧见 [p2p-messages.md](p2p-messages) §8
 - 恢复视图 `getRecoveryView`（service.ts:158-197）：当前用户为成员的每个组织一条
   `{ orgId, recoverySecret, memberNodeInfos }`（仅含 addresses 非空的成员 nodeInfo）
 - 存量组织缺 recoverySecret 时由 **admin 惰性补齐**（随机 64 hex，bump updatedAt 后落库，
   经反熵扩散；非成员角色本轮跳过等待 gossip，service.ts:173-186）
-- 触发与拨号口径见 [p2p-messages.md](p2p-messages.md) §8.4；命中候选只拨号不写成员表
+- 触发与拨号口径见 [p2p-messages.md](p2p-messages) §8.4；命中候选只拨号不写成员表
 
 ## 11. pluginDocs 随组织同步（p2p/plugin-org-sync.ts）
 
@@ -314,7 +314,7 @@ admin 补副本推送（§12.4）与"是否跳过推送"判定（§7.2）也读�
 
 ### 12.3 形状污染对统计的影响
 
-share 路径写入的 sync-state 其 `versions` 是外壳对象（[p2p-messages.md](p2p-messages.md) §13.2），
+share 路径写入的 sync-state 其 `versions` 是外壳对象（[p2p-messages.md](p2p-messages) §13.2），
 此时 `isOrganizationSyncStale(state.versions, currentVersions)` 中 local 四字段全 undefined，
 比较恒 false → `coversCurrent` 恒 true → 该成员**永久计入** everSynced（绕过 30 天窗口）。
 pull 路径写入的规范 versions 不受影响。
@@ -343,14 +343,14 @@ keepalive 每 tick：遍历本机为 **admin** 的组织，`syncedPeers < K(=3)`
 
 1. **三条签名链并存，输入构造各不相同**：
    - pubsub 信封：临时 ed25519 密钥（PEM 公钥自证），签名输入 = 信封去 signature 的 JSON，键序=插入序
-     （[p2p-messages.md](p2p-messages.md) §3.3）
+     （[p2p-messages.md](p2p-messages) §3.3）
    - nodeInfoClaim：root 密钥，载荷固定键序且 `nodeInfo.peerId ?? null`（§5.2）；
      线上对象缺 peerId 时**丢键**，载荷里却是 `null`——重建载荷时必须走 `?? null` 归一
-   - node-announce：libp2p 节点密钥，载荷固定键序（[p2p-messages.md](p2p-messages.md) §5.2）
+   - node-announce：libp2p 节点密钥，载荷固定键序（[p2p-messages.md](p2p-messages) §5.2）
 2. **org-share 推送 vs org-pull 响应的 organization 线形不同**（原始记录 vs 重建快照，§4.5）；
    且原始记录路径会把四版本塌缩为 updatedAt（transactionsVersion 丢失，§4.4）
 3. **org-sync-state 两种形状共存** + share 路径 stale 检查恒不 stale（首次成功后再不推送）
-   + coversCurrent 恒 true（§12.3、[p2p-messages.md](p2p-messages.md) §13.2）。这是现状行为；
+   + coversCurrent 恒 true（§12.3、[p2p-messages.md](p2p-messages) §13.2）。这是现状行为；
    Rust 重写需明确决策：逐 bug 对齐还是修复（修复会改变网络行为，需全链路评估）
 4. **org-pull-org 的 'removed' 与'无权限'不可区分**：peer-mismatch 也会导致拉取方删除本地组织记录（§9.2）
 5. **claim 只在三个条件下落库**：校验通过 + 本机是该组织 admin + 声明者是该组织成员（§5.4）；

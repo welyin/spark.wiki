@@ -24,12 +24,12 @@ code/
     src/identity/ storage/ schema/ sync/ evidence/ collection/
         org/ data-mgmt/ p2p/ kernel/
     examples/lab_node.rs  ← p2p-lab interop 场景驱动例程
-  desktop/           ← Tauri 2.x PC 壳（阶段③）
+  app/               ← Tauri 2.x 壳：PC（阶段③）与移动（阶段④）共用同一工程，
+                       阶段④在 app 内 tauri android init（不单设 mobile/）
     src-tauri/       ← 命令层 commands/ + 插件市场 market/
     src/             ← renderer：Vue3 + Element Plus + invoke 适配层
   plugins/           ← 插件源码 + 打包签名脚本 + 发布 workflow
     weibo-core/      ← 组织微博基础插件（plugin:weibo-core）
-  mobile/            ← Tauri 移动壳（阶段④待建，Android 先行）
 ```
 
 旧世界（只读参考，冻结将退役）：`desktop/`（Electron+TS 独立仓库，阶段③收尾验证通过后删除）、`desktop-wiki/`（旧 wiki）。
@@ -70,21 +70,21 @@ code/
 - 自动更新、托盘、对话框等壳层能力；
 - 任何业务规则（投票、微博等业务语义全部在插件层）。
 
-**纪律**：内核 crate 不依赖 Tauri/Electron 任何 API，保证可独立测试；协议行为一律以 wiki [协议规格专区](../protocol/README.md) 为字节级权威。
+**纪律**：内核 crate 不依赖 Tauri/Electron 任何 API，保证可独立测试；协议行为一律以 wiki [协议规格专区](协议规格) 为字节级权威。
 
-### 壳层职责（desktop）
+### 壳层职责（app）
 
 - **命令层**（`src-tauri/src/commands/`，54 个 `#[tauri::command]`）：每个命令是极薄的壳——锁定内核、调用同步 API、把 `KernelError` 映射为与 TS 主进程一致的错误文案。核心函数不依赖 Tauri State，单测直调；
-- **插件市场服务**（`src-tauri/src/market/`）：插件清单拉取、Ed25519 验签、安装/升级/启停状态管理（见 [插件体系](plugin_system.md)）；
+- **插件市场服务**（`src-tauri/src/market/`）：插件清单拉取、Ed25519 验签、安装/升级/启停状态管理（见 [插件体系](plugin_system)）；
 - **invoke 适配层**（`src/api/index.ts`）：用 `@tauri-apps/api` 的 invoke 实现与旧 Electron preload **完全相同**的 `window.electronAPI` 形状——kebab-case 通道映射 snake_case 命令、位置参数映射命名参数对象，页面零改动；未实现通道生成明确报错的桩；
 - **P2P 事件转发**：内核 `P2pEvent` 经 `p2p-event` 全局事件结构化推送 renderer。
 
 ### 插件边界
 
-- 插件源码独立于 desktop（`code/plugins/<id>/`），经 Vite `import.meta.glob` 在**编译期**注册视图，内核代码不 import 任何具体插件；
+- 插件源码独立于 app（`code/plugins/<id>/`，与 `code/app/` 平级），经 Vite `import.meta.glob` 在**编译期**注册视图，内核代码不 import 任何具体插件；
 - 插件仅通过统一 SDK（`src/plugin-sdk-browser.ts`）调用内核能力，按 `plugin:<id>` 域隔离，无法跨域访问数据；
 - 插件的打包、签名、分发、安装、授权由市场链路负责，与主程序更新链路解耦；
-- 详见 [插件体系](plugin_system.md) 与 [插件开发指南](../dev/plugin_development.md)。
+- 详见 [插件体系](plugin_system) 与 [插件开发指南](plugin_development)。
 
 ## 平台差异
 
