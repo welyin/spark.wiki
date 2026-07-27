@@ -61,7 +61,11 @@ createdBy:        string   // rootId
 recoverySecret?:  string   // randomBytes(32).toString('hex') → 64 hex（service.ts:124）
 members:          OrganizationMember[]
 sync?:            OrganizationSyncState
+gateways?:        string[] // rootId 列表（64 hex），管理员指定 2–3 个组织网关（§14，本期新增）
 ```
+
+其余动态键经 extra 承载并随快照 metadata 流动（§4.1）：`orgSecret`（§13）、
+组织根私钥加密字段（§15，**例外：不进快照**）等。
 
 OrganizationMember（types.ts:19-25）：
 
@@ -112,7 +116,8 @@ OrganizationSyncState（types.ts:27-36）：
 ```
 
 `summary.metadata` = 记录中**非保留键**的剩余字段（保留键：orgId/name/description/basePluginDomain/
-createdAt/createdBy/updatedAt/members/sync，sync.ts:26-48）——`recoverySecret` 借此随快照流动。
+createdAt/createdBy/updatedAt/members/sync/gateways，sync.ts:26-48）——`recoverySecret`、`orgSecret`
+借此随快照流动；组织根私钥加密字段虽非保留键，但**必须被排除在快照构建之外**（§15）。
 
 ### 4.2 版本构造与比较
 
@@ -221,7 +226,7 @@ createdAt/createdBy/updatedAt/members/sync，sync.ts:26-48）——`recoverySecr
 发送 `syncOrganizationToMember(nodeInfo, targetRootId, organization)`：
 
 1. `syncId = randomBytes(12).toString('hex')`（24 hex，:391）
-2. 若已知目标 peerId 且存在历史 sync-state：stale 检查（⚠️ 因 §p2p-messages 13.2 的污染，
+2. 若已知目标 peerId 且存在历史 sync-state：stale 检查（⚠️ 因 §p2p-messages 18.2 的污染，
    该检查恒判不 stale，即**存在历史记录后推送恒被跳过**——现状如此，Rust 复刻时需决策是否带 bug 对齐）
 3. `connectPeer` → 等待目标订阅 `spark-sync`（最长 5000ms，200ms 轮询，org-share-session.ts:44-68）
 4. **直连优先**：`/spark/org-share/1.0.0` 逐地址尝试，响应 `ok && syncId 匹配` 即送达，
@@ -314,7 +319,7 @@ admin 补副本推送（§12.4）与"是否跳过推送"判定（§7.2）也读�
 
 ### 12.3 形状污染对统计的影响
 
-share 路径写入的 sync-state 其 `versions` 是外壳对象（[p2p-messages.md](p2p-messages) §13.2），
+share 路径写入的 sync-state 其 `versions` 是外壳对象（[p2p-messages.md](p2p-messages) §18.2），
 此时 `isOrganizationSyncStale(state.versions, currentVersions)` 中 local 四字段全 undefined，
 比较恒 false → `coversCurrent` 恒 true → 该成员**永久计入** everSynced（绕过 30 天窗口）。
 pull 路径写入的规范 versions 不受影响。
@@ -324,7 +329,144 @@ pull 路径写入的规范 versions 不受影响。
 keepalive 每 tick：遍历本机为 **admin** 的组织，`syncedPeers < K(=3)` 时，
 向 `!isSelf && !everSynced` 且有 nodeInfo 的成员推送 org-share，**每组织每 tick 最多 2 个**。
 
-## 13. 常量速查
+## 13. orgSecret（组织私有 DHT 派生密钥）
+
+> 本节起为**先行规格**（实施计划 Phase 2–4，尚无线上实现；协议行为以本文为准，实现对齐本文）。
+
+- **生成**：组织创建时 `generate_org_secret()` = 32 随机字节 hex（64 hex 小写），
+  仿 `generate_recovery_secret()`（code/core/src/org/types.rs）
+- **存放**：组织记录 extra 动态键（键名 `orgSecret`），与 `recoverySecret` 同一 extra 模式（§3.1）；
+  **不展示给用户**（UI 不渲染该 extra 键）
+- **同步**：仅随组织同步链路（管理员推送/claim 落库后的快照广播、org-pull 拉取）在成员间流动——
+  extra 非保留键经 `summary.metadata` 承载（§4.1）
+- **用途**：派生组织级私有 DHT key `sha256hex(orgSecret + ":members")`
+  （[p2p-messages.md](p2p-messages) §15），仅此
+- **与 recoverySecret 的语义区别**：recoverySecret 派生的 token 进入半公开协议面（org-recovery
+  查询，§10——任何持 token 者可向任意节点询问成员线索）；orgSecret 不进入任何面向非成员的
+  协议面，仅在成员间同步链路内流动，用于计算私有 DHT key——非持密者无法计算 key、
+  无法枚举组织成员（[p2p-messages.md](p2p-messages) §15）
+
+## 14. gateways 字段（组织网关）
+
+- `OrganizationRecord` 新增 `gateways: string[]`——rootId 列表（64 hex 小写，须为本组织成员），
+  属**保留键**（不进 `summary.metadata`，§4.1）
+- 管理员指定 **2–3 个**（`set_org_gateways`，code/core/src/org/service.rs），写入记录后走既有
+  快照同步广播（§7/§9）扩散
+- 职责：组织级私有 DHT 的 provider（[p2p-messages.md](p2p-messages) §15）、公开组织的地址记录
+  发布（[p2p-messages.md](p2p-messages) §16）、未来的组织邮箱（本期不做）
+- 网关角色是记录字段而非成员 role；role 仍仅 `admin` / `member`（§3.2）
+
+## 15. 组织根密钥对与 orgAddress
+
+- 组织创建时生成**组织根 Ed25519 密钥对**——与 root 身份、libp2p 节点密钥、pubsub 信封临时
+  密钥均独立（第四条签名链，§19.1）；`orgId` 保持 `org_<16hex>` 不变，与 orgAddress 无派生关系
+- **orgAddress = 公钥指纹（自认证地址）**：
+  ```
+  digest    = sha256(orgPublicKey 原始 32 字节)                        // 32 字节
+  checksum  = sha256("spark:org-address:" 的 UTF-8 ‖ digest) 的前 2 字节
+  orgAddress = base32(digest ‖ checksum)   // RFC 4648 字母表，小写，去 padding；34 字节 → 55 字符
+  ```
+  校验：base32 可解码为 34 字节 → checksum 段重算匹配 → digest 段即公钥指纹，
+  与 `sha256(orgPublicKey)` 闭环比对（§16.3 第 4 步）
+- `orgPublicKey` 在协议载荷中的编码同根公钥惯例：**base64（原始 32 字节，非 PEM）**（§1）
+- **私钥存放**：由创建者内核本地保管——存组织记录 extra 的**加密字段**（键名与加密口径由实现期
+  定案），不展示、**不进快照 metadata、不同步出本机**（§4.1 的例外）；本期单管理员持有，
+  多管理员/多签共管是设计文档未决问题，不做
+
+## 16. 组织地址记录（自认证）
+
+### 16.1 线形
+
+```json
+{
+  "orgAddress": "<§15，55 字符 base32>",
+  "orgId": "org_<16hex>",
+  "orgPublicKey": "<base64，原始 32 字节组织根公钥>",
+  "displayName": "<可省，展示名>",
+  "gateways": ["<64hex rootId>", "..."],
+  "seq": 1,
+  "publishedAt": 1720000000000,
+  "ttl": 86400000,
+  "signature": "<base64>"
+}
+```
+
+- `seq`：同一根密钥下单调递增的发布序号；`publishedAt` 为毫秒
+- `ttl`：毫秒，`0 < ttl ≤ 7 天`，发布方默认 24h；DHT 层记录 TTL 8h 独立，
+  由网关周期重发续期（[p2p-messages.md](p2p-messages) §16）；本地缓存尊重 ttl，过期即失效
+
+### 16.2 签名
+
+- **待签名载荷** = 固定键序紧凑 JSON（不含 `signature`）：
+  `{"orgAddress":...,"orgId":...,"orgPublicKey":...,"displayName":<缺省为 null>,"gateways":[...],"seq":...,"publishedAt":...,"ttl":...}`
+  - `displayName` 缺省时载荷中序列化为 **`null`**（`?? null` 口径，同 §5.2 的 nodeInfoClaim）；
+    线上记录对象缺 `displayName` 时**丢键**——验签统一经载荷构造函数归一
+- 密钥：**组织根 Ed25519 私钥**（§15）；输入字节 = 载荷字符串 UTF-8；
+  输出 = 64 字节签名的 **base64**
+
+### 16.3 校验链（五步）
+
+按序全部通过才接受，任一失败静默丢弃：
+
+1. **结构**：字段类型/形状匹配；`gateways` 每项匹配 `^[0-9a-f]{64}$`
+2. **ttl 窗口**：`ttl` 为正且不超 7 天上限；`now ≤ publishedAt + ttl`（未过期）且
+   `publishedAt ≤ now + 10 min`（未来容忍与 claim/announce 同口径，§19.7）
+3. **orgId 格式**：匹配 `^org_[0-9a-f]{16}$`
+4. **自认证闭环**：`orgPublicKey` base64 解码恰 32 字节，且 `sha256(orgPublicKey)` ==
+   orgAddress 内嵌 digest（§15 校验口径）——地址本身证明"记录主体持有对应私钥"
+5. **Ed25519 验签**：§16.2 重建载荷 + `signature` + `orgPublicKey`，detached verify
+   （公钥须 32 字节、签名须 64 字节）
+
+### 16.4 发布与解析
+
+- 承载（DHT key、gossip 信封、冲突裁决）见 [p2p-messages.md](p2p-messages) §16
+- `resolve_org_address(orgAddress)`：本地缓存 → gossip 副本 → DHT；
+  `search_known_orgs(keyword)`：本地缓存按 displayName/本地备注子串匹配，纯本地查询
+
+## 17. 节点名片（手动恢复连接）
+
+### 17.1 线形与编码
+
+```json
+{
+  "type": "spark-node-card",
+  "version": 1,
+  "peerId": "<libp2p peerId 字符串>",
+  "addresses": ["<multiaddr>", "..."],
+  "timestamp": 1720000000000,
+  "recoveryToken": "<可省，64 hex>",
+  "signature": "<base64>"
+}
+```
+
+- **名片串** = `base64url(JSON.stringify(card) 的 UTF-8)`：编码口径复用邀请码（§2.2：
+  `+`→`-`、`/`→`_`、去 `=` padding，紧凑 JSON 无空格；code/core/src/org/invite.rs 的
+  `URL_SAFE_NO_PAD` 模式）
+- `recoveryToken` 可省，面向"帮组织恢复"场景：复用 org-recovery 的 token 公式
+  `sha256hex(orgId:recoverySecret:timeBucket)`（当前桶，§10 / [p2p-messages.md](p2p-messages) §8.1）
+
+### 17.2 签名
+
+- **待签名载荷** = 固定键序紧凑 JSON（不含 `signature`）：
+  `{"type":...,"version":...,"peerId":...,"addresses":[...],"timestamp":...,"recoveryToken":<缺省为 null>}`
+  （`?? null` 口径同 §16.2；线上对象缺 `recoveryToken` 时丢键）
+- 密钥：本机 **libp2p Ed25519 私钥**（同 node-announce，[p2p-messages.md](p2p-messages) §5.2）；
+  输入字节 = 载荷字符串 UTF-8；输出 = 64 字节签名的 **base64**
+
+### 17.3 校验链与导入口径
+
+按序：
+
+1. **结构**：base64url 可解码、JSON 合法、`type == "spark-node-card" && version == 1`、字段形状匹配
+2. **新鲜度**：`|now - timestamp| ≤ 10 min`（`Math.abs` 口径，同 §5.3）
+3. **验签**：从 `peerId` 提取内嵌 Ed25519 公钥（[p2p-messages.md](p2p-messages) §5.2 口径）
+   detached verify；`recoveryToken` 若存在只校验形状 `^[0-9a-f]{64}$`——
+   不校验有效性（接收方未必持有对应 recoverySecret）
+4. **导入**：地址过滤空串后截 20 条（`MAX_ADDRESSES_PER_PEER` 口径），**一律按未验证提示**
+   `remember(..., verified=false)` 入邻居池并发起连接；后续组织校验照旧走 pull/claim
+   链路（§9），信任边界不变
+
+## 18. 常量速查
 
 | 参数 | 值 | 位置 |
 |---|---|---|
@@ -338,19 +480,26 @@ keepalive 每 tick：遍历本机为 **admin** 的组织，`syncedPeers < K(=3)`
 | syncId / txId / orgId / recoverySecret | 12B→24hex / 8B→16hex / 8B→"org_"+16hex / 32B→64hex | org-share-sync.ts:391、transaction-store.ts、service.ts:88-90,124 |
 | org-sync-state / peer 活跃度保留期 | 90 天 / 90 天 | data-management/constants.ts:11-17 |
 | keepalive 周期 | 60 s | bootstrap.ts:21 |
+| orgSecret | 32B→64hex，创建时生成，extra 动态键不展示 | code/core/src/org/types.rs、§13 |
+| gateways | rootId 列表，管理员指定 2–3 个，保留键 | §14 |
+| orgAddress | base32(sha256(orgPublicKey)‖checksum2)，55 字符 | §15 |
+| 组织地址记录 ttl / seq | 默认 24 h，上限 7 天 / 单调递增 | §16.1 |
+| 节点名片新鲜窗口 / 编码 | ±10 min / base64url 无 padding | §17 |
 
-## 14. 已知不一致与坑（Rust 对齐必读）
+## 19. 已知不一致与坑（Rust 对齐必读）
 
-1. **三条签名链并存，输入构造各不相同**：
+1. **多条签名链并存，输入构造各不相同**：
    - pubsub 信封：临时 ed25519 密钥（PEM 公钥自证），签名输入 = 信封去 signature 的 JSON，键序=插入序
      （[p2p-messages.md](p2p-messages) §3.3）
    - nodeInfoClaim：root 密钥，载荷固定键序且 `nodeInfo.peerId ?? null`（§5.2）；
      线上对象缺 peerId 时**丢键**，载荷里却是 `null`——重建载荷时必须走 `?? null` 归一
    - node-announce：libp2p 节点密钥，载荷固定键序（[p2p-messages.md](p2p-messages) §5.2）
+   - 组织地址记录：**组织根密钥**（第四条链），载荷固定键序且 `displayName ?? null`（§16.2）；
+     节点名片复用 node-announce 的 libp2p 密钥链，`recoveryToken ?? null`（§17.2）
 2. **org-share 推送 vs org-pull 响应的 organization 线形不同**（原始记录 vs 重建快照，§4.5）；
    且原始记录路径会把四版本塌缩为 updatedAt（transactionsVersion 丢失，§4.4）
 3. **org-sync-state 两种形状共存** + share 路径 stale 检查恒不 stale（首次成功后再不推送）
-   + coversCurrent 恒 true（§12.3、[p2p-messages.md](p2p-messages) §13.2）。这是现状行为；
+   + coversCurrent 恒 true（§12.3、[p2p-messages.md](p2p-messages) §18.2）。这是现状行为；
    Rust 重写需明确决策：逐 bug 对齐还是修复（修复会改变网络行为，需全链路评估）
 4. **org-pull-org 的 'removed' 与'无权限'不可区分**：peer-mismatch 也会导致拉取方删除本地组织记录（§9.2）
 5. **claim 只在三个条件下落库**：校验通过 + 本机是该组织 admin + 声明者是该组织成员（§5.4）；

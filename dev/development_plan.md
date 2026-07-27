@@ -80,45 +80,23 @@
 | 最小公共基础设施供给 | 引导节点 / 中继由谁运行、以何种形式（志愿者、社区共建）未定 | 原则已定：公共组件必须不可信化、可替换；试点前需有 interim 方案 |
 | DHT 节点发现 | 已决定引入，定位调整为**组织网络的热备轻量恢复面** | 正常模式只发布自身存在并维持最小连接；组织丢失时切换为主动恢复；连接后必须完成三层身份验证才加入缓存 |
 
+## 本周完成（DHT 三件套 + 节点名片 + 网络状态 UI）
+
+以下五项已实现并验证（core 测试 282 → 346 全绿；app 构建/tsc/vitest 通过），字节级权威见 [协议规格专区](协议规格)（p2p-messages §13–17、org §13–18）与 `code/spec/vectors/org.json` 新增 case 组：
+
+- **公共 DHT（发现任意 Spark 节点）**：Kademlia `/spark/kad/1.0.0`（DhtMode Off/Client/Server，默认 Server）；节点存在记录复用 node-announce 签名报文，TTL 8h、4h 周期重发；三层身份确认（记录验签 → identify `/spark/` 前缀 → `/spark/node-challenge/1.0.0` challenge-response）全过才按未验证口径入邻居池；MinePage 新增 DHT 隐私两档开关（`p2p_set_dht_mode`/`p2p_get_dht_mode`）。
+- **组织级私有 DHT（网关代理）**：orgSecret 创建时生成（extra 存放、不展示、随快照同步）；`OrganizationRecord.gateways`（管理员指定 2–3 个，`org_set_gateways`）；key = `sha256hex(orgSecret + ":members")`，网关 `dht_provide_record` + 周期重发；成员经 RecoveryTrigger 触发后查 providers，结果未验证入池，组织校验仍走 pull/claim；OrgPage 加网关管理 UI。
+- **自认证组织寻址（第一步）**：组织根密钥对 + orgAddress（base32(sha256(pubkey)‖checksum2)，55 字符）；组织地址记录自签名五步校验链；公开组织（`org_set_public`）网关在 `H(orgPublicKey)` 发布 + gossip `org-address` 扩散 + sled 缓存；`org_resolve_address` / `org_search_known`（本地子串搜索已知组织）；OrgPage 加「公开组织」开关与「发现公开组织」搜索。网关邮箱/跨组织信封/根密钥轮换未做，见 [self-certifying-addressing](self-certifying-addressing) 落地路径第二、三步。
+- **节点名片（手动恢复连接）**：`spark-node-card` 线形（签名 + base64url，可选恢复 token）；`p2p_make_node_card`/`p2p_import_node_card`；OrgPage「恢复连接」面板（二维码分享 + 粘贴/图片扫码导入）；导入一律未验证入池，组织校验照旧。
+- **组织网络状态 UI**：`OrgSyncOverview` 扩展（connectedPeers/recoveryState/lastConnectedAt/dhtMode/status）；五态判定纯函数（良好/不稳定/丢失/恢复中/仅本地，15s 防抖）；App.vue 新增顶栏 NetworkStatusBar（状态圆点 + 详情面板，p2p-event 订阅 + 30s 轮询）；OrgPage 三处写操作（邀请/移除成员/保存网关）在丢失/仅本地时提示。
+
 ## 下周计划
 
-- **公共 DHT：发现任意 Spark 节点（跨组织 / 未来开放入口）**
-  - 核心定位：公共 DHT 不用于组织恢复，只用于发现任意在线 Spark 节点，为跨组织通讯、新用户引导和未来开放能力预留网络入口。
-  - 每个节点在正常模式下定期发布自身存在信息（`PeerId` + 可达地址 + 时间戳 + 签名），TTL 6–12 小时；维持 5–10 个最小 DHT 连接，刷新间隔 10–30 分钟；响应查询但限速。
-  - 节点身份必须确认：
-    1. DHT 记录签名与 `PeerId` 匹配；
-    2. `Identify` 协议确认对方支持 Spark 协议（如 `/spark/identify/1.0`）；
-    3. 应用层 challenge-response：用 `PeerId` 私钥签名 nonce 回执。
-  - 确认是 Spark 节点后，加入本地候选邻居缓存，用于未来跨组织连接或引导新用户入网；不参与当前组织的恢复流程。
-  - 资源策略：桌面端低功耗运行；移动端使用 client-only DHT，只发布/查询，不存储/不转发路由表。
-  - 隐私开关：提供“完全私有（不参与 DHT）/ 开放”两档，默认开放。
-- **组织级 DHT 恢复**
-  - 用组织的 `orgSecret` 派生私有 DHT key：`H(orgSecret + "members")`，把 DHT 当作组织成员地址簿，而不是把组织信息直接公开到公共 DHT。
-  - 成员在正常模式下定期发布 provider record，声明自己提供该 key；查询结果只包含 `PeerId` 与可达地址，不包含组织身份或业务数据。
-  - 只有持有 `orgSecret` 的成员才能计算出该 key，从而查询到成员地址；外部 Spark 节点只能看到孤立的节点，无法把节点与特定组织关联。
-  - 恢复流程：组织网络丢失时先查询该私有 DHT key 获取候选成员地址，再连接并走 org-share / claim 完成身份验证。
-  - `orgSecret` 不展示给用户，作为内核状态在组织创建时生成并随管理员 claim 同步给成员；本地安全存储。
-  - 不追求自动高频轮换，采用按需轮换 + 长过渡期（至少 2×TTL）；离线成员可能成为轮换短板，因此保留旧版本作为 fallback。
-  - 风险认知：该机制不放大“节点地址被 DHT 发现”这一基础风险（公共 DHT 本身已存在），只增加“orgSecret 泄漏后组织成员可被批量发现”这一条件风险；该风险与邀请码、节点名片泄露等价，通过不展示和本地存储即可控制。
-- **手动恢复连接**
-  - 当 DHT 自动恢复失败或用户不想等待时，提供主动恢复入口。
-  - 节点名片：包含 `PeerId`、当前可达地址列表、时间戳、组织恢复 token（可选）、签名；防伪造，扫/输后仍需走组织 claim 验证。
-  - 桌面端：可生成二维码供手机端扫码，也支持手动输入对方的 `PeerId` + 地址。
-  - 移动端：仅支持扫码，不开放手动输入。
-  - 双向等效：A 持有 B 的节点名片即可主动连接 B，连接建立后通过 libp2p `Identify` 自动学习对端地址，最终状态与 B 持有 A 名片一致。
-  - UI 入口：组织详情页网络状态旁提供“恢复连接”按钮，展开后选择“分享我的节点”或“手动添加节点”。
-- **组织网络状态 UI**
-  - 在主界面顶部提供常驻轻量状态图标（绿/黄/红/灰），点击展开详情面板：显示已连接副本数 / K、最近同步时间、当前状态说明。
-  - 状态分层：
-    - **组织网络良好**：至少可连上多数目标副本，数据正常同步；绿色。
-    - **组织网络不稳定**：可连上部分节点但少于 K 副本；黄色，hover 提示“部分节点离线，数据仍可同步”。
-    - **组织网络丢失**：所有已知成员地址失败；红色，提示自动进入恢复模式。
-    - **正在恢复中…**：DHT 或手动恢复正在查找候选节点；橙色/黄色，限时显示，超时后转为“无法自动恢复”。
-    - **仅本地**：完全离线，只能本地操作；灰色/红色，建议检查网络或手动恢复。
-  - 状态切换加防抖：连续 10–30 秒无连接才判定“丢失”，避免网络抖动导致频繁切换。
-  - 关键操作前检查：发起投票、签名等写操作前，若处于“丢失/仅本地”状态，提示用户“当前组织网络不可用，数据将在恢复后同步”。
-  - 数据源：扩展 `getOrgSyncOverview()`，暴露目标副本数 K、当前成功连接数、最近同步时间、恢复模式状态。
-- **阶段③ 验收推进**：完成 GUI 人工验证清单，通过后删除旧 TS 主进程。
+- **阶段③ 验收推进（最高优先级）**：完成 GUI 人工验证清单（清单见 [测试体系](testing)），重点走查本周新增界面——MinePage DHT 开关、OrgPage 网关管理/公开组织/恢复连接/发现公开组织、顶栏网络状态；通过后删除旧 TS 主进程，旧 `desktop/` 仓库退役。
+- **双端 DHT 冒烟**：lab_node 双节点手动实验（dht-put/dht-get、名片导入、org-address 解析），补 TS↔Rust 互通实验的 DHT 场景（如 TS 端已删则仅 Rust 双端）。
+- **移动端 DHT 适配预备**：`DhtMode::Client` 接线到移动壳（阶段④启动时）；移动端名片仅扫码（OrgPage TODO 注释处）。
+- **修复 vue-tsc 环境问题**：`npm run typecheck` 首选分支因 vue-tsc 与 TS 版本不兼容崩溃（既有问题，现靠 `tsc --noEmit` 兜底），升级对齐版本。
+- **自认证寻址第二步评估**：网关邮箱（跨组织异步投递）是否排期，视阶段③/北极星进度决策，设计见 [self-certifying-addressing](self-certifying-addressing) §7。
 
 ## 中期方向（北极星达成后启动）
 
