@@ -34,3 +34,4 @@
 - [开发计划](development_plan)
 - [插件开发指南](plugin_development)
 - [测试体系](testing)
+- [代码规范](coding-standards)

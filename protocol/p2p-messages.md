@@ -558,3 +558,102 @@ token      = sha256hex(`${orgId}:${recoverySecret}:${timeBucket}`)
     D peer-exchange 双向请求响应并入池。实验发现的真实线级不一致仅版本协议一处
     （见 §6 记录，修 Rust 侧）；muxer 与公钥线形差异按迁移桥接破例收口（见 §1.1、§3.3 记录），
     TS 其余协议面未动
+
+## 19. 直连协议 `/spark/dm/1.0.0`（1:1 消息与好友请求）
+
+应用层 1:1 投递通道：聊天消息、已读回执、撤回通知、好友申请与申请通过。
+request-response 模式，帧约定同 §4（写一帧 JSON、读一帧 JSON、无长度前缀），
+协议读超时 10 s（`DM_READ_TIMEOUT_MS`），命令侧外层超时 15 s（略大于一次完整
+逐地址尝试量级：协议 10 s + 拨号余量）。入站按 peer 间隔限流
+（`DM_MIN_INTERVAL_MS` = 1 s，命中回 `rate-limited`）：**仅 chat 与
+friend-request 计入限流，read/recall/friend-accept 等控制类信封豁免**
+（避免「发消息+已读回执」连发被误伤）；限流器容量上限 1024 条（满时回收
+过期条目，仍满则整体清空，防内存无界）。入站处理（验签/落库）spawn 出
+swarm 事件循环线程执行，应答经完成通道送回后再 send_response——存储 IO
+不再阻塞 ping/gossip/其它协议。Rust 实现：
+`core/src/p2p/node/dm.rs`（传输）、`core/src/kernel/dm_envelope.rs`（信封）、
+`core/src/kernel/inbound_dm.rs`（入站编排）。
+
+注意：dm 与 org-share 两个 request-response behaviour 的 `OutboundRequestId`
+各自从 1 递增会互相碰撞，应答/失败必须按协议来源（attempt kind）隔离匹配
+（`core/src/p2p/node/swarm_events.rs`），否则「边同步边聊天」时 org ack 会被
+当成 dm 应答。
+
+### 19.1 信封（应用层，透明承载于请求帧）
+
+```json
+{ "kind": "chat|read|recall|friend-request|friend-accept",
+  "from": "<rootId>", "to": "<rootId>", "ts": 1720000000000,
+  "body": { "...": "按 kind 定义" },
+  "pubKey": "<base64>", "sig": "<base64>" }
+```
+
+- 签名载荷 = **固定键序 body/from/kind/to/ts 的紧凑 JSON 串**，签其 UTF-8 字节
+  （Ed25519 Pure，根身份密钥；与 §3.3 的临时自证密钥不同，**dm 签名绑定根身份**）。
+  跨端对照基准见 golden vector：`code/spec/vectors/dm_envelope.json`
+  （测试 `core/tests/dm_envelope_vectors.rs`）。
+- `pubKey` = 根身份 ed25519 公钥原始 32 字节的 base64（与 `verify_ed25519_signature` 口径一致）；
+  入站必须满足 `sha256hex(pubKey) == from`（rootId 定义），否则拒收。
+- `ts` 参与签名且入站校验时效：`ts <= 0` 一律拒收；`|ts - now| > 10 min`
+  （`ENVELOPE_TS_WINDOW_MS`，饱和算术比较，极端值不溢出）拒收
+  （reason `stale`）——防重放（重放已撤回消息的原始 chat 信封会被窗口拦下；
+  窗口内的同 id 重放再由 §19.2 chat 的按消息 id 去重兜底）。
+- 入站校验顺序：字段齐全 → `to` 指向本机 → pubKey 与 from 绑定 → 验签 → ts 时效。
+
+### 19.2 各 kind 的 body 与语义
+
+| kind | body | 接收侧行为 |
+|---|---|---|
+| `chat` | `{ spaceKey, message }`（message 为完整消息记录） | 拉黑则拒（`blocked`）；组织空间校验发送方是组织成员（`not-member`）；会话 `dm:{from}` 幂等建立、消息落库、未读+1、推送 ChatReceived 事件。**安全约束**：① senderId 强制绑定信封 `from`（忽略对端自报值，防伪造渲染成「我」）；② 按消息 id 幂等去重（`msg:byid:` 索引直取，索引缺失回退扫描）——同 id 重投/重放直接回 `ok:true`，不重复落库、未读不重复 +1、不覆盖已投递/已撤回内容；③ `created_at > now + 10 min` 或 `created_at <= 0` 拒收（`invalid-message`，远未来消息把会话钉在列表顶部、负值破坏存储键序）；④ 文本正文超 16 KiB（`MAX_TEXT_BYTES`，UTF-8 字节，与 1 MiB 帧上限配套）拒收（`invalid-message`） |
+| `read` | `{ spaceKey }` | 拉黑则拒；组织空间校验发送方是组织成员（`not-member`）；把该会话中自己发出的 sent/delivered 消息置 read，推送 ChatStatus(peerRead)；无实际改动（会话不存在/无可回执消息）时静默 `ok:true` 不发事件 |
+| `recall` | `{ spaceKey, messageId }` | 拉黑则拒；组织空间校验发送方是组织成员（`not-member`）；仅当存储消息的 senderId == 信封 `from` 才置 recalled（归属校验，防对端撤回我方消息）；归属不匹配/消息不存在按幂等处理（`ok:true`，不发事件）。入站不判 2 分钟窗口，窗口由发送方本地约束 |
+| `friend-request` | `{ requestId, nickname, message, source, nodeInfo?{peerId,addresses} }` | 拉黑则拒；同 rootId pending 幂等更新（nickname/message/source 非空才覆盖、**peer 为 None 时保留原值**——对端重试不带 nodeInfo 不抹寻址信息）；落 `ct:req:in:`，推送 FriendRequestReceived；应答携 `nickname`。**申请 id 为复合形式 `{from}:{requestId}`**（存储键带发送者命名空间，两个发送者同毫秒撞 id 不再互相覆盖）；事件与 overview 暴露给前端的即复合 id；幂等更新只刷 `updatedAt`、保留首次到达的 `createdAt` |
+| `friend-accept` | `{ requestId, nickname, nodeInfo? }` | **先校验**：已拉黑回 `blocked`；出站申请存在 && 仍为 pending && `record.rootId == from`，三者任一不满足回 `invalid-body`、不改状态不建朋友。通过后 outbox 置 accepted、**合并式**建朋友：已有 FriendRecord 保留本地资料（备注/标签/分组/照片/addedAt/permission），仅刷新非空 nickname 与 Some 的 peer；推送 FriendRequestAccepted |
+
+`spaceKey`：白名单校验，仅接受 `'personal'` 或 `'org:org_<16hex>'`（小写十六进制
+orgId）；非法值回 `invalid-body`——冒号注入的 `"personal:x"` 之类值既不能绕过
+成员/拉黑校验，也不会落进 personal 会话前缀扫描范围。
+
+拉黑与 FriendRecord 解耦：个人空间用独立拉黑集合（`ct:blocked:{rootId}`，
+陌生人也可拉黑，删除朋友不解除拉黑）；组织空间拉黑记在成员附加资料的
+`blocked` 字段。
+
+### 19.3 应答线形
+
+成功 `{"ok":true}`（friend-request 附 `"nickname"`）；失败
+`{"ok":false,"reason":"<reason>"}`，reason 枚举：
+`invalid-envelope / not-for-me / bad-pubkey / bad-signature / stale / blocked / not-member / invalid-body / invalid-message / unknown-kind / rate-limited / invalid-request / internal-error / dm not supported`（宿主未实现）。
+其中 `invalid-request`（请求非合法 JSON）、`rate-limited`（限流命中）、
+`internal-error`（宿主内部错误的统一掩码——含「无已解锁身份」等，原始错误
+仅本地日志不外泄）由 p2p 传输层产生，不进入应用层。
+
+发送侧状态机对齐 ui-messages §3.3：落库 `sending` 后 `message_send_text`
+**立即返回**（投递 spawn 到后台任务，不阻塞命令与 kernel 锁）→ 应答 `ok:true`
+置 `delivered`；`ok:false`/超时/不可达置 `failed`；`read` 回执置 `read`。
+终态回写是 **compare-and-set**（仅当当前仍为 `sending` 才写），重发后旧投递
+任务的迟到回写不会覆写新终态；`message_resend` 对 `failed`/`sending` 放行
+（恢复崩溃卡死的消息），**拒绝已撤回消息**（防对端「复活」已撤回内容）。
+终态经 `P2pEvent::ChatStatus`（`{spaceKey, convId, messageId, status}`）回写，
+前端按事件更新。本期无离线暂存：对端不可达即 `failed`，不做网关转发与自动
+重发（§8.4 网关层为后续专项）。
+
+好友申请同样异步化：`contact_send_request` 落库 pending 后**立即返回**，投递
+spawn 后台任务——送达（应答 ok）回填对方 nickname，失败/不可达置 `failed`；
+终态经 `P2pEvent::FriendRequestSent`（`{request}`）回传，前端按 id upsert。
+重试用同一 requestId 再调 sendRequest 即可：内核识别 outbox 已有记录走重试
+路径，**复用已存的 peer 寻址**（名片来源的申请重试不丢地址）、重置 pending。
+申请记录带 `updatedAt`（内容更新/状态流转刷新，前端按它倒序）。
+
+### 19.4 自己作为联系人（个人空间多端同步）
+
+- 个人空间通讯录恒含 `rootId == 自己` 的联系人条目；给自己发消息即「同步到用户所有节点」。
+- 设备配对：A 设备扫 B 设备的节点名片发送 `friend-request`（from==to==同一 rootId）；
+  接收侧校验 `from == 自己` 后**自动接受**——直接落设备联系人记录（不产生申请），
+  并向 `body.nodeInfo` 回发 `friend-accept`，双方互得设备记录（rootId==自己，peer=对端设备）。
+- 自消息：本地落库即 `delivered`（本机副本天然送达），随后向全部设备记录逐个直发
+  `chat`（from==to==自己）；接收侧正常验签落库到会话 `dm:{自己rootId}`，**不计未读**。
+  线上信封的 `message.senderId` 恒为真实 rootId；`'me'`/`'我'` 只是内核事件与
+  DTO 视图层的映射（ChatReceived 事件与水合列表同口径），不入线形。
+- 设备离线时该设备投递失败不排队；离线设备恢复后的历史同步依赖后续个人空间同步机制。
+- 存储模型当前每 rootId 一条联系人记录，即至多配对一台设备；多设备需将设备记录
+  从 FriendRecord 拆为设备清单模型（后续专项）。

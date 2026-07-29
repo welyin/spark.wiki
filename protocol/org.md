@@ -55,7 +55,7 @@
 orgId:            string   // `org_${randomBytes(8).toString('hex')}` → "org_" + 16 hex（service.ts:88-90）
 name:             string   // trim + 连续空白归一为单空格（service.ts:13-19）
 description:      string
-basePluginDomain?: string  // 创建时必填，须以 "plugin:" 开头（service.ts:21-32）
+basePluginDomain?: string  // 可省（组织与插件不强关联）；提供时须以 "plugin:" 开头，空白等同未设置（service.ts:21-32）
 createdAt / updatedAt: ms
 createdBy:        string   // rootId
 recoverySecret?:  string   // randomBytes(32).toString('hex') → 64 hex（service.ts:124）
