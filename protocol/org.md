@@ -119,7 +119,8 @@ OrganizationSyncState（types.ts:27-36）：
 ```
 
 `summary.metadata` = 记录中**非保留键**的剩余字段（保留键：orgId/name/description/
-createdAt/createdBy/updatedAt/members/sync/gateways/orgAddress/isPublic/avatar，
+createdAt/createdBy/updatedAt/members/sync/gateways/orgAddress/isPublic/avatar/
+basePluginDomain，
 sync.ts:26-48）——`recoverySecret`、`orgSecret`
 借此随快照流动；组织根私钥加密字段虽非保留键，但**必须被排除在快照构建之外**（§15）。
 
@@ -130,7 +131,9 @@ sync.ts:26-48）——`recoverySecret`、`orgSecret`
   一律上线为空串 `""`**（显式墓碑，让「清除」可传播）；旧对端不携带时键缺失
 - members `usePersonalIdentity`：`Option<bool>` 原样上线（`false` 显式发送，
   true→false 的关闭可传播）；旧对端不携带时键缺失
-- summary `avatar`（组织 logo）：同字符串墓碑口径——未设置上线为 `""`
+- summary `avatar`（组织 logo）：`OrganizationRecord.avatar` 为 `String`（空串=无，
+  serde 空串丢键）；快照推送侧**恒 Some**（含 `""`，「清除」可传播）；写入侧
+  （create/`update_org_info`）过 `validate_avatar`（data-URL ≤200KB）
 
 ### 4.2 版本构造与比较
 
@@ -144,11 +147,13 @@ sync.ts:26-48）——`recoverySecret`、`orgSecret`
 - 成员按 rootId 合并：incoming 覆盖 existing 的同名字段，但 `nodeInfo` 为 undefined 时保留 existing 值
 - 成员身份字符串字段（M1 墓碑语义）：incoming `""` → **清除本地值**、非空 → 覆盖、
   键缺失（旧对端未携带）→ 保留 existing
-- 成员/组织 `avatar` 在墓碑语义上再加**入站校验**：非空 incoming 须过
+- 成员 `avatar` 在墓碑语义上再加**入站校验**：非空 incoming 须过
   `validate_avatar`（`data:image/` 前缀、序列化 ≤200KB），非法值忽略（保留 existing）
   ——快照由组织成员 serve，属内部威胁面，与本地写路径同口径
 - 成员 `usePersonalIdentity`：键存在（**含 `false`**）→ 采用；键缺失 → 保留 existing
-- summary `avatar`（组织 logo）：同成员 avatar 口径（墓碑 + 入站校验）
+- summary `avatar`（组织 logo）：显式携带为准（含 `""` → 清除）、键缺失（旧对端
+  未携带）→ 保留 existing；**合并侧不做入站校验**（校验收敛在写入侧，
+  已知缺口：恶意成员可经快照塞入任意字符串，待收口）
 - 动态字段（metadata）：`{...existingDynamic, ...incomingDynamic}` 合并后删除全部保留键
 - 固定字段以 incoming 快照为准；`updatedAt = max(existing, incoming)`
 - `sync = { versions: snapshot.sync, sections: ['summary','members','member-details','transactions'],
@@ -243,15 +248,24 @@ sync.ts:26-48）——`recoverySecret`、`orgSecret`
      claim 随 org-pull-list 请求捎带
    - 拉取完成后查本地 `org:meta:<invite.orgId>`：记录存在且自己为成员才算加入成功，
      否则报"请确认管理员已先将你的 RootID 录入组织成员"
-4. 邀请人端的可观测点 = 本机 serve `org-pull-org` 且响应 `status:"member"`（§9.2 成员校验通过）：
-   内核据此把本地 `ct:org:{orgId}:req:out:{id}` 中 requesterRootId 名下 pending 的预录邀请
-   outbox 记录全部置 accepted（同一人的重复邀请全翻），并逐条推 `OrgInviteUpdated` 事件
-   （data `{spaceKey, request}`），前端「新的成员」列表据此把「等待凭码加入」翻为「已接受」；
-   邀请记录是邀请人本机数据，不随组织快照同步（无匹配记录静默跳过，`removed` 响应不触发）。
-   **信任前提**：requesterRootId 是自报值——仅当该成员已绑定 `nodeInfo.peerId` 且等于连接层
-   对端（noise 认证，非 payload 自报的 requesterPeerId）时才翻状态，防任何对端自报受害者
-   rootId 伪造翻转；合法流程不受影响（先 pull-list 捎带签名 claim 绑定 peerId，再 pull-org）。
-   翻转落库在 io_lock 内执行，失败仅告警不阻断加入响应（漏翻可由下次 pull 自愈）
+4. **组织邀请走 DM 系统消息确认流程**（信封 kind 见 [p2p-messages](p2p-messages) §19.2）：
+   - 邀请人 `org_send_invite`（admin 校验 + §2 邀请码编码）落出站记录
+     `org:inv:out:{orgId}:{peerRootId}` 后经 dm 投递 `org-invite` 信封（body 携
+     inviteId/inviteCode/orgId/orgName/orgDescription?/orgAvatar?/inviterNickname/
+     inviterAvatar?）；寻址三级回退：显式参数 → 预录成员 nodeInfo → 朋友记录
+   - 被邀请人侧入站幂等落 `org:inv:in:{orgId}:{peerRootId}`（终态不重置），并在
+     personal 空间系统会话 `sys:notice` 追加链接卡片消息（url
+     `spark-org-invite://{inviteId}`，按消息 id 去重）→ 未读+1 + `ChatReceived` /
+     `OrgInviteReceived` 事件；点卡片弹确认抽屉走 `org_respond_invite`（accept 先用
+     记录内 inviteCode 走 §6 凭码加入编排，失败保持 pending 不回发），随后回发
+     `org-invite-reply`（邀请人寻址从 inviteCode 内 nodeInfo 提取，不受 24h 有效期约束）
+   - 邀请人收 `org-invite-reply`：出站记录存在且 pending → 置终态 →
+     `OrgInviteUpdated` 事件（data 为完整 `OrgInviteRecord`）
+   - `OrgInviteRecord`：`{id, orgId, orgName, orgAvatar?, peerRootId, peerNickname,
+     direction(outgoing|incoming), status(pending|accepted|declined), inviteCode?(仅
+     入站保存), createdAt, updatedAt}`；状态机 pending→accepted|declined **终态不可逆**，
+     同 (orgId, peer) 只留一条原地更新；记录是双方本机数据，不随组织快照同步；
+     展示字段均为对端自报，成员资格校验在 accept 拉取侧完成
 
 ## 7. org-share 推送流程（org-share-sync.ts:384-484）
 
