@@ -135,7 +135,7 @@ meta 由 `generateUpdatedMeta` 生成（db/sync.ts:38-46）：`vv[nodeId] += 1`�
 
 ## 4. 直连协议通用约定（stream-utils.ts）
 
-- 四个直连协议均为"写一帧 JSON → 读一帧 JSON"的 request-response：
+- 六个直连协议（§6 version、§7 peer-exchange、§8 org-recovery、§9 org-share、§14 node-challenge、§19 dm）均为"写一帧 JSON → 读一帧 JSON"的 request-response：
   - 写：`writeStringToStream`（stream-utils.ts:101-132）——整段 UTF-8 JSON 作为**单帧**写入
     （sink 模式 yield 一次；send 模式 send 后按需 onDrain 并 close）
   - 读：`readStreamAsString`（stream-utils.ts:66-99）——**读第一个非空帧即返回**，不读到 EOF；
@@ -364,8 +364,8 @@ token      = sha256hex(`${orgId}:${recoverySecret}:${timeBucket}`)
 
 ## 13. 公共 DHT（Kademlia）承载约定
 
-> 本节起为**先行规格**（实施计划 Phase 1–3，尚无线上实现；协议行为以本文为准，实现对齐本文）。
-> 常量最终落在 `code/core/src/p2p/constants.rs`。
+> 本节所述 DHT 三件套**已实现并验证**（见 [development_plan](../dev/development_plan)）；原「先行规格（实施计划 Phase 1–3，尚无线上实现）」标注作废。
+> 常量落在 `code/core/src/p2p/constants.rs`。
 
 ### 13.1 Kad 挂载与 DhtMode
 

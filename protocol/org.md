@@ -331,7 +331,7 @@ keepalive 每 tick：遍历本机为 **admin** 的组织，`syncedPeers < K(=3)`
 
 ## 13. orgSecret（组织私有 DHT 派生密钥）
 
-> 本节起为**先行规格**（实施计划 Phase 2–4，尚无线上实现；协议行为以本文为准，实现对齐本文）。
+> 本节起各节（orgSecret / gateways 网关 / 组织根密钥对与 orgAddress）**已实现**（见 [development_plan](../dev/development_plan)）；原「先行规格（实施计划 Phase 2–4，尚无线上实现）」标注作废。
 
 - **生成**：组织创建时 `generate_org_secret()` = 32 随机字节 hex（64 hex 小写），
   仿 `generate_recovery_secret()`（code/core/src/org/types.rs）
@@ -353,7 +353,8 @@ keepalive 每 tick：遍历本机为 **admin** 的组织，`syncedPeers < K(=3)`
 - 管理员指定 **2–3 个**（`set_org_gateways`，code/core/src/org/service.rs），写入记录后走既有
   快照同步广播（§7/§9）扩散
 - 职责：组织级私有 DHT 的 provider（[p2p-messages.md](p2p-messages) §15）、公开组织的地址记录
-  发布（[p2p-messages.md](p2p-messages) §16）、未来的组织邮箱（本期不做）
+  发布（[p2p-messages.md](p2p-messages) §16）、未来的组织邮箱（本期不做——组织网关暂存转发
+  离线消息已列入消息专项待办，见 code/app/TODO.md 消息章节）
 - 网关角色是记录字段而非成员 role；role 仍仅 `admin` / `member`（§3.2）
 
 ## 15. 组织根密钥对与 orgAddress

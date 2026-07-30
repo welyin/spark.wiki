@@ -1,8 +1,8 @@
 # 自认证组织寻址与跨组织异步投递
 
-> 状态：设计草案（第一步已排期，见 [development_plan](development_plan) 下周计划；其余阶段仍在北极星之后）
+> 状态：设计草案（第一步已排入 [development_plan](development_plan)；其余阶段在投票验证里程碑之后）
 > 目标：为 Spark 提供无中心、地址终身稳定、可无限扩容的跨组织寻址与异步消息投递能力，作为未来跨组织通讯与开放入口的网络底座。
-> 关联：本方案建立在 [development_plan](development_plan) 下周计划的公共 DHT 与组织级 DHT 网关模型之上，遵循 [organization](organization) 的两层网络模型与"覆盖网产出的一切地址都只是提示"的信任边界。原独立别名层文档（spark-public-alias-registry）已废弃并并入本方案第 5 节。
+> 关联：本方案建立在已落地的公共 DHT 与组织级 DHT 网关模型（见 [development_plan](development_plan)）之上，遵循 [organization](organization) 的两层网络模型与"覆盖网产出的一切地址都只是提示"的信任边界。原独立别名层文档（spark-public-alias-registry）已废弃并并入本方案第 5 节。
 
 ---
 
@@ -211,7 +211,7 @@
 
 ## 12. 落地路径
 
-每步独立可用、独立验收。第一步已排入 [development_plan](development_plan) 下周计划（与组织级私有 DHT 合并实施），其余步骤仍排在北极星之后：
+每步独立可用、独立验收。第一步已排入 [development_plan](development_plan)（与组织级私有 DHT 合并实施），其余步骤排在投票验证里程碑之后：
 
 1. **组织地址记录 + 公共 DHT 发布/查询**：启用 Kademlia，定义记录格式与 golden vectors（遵循"先改协议规格与 vectors，再改实现"纪律）；实现第 4 节解析与验证。落地即获得"全球唯一稳定地址 + 无中心解析 + 显示名与本地搜索"；
 2. **网关邮箱**：加密信封格式、代收/拉取、TTL 与回执；实现第 7 节跨组织异步投递；

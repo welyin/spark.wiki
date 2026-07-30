@@ -43,7 +43,9 @@ JS 字符串 `'\xFF'` 即 U+00FF（ÿ），UTF-8 编码为 `C3 BF`——任何�
 5. `meta:` → `syncMeta`（同步元数据，含 tombstone）
 6. `org:` → `organization`（`org:meta:*` / `org:tx:*`）
 7. `p2p:` → `p2p`（含 `p2p:peer:record:*`、`p2p:org-sync-state:*`）
-8. 其余 → `other`
+8. `msg:` → `messages`（消息记录与索引，如 `msg:byid:` 按消息 id 索引，见 [p2p-messages](p2p-messages) §19.2）
+9. `ct:` → `contacts`（通讯录：好友申请 `ct:req:in:`、拉黑集合 `ct:blocked:` 等，见 [p2p-messages](p2p-messages) §19.2）
+10. 其余 → `other`
 
 ### 2.2 扫描与计量（collectDataUsage，usage.ts:92-121）
 
@@ -51,7 +53,7 @@ JS 字符串 `'\xFF'` 即 U+00FF（ÿ），UTF-8 编码为 `C3 BF`——任何�
   未传 `start`，`gte` 取默认 `''`；`end` 为**排他上界**（`lt`）。
 - 每行字节数 = `Buffer.byteLength(key,'utf8') + Buffer.byteLength(value,'utf8')`（usage.ts:100）。
 - 报告结构 `DataUsageReport`（usage.ts:34-46）：
-  `{scannedAt, classes: Record<8类,{keys,bytes}>, totalKeys, totalBytes, disk, warnings}`。
+  `{scannedAt, classes: Record<10类,{keys,bytes}>, totalKeys, totalBytes, disk, warnings}`。
 - 警告判定（usage.ts:116-119）：
   - `usageExceeded = totalBytes > 1073741824`（严格 `>`）；
   - `diskLow = disk !== null && disk.freeRatio < 0.15`（严格 `<`）。

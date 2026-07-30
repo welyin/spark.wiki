@@ -4,22 +4,24 @@
 
 ## 1. Golden vectors（字节级对齐的根基）
 
-- 位置：`code/spec/vectors/`（identity.json / org.json / sync-evidence.json），从旧 TS 实现反向提取；
-- 覆盖：canonical JSON 序列化（含嵌套字符串化、整数型 key 数值序）、身份派生与加解密、payloadHash/dataHash/链式条目 hash、版本向量全分支、邀请码/claim 线形；
+- 位置：`code/spec/vectors/`（identity.json / org.json / sync-evidence.json / dm_envelope.json），前三个从旧 TS 实现反向提取，dm_envelope 随 `/spark/dm/1.0.0` 直连协议规格新增；
+- 覆盖：canonical JSON 序列化（含嵌套字符串化、整数型 key 数值序）、身份派生与加解密、payloadHash/dataHash/链式条目 hash、版本向量全分支、邀请码/claim 线形、dm 信封（Ed25519 根身份签名）线形；
 - 标准：每个算法至少 3 组向量，Rust 侧逐字节对齐；
-- 执行：`code/core` 的 `tests/identity_vectors.rs` / `org_vectors.rs` / `sync_evidence_vectors.rs` 随 cargo test 自动跑。
+- 执行：`code/core` 的 `tests/identity_vectors.rs` / `org_vectors.rs` / `sync_evidence_vectors.rs` / `dm_envelope_vectors.rs` 随 cargo test 自动跑。
 
 ## 2. Rust 单测与集成测试
 
 ```bash
-cd code/core && cargo test          # 282 个测试，当前全绿
+cd code/core && cargo test          # 测试全绿，数量以仓库实测为准
 ```
 
-- 模块单测：identity / storage / schema / sync / evidence / collection / org / data-mgmt / p2p 各模块内联单测；
-- 集成测试（`code/core/tests/`）：
-  - `kernel_integration.rs`（18 例）：身份全生命周期、备份与助记词恢复、文档写入+存证+重启、组织创建/邀请/副本概览、purge 守卫、用量与清理、P2P 启停与事件、**accept_invite 全流程（真实 P2pNode 扮演邀请方）**、**双 kernel 互连对跑的组织同步编排**；
-  - `p2p_integration.rs`：真实协议栈多节点场景；
-  - `sync_apply.rs`：远端应用裁决（水位线拦截、append-only 幂等/拒绝、LWW 分支）。
+- 模块单测：identity / storage / schema / sync / evidence / collection / org / data-mgmt / p2p / contact / message 各模块内联单测（另有 `unit_*.rs` 聚合文件）；
+- 集成测试（`code/core/tests/`，按域拆分为 `kernel_*.rs` / `p2p_*.rs` / `sync_apply_*.rs` 多文件）：
+  - 身份与数据：`kernel_identity.rs`（身份全生命周期、备份与助记词恢复）、`kernel_docs.rs`（文档写入+存证+重启）、`kernel_purge.rs`（purge 守卫、用量与清理）；
+  - 组织：`kernel_org.rs`（组织创建/副本概览）、`kernel_invite.rs`（邀请/claim，含真实 P2pNode 扮演邀请方的 accept_invite 全流程与双 kernel 互连对跑的组织同步编排）；
+  - 网络：`kernel_network.rs` / `kernel_p2p.rs`（P2P 启停与事件）、`p2p_basic.rs` / `p2p_dht.rs`（真实协议栈多节点场景）；
+  - 消息与通讯录（新链路）：`kernel_message.rs`（dm 发送失败落库/重发/撤回窗口/入站持久化）、`p2p_dm.rs`（**双节点 dm 投递与好友申请互推对跑**，真实 `/spark/dm/1.0.0` 直连）、`kernel_contact.rs`（好友/申请/标签分组/拉黑、申请发送解析与重启持久化）；
+  - 同步裁决：`sync_apply_append_only.rs` / `sync_apply_lww.rs`（水位线拦截、append-only 幂等/拒绝、LWW 分支）。
 
 桌面壳层：
 
@@ -43,10 +45,10 @@ cd code/app/src-tauri && cargo test --lib   # 命令层 *_inner 直调 + 市场�
 ## 4. renderer 单测（vitest）
 
 ```bash
-cd code/app && npm run test:unit   # 3 个文件 14 例，当前全绿
+cd code/app && npm run test:unit   # 测试全绿，文件与用例数以仓库实测为准
 ```
 
-覆盖 invoke 适配层（`plugin-sdk-browser.test.ts`：域解析、权限透传、错误形状）与 weibo 插件业务（权限：仅主管理员发帖；260 字上限；评论回复结构；orgId 维度同步回归）。
+覆盖 invoke 适配层（`plugin-sdk-browser.test.ts`：域解析、权限透传、错误形状）、weibo 插件业务（权限：仅主管理员发帖；260 字上限；评论回复结构；orgId 维度同步回归）、消息/通讯录 mock 接入层（会话与消息水合、发送/重发/撤回状态机、标签分组树）与拼音首字母等纯逻辑。
 
 ## 5. 插件市场端到端（file:// 链路，PASS）
 
@@ -80,6 +82,37 @@ e2e 覆盖：默认公钥拒装（反）→ env 公钥 reconcile 标装（正）
 - [ ] 邀请码生成与加入全流程（双实例：预录 → 凭码直连回拉 → claim 回填地址）
 - [ ] 组织详情"副本 m/K"标签与成员"最近同步"列
 - [ ] 双实例互连：插件数据（微博发帖/评论）双向同步可见
+
+**消息**
+- [ ] 会话列表：置顶在前/按最近消息排序、未读角标、搜索、空状态
+- [ ] 1:1 单聊发送：状态流转 sending → delivered → read；对端不可达置 failed，可手动重发
+- [ ] 双实例互发：对方消息实时到达（ChatReceived 事件推送），已读回执
+- [ ] 撤回（2 分钟窗口内）、逐条删除
+- [ ] 草稿：输入中切换会话后回来保留
+- [ ] 会话更多操作：置顶、免打扰、清空聊天记录、删除会话
+- [ ] 链接预览卡片（白名单域名识别）
+- [ ] 标题未读数：document.title 显示 `(n) 星火 Spark`，清零恢复
+
+**通讯录**
+- [ ] 好友申请双向确认（双实例：扫码名片解析节点地址 → 申请/接受互推实时入账）
+- [ ] 我的名片二维码（编码真实节点名片：RootID + peerId/监听地址）与扫码添加好友
+- [ ] 个人空间联系人默认包含自己；给自己发消息即向已配对设备同步
+- [ ] 拉黑生效（入站消息/申请被拒、对方收 failed）与取消拉黑
+- [ ] 标签分组：创建标签、编辑标签成员、按分组树筛选
+- [ ] 列表首字母分类（拼音首字母分组）与搜索（名字/备注/标签/RootID）
+
+**应用与市场（新 UI）**
+- [ ] 应用列表：已安装分组展示、右键移动分组
+- [ ] 市场浏览：列表、分类筛选、应用详情页
+- [ ] 安装 / 启用 / 禁用（个人空间安装；组织空间管理员统一启用/禁用，非管理员弹确认框）
+- [ ] 检查更新与升级（file:// 本地包链路，同 §5 e2e 的手工对照）
+
+**设置页与个人中心**
+- [ ] 我的资料：昵称/头像编辑，扩展字段（性别/地区/签名）编辑与展示
+- [ ] 组织身份卡片：我的组织资料编辑、「使用个人身份」开关（当前本地生效）
+- [ ] 备份：二维码/助记词备份统一验密流程
+- [ ] 网络状态卡片：普通/高级模式切换、连接状态展示
+- [ ] 设置页：当前空间/系统设置各分组展示（未生效开关组有 mock 说明）
 
 **插件与市场**
 - [ ] 插件市场列表、检查更新、安装（本地 file:// 包）、升级、启用/停用

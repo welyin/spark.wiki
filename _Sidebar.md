@@ -6,6 +6,10 @@
 
 - [整体架构](architecture)
 - [空间与插件模型](spaces-and-plugins)
+- [自认证组织寻址与跨组织异步投递](self-certifying-addressing)
+- [同步与存证](sync-and-evidence)
+- [组织与网络](organization)
+- [插件体系](plugin_system)
 
 #### UI 设计
 
@@ -14,11 +18,6 @@
 - [消息（聊天）](ui/ui-messages)
 - [通讯录](ui/ui-contacts)
 - [应用与市场](ui/ui-apps-market)
-
-- [自认证组织寻址与跨组织异步投递](self-certifying-addressing)
-- [同步与存证](sync-and-evidence)
-- [组织与网络](organization)
-- [插件体系](plugin_system)
 
 ### 协议规格
 
