@@ -2,7 +2,7 @@
 
 > 状态：已讨论定稿（仅设计方案，不进入实现）
 > 目标：明确 Spark 主界面顶部导航栏与左侧 rail 的职责划分，解决“当前是哪个组织/个人空间”展示不直观、组织切换入口过深的问题。
-> 关联：本设计是 `[spaces-and-plugins](../spaces-and-plugins)` 第一阶段“双轨容器骨架 + 顶部导航”的 UI 细化与落地约定。
+> 关联：本设计是 `[spaces-and-plugins](spaces-and-plugins)` 第一阶段“双轨容器骨架 + 顶部导航”的 UI 细化与落地约定。
 
 ---
 
@@ -341,7 +341,7 @@ rail 不再是全局一级导航，而是**当前空间内的二级导航**。
 **设计细节**：
 
 - logo 上传区：支持点击上传、拖拽、裁剪；未上传时显示自动生成头像预览。
-- 基础插件字段从“必填”改为“可选”，与 `[spaces-and-plugins](../spaces-and-plugins)` 第 9.1 节一致。
+- 基础插件字段从“必填”改为“可选”，与 `[spaces-and-plugins](spaces-and-plugins)` 第 9.1 节一致。
 - 创建成功后自动切换到新组织。
 
 ---
@@ -375,7 +375,7 @@ rail 不再是全局一级导航，而是**当前空间内的二级导航**。
 
 ### 9.1 设计意图
 
-这是 `[spaces-and-plugins](../spaces-and-plugins)` 中“三层身份”模型的 UI 体现：
+这是 `[spaces-and-plugins](spaces-and-plugins)` 中“三层身份”模型的 UI 体现：
 
 - 根身份：不展示。
 - 个人身份：在个人空间时，通过顶部右侧头像展示。
@@ -437,7 +437,7 @@ sdk.space.id: 'personal' | string  // orgId
 sdk.space.orgId?: string            // 仅在 org 空间有效
 ```
 
-> 这是 `[spaces-and-plugins](../spaces-and-plugins)` 第 9.2 节的已有设计，顶部导航栏只是把它从 UI 层面固定下来。
+> 这是 `[spaces-and-plugins](spaces-and-plugins)` 第 9.2 节的已有设计，顶部导航栏只是把它从 UI 层面固定下来。
 
 ---
 
@@ -487,11 +487,11 @@ sdk.space.orgId?: string            // 仅在 org 空间有效
 
 ## 12. 与现有设计文档的衔接
 
-本设计是 `[spaces-and-plugins](../spaces-and-plugins)` 第一阶段“双轨容器骨架 + 顶部导航”的细化。实现时应同时参考：
+本设计是 `[spaces-and-plugins](spaces-and-plugins)` 第一阶段“双轨容器骨架 + 顶部导航”的细化。实现时应同时参考：
 
-- `[spaces-and-plugins](../spaces-and-plugins)`：空间模型、插件实例隔离、数据边界。
-- `[organization](../organization)`：组织管理、邀请码、成员权限。
-- `[plugin_system](../plugin_system)`：插件启用、权限、SDK 接口。
+- `[spaces-and-plugins](spaces-and-plugins)`：空间模型、插件实例隔离、数据边界。
+- `[organization](organization)`：组织管理、邀请码、成员权限。
+- `[plugin_system](plugin_system)`：插件启用、权限、SDK 接口。
 
 ---
 

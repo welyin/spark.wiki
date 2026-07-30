@@ -2,7 +2,7 @@
 
 > 状态：设计定稿（已随 UI 细化文档定稿）
 > 目标：明确 Spark 中“个人空间”、“组织”与“插件”三者的边界与关系，为后续 UI 重构、插件 SDK 扩展和社交功能落地提供统一依据。
-> 关联：DHT 使用边界见本文 5.5 节与“已确认决策”第 10 条；UI 细节以 [ui-space-navbar](ui/ui-space-navbar) 定稿为准。
+> 关联：DHT 使用边界见本文 5.5 节与“已确认决策”第 10 条；UI 细节以 [ui-space-navbar](ui-space-navbar) 定稿为准。
 
 ---
 
@@ -341,7 +341,7 @@ sdk.runtime.listMineSpaces(): Promise<Array<PersonalSpace | OrganizationSpace>>
 - 组织 logo 支持上传，未上传时按 `orgId` 自动生成。
 - 组织身份在组织内场景展示（聊天、成员列表等），UI 预留，依赖后端 `OrganizationMember` 增加昵称/头像字段。
 - `basePluginDomain` 从必填改为可选。
-- 详细 UI 设计见 [ui-space-navbar](ui/ui-space-navbar)。
+- 详细 UI 设计见 [ui-space-navbar](ui-space-navbar)。
 
 ### 第二阶段：个人空间基础能力
 

@@ -5,7 +5,7 @@
 > 关联：
 > - `[ui-space-navbar](ui-space-navbar)`：rail 中“消息”入口。
 > - `[ui-contacts](ui-contacts)`：点击联系人“发送消息”进入聊天。
-> - `[spaces-and-plugins](../spaces-and-plugins)`：个人空间私信、组织数据边界。
+> - `[spaces-and-plugins](spaces-and-plugins)`：个人空间私信、组织数据边界。
 
 ---
 

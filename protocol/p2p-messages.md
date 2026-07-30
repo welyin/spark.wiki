@@ -364,7 +364,7 @@ token      = sha256hex(`${orgId}:${recoverySecret}:${timeBucket}`)
 
 ## 13. 公共 DHT（Kademlia）承载约定
 
-> 本节所述 DHT 三件套**已实现并验证**（见 [development_plan](../dev/development_plan)）；原「先行规格（实施计划 Phase 1–3，尚无线上实现）」标注作废。
+> 本节所述 DHT 三件套**已实现并验证**（见 [development_plan](development_plan)）；原「先行规格（实施计划 Phase 1–3，尚无线上实现）」标注作废。
 > 常量落在 `code/core/src/p2p/constants.rs`。
 
 ### 13.1 Kad 挂载与 DhtMode

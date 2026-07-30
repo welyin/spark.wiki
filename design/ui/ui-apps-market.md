@@ -4,7 +4,7 @@
 > 目标：把“插件”以“应用”形态呈现给用户，支持已安装应用分组管理、应用市场浏览、安装/启用/禁用，以及非管理员向组织管理员请求应用。
 > 关联：
 > - `[ui-space-navbar](ui-space-navbar)`：rail 中“应用”入口；顶部导航不再保留全局“插件市场”入口。
-> - `[spaces-and-plugins](../spaces-and-plugins)`：插件实例隔离、权限、安装/启用模型。
+> - `[spaces-and-plugins](spaces-and-plugins)`：插件实例隔离、权限、安装/启用模型。
 
 ---
 

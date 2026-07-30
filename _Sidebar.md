@@ -13,11 +13,11 @@
 
 #### UI 设计
 
-- [UI 设计总览](ui/Home)
-- [顶部空间导航栏](ui/ui-space-navbar)
-- [消息（聊天）](ui/ui-messages)
-- [通讯录](ui/ui-contacts)
-- [应用与市场](ui/ui-apps-market)
+- [UI 设计总览](ui-Home)
+- [顶部空间导航栏](ui-space-navbar)
+- [消息（聊天）](ui-messages)
+- [通讯录](ui-contacts)
+- [应用与市场](ui-apps-market)
 
 ### 协议规格
 

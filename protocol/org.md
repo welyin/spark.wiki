@@ -331,7 +331,7 @@ keepalive 每 tick：遍历本机为 **admin** 的组织，`syncedPeers < K(=3)`
 
 ## 13. orgSecret（组织私有 DHT 派生密钥）
 
-> 本节起各节（orgSecret / gateways 网关 / 组织根密钥对与 orgAddress）**已实现**（见 [development_plan](../dev/development_plan)）；原「先行规格（实施计划 Phase 2–4，尚无线上实现）」标注作废。
+> 本节起各节（orgSecret / gateways 网关 / 组织根密钥对与 orgAddress）**已实现**（见 [development_plan](development_plan)）；原「先行规格（实施计划 Phase 2–4，尚无线上实现）」标注作废。
 
 - **生成**：组织创建时 `generate_org_secret()` = 32 随机字节 hex（64 hex 小写），
   仿 `generate_recovery_secret()`（code/core/src/org/types.rs）
