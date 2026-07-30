@@ -55,7 +55,6 @@
 orgId:            string   // `org_${randomBytes(8).toString('hex')}` → "org_" + 16 hex（service.ts:88-90）
 name:             string   // trim + 连续空白归一为单空格（service.ts:13-19）
 description:      string
-basePluginDomain?: string  // 可省（组织与插件不强关联）；提供时须以 "plugin:" 开头，空白等同未设置（service.ts:21-32）
 createdAt / updatedAt: ms
 createdBy:        string   // rootId
 recoverySecret?:  string   // randomBytes(32).toString('hex') → 64 hex（service.ts:124）
@@ -108,16 +107,30 @@ OrganizationSyncState（types.ts:27-36）：
 
 ```
 { orgId,
-  summary: { orgId, name, description, basePluginDomain, createdAt, createdBy, updatedAt,
-             memberCount, adminCount, metadata?: Record<string,unknown> },
-  members: [{ rootId, role, joinedAt, addedBy, nodeInfo?: { peerId?, addresses } }],
+  summary: { orgId, name, description, createdAt, createdBy, updatedAt,
+             memberCount, adminCount,
+             gateways?, orgAddress?, isPublic?, avatar?,   // 保留键显式字段（§14/§15/§16/组织 logo）
+             metadata?: Record<string,unknown> },
+  members: [{ rootId, role, joinedAt, addedBy, nodeInfo?: { peerId?, addresses },
+              nickname, avatar, signature, gender, region,  // 组织身份字段（F2 起，仅本人可改）
+              usePersonalIdentity? }],
   transactions: OrganizationTransactionRecord[],
   sync: OrganizationSyncVersions }       // 仅 versions，无 sections/lastSyncedAt
 ```
 
-`summary.metadata` = 记录中**非保留键**的剩余字段（保留键：orgId/name/description/basePluginDomain/
-createdAt/createdBy/updatedAt/members/sync/gateways，sync.ts:26-48）——`recoverySecret`、`orgSecret`
+`summary.metadata` = 记录中**非保留键**的剩余字段（保留键：orgId/name/description/
+createdAt/createdBy/updatedAt/members/sync/gateways/orgAddress/isPublic/avatar，
+sync.ts:26-48）——`recoverySecret`、`orgSecret`
 借此随快照流动；组织根私钥加密字段虽非保留键，但**必须被排除在快照构建之外**（§15）。
+
+身份字段上线线形（M1 起，Rust 侧已扩展，TS 侧追赶中——TS 旧实现 None=丢键，无法
+传播清除）：
+
+- members 身份字符串字段（nickname/avatar/signature/gender/region）：构建时**未设置
+  一律上线为空串 `""`**（显式墓碑，让「清除」可传播）；旧对端不携带时键缺失
+- members `usePersonalIdentity`：`Option<bool>` 原样上线（`false` 显式发送，
+  true→false 的关闭可传播）；旧对端不携带时键缺失
+- summary `avatar`（组织 logo）：同字符串墓碑口径——未设置上线为 `""`
 
 ### 4.2 版本构造与比较
 
@@ -129,11 +142,21 @@ createdAt/createdBy/updatedAt/members/sync/gateways，sync.ts:26-48）——`rec
 ### 4.3 合并规则 mergeOrganizationSyncSnapshot（sync.ts:93-164）
 
 - 成员按 rootId 合并：incoming 覆盖 existing 的同名字段，但 `nodeInfo` 为 undefined 时保留 existing 值
+- 成员身份字符串字段（M1 墓碑语义）：incoming `""` → **清除本地值**、非空 → 覆盖、
+  键缺失（旧对端未携带）→ 保留 existing
+- 成员/组织 `avatar` 在墓碑语义上再加**入站校验**：非空 incoming 须过
+  `validate_avatar`（`data:image/` 前缀、序列化 ≤200KB），非法值忽略（保留 existing）
+  ——快照由组织成员 serve，属内部威胁面，与本地写路径同口径
+- 成员 `usePersonalIdentity`：键存在（**含 `false`**）→ 采用；键缺失 → 保留 existing
+- summary `avatar`（组织 logo）：同成员 avatar 口径（墓碑 + 入站校验）
 - 动态字段（metadata）：`{...existingDynamic, ...incomingDynamic}` 合并后删除全部保留键
-- 固定字段以 incoming 快照为准；`updatedAt = max(existing, incoming)`；
-  `basePluginDomain` 快照缺失时保留 existing
+- 固定字段以 incoming 快照为准；`updatedAt = max(existing, incoming)`
 - `sync = { versions: snapshot.sync, sections: ['summary','members','member-details','transactions'],
   lastSyncedAt: Date.now() }`
+
+> 兼容结论：Rust 线形已扩展（墓碑 `""` 与 `usePersonalIdentity: false` 显式上线），
+> TS 侧追赶前，旧对端发来的快照身份键缺失 → 按「保留 existing」处理，不会被旧值
+> 复活问题影响；新端发给旧端时旧端把 `""` 当普通空串值处理，同样不会复活已清除值。
 
 ### 4.4 normalizeIncomingSnapshot（p2p/org-share-snapshot.ts:4-23）
 
@@ -220,6 +243,15 @@ createdAt/createdBy/updatedAt/members/sync/gateways，sync.ts:26-48）——`rec
      claim 随 org-pull-list 请求捎带
    - 拉取完成后查本地 `org:meta:<invite.orgId>`：记录存在且自己为成员才算加入成功，
      否则报"请确认管理员已先将你的 RootID 录入组织成员"
+4. 邀请人端的可观测点 = 本机 serve `org-pull-org` 且响应 `status:"member"`（§9.2 成员校验通过）：
+   内核据此把本地 `ct:org:{orgId}:req:out:{id}` 中 requesterRootId 名下 pending 的预录邀请
+   outbox 记录全部置 accepted（同一人的重复邀请全翻），并逐条推 `OrgInviteUpdated` 事件
+   （data `{spaceKey, request}`），前端「新的成员」列表据此把「等待凭码加入」翻为「已接受」；
+   邀请记录是邀请人本机数据，不随组织快照同步（无匹配记录静默跳过，`removed` 响应不触发）。
+   **信任前提**：requesterRootId 是自报值——仅当该成员已绑定 `nodeInfo.peerId` 且等于连接层
+   对端（noise 认证，非 payload 自报的 requesterPeerId）时才翻状态，防任何对端自报受害者
+   rootId 伪造翻转；合法流程不受影响（先 pull-list 捎带签名 claim 绑定 peerId，再 pull-org）。
+   翻转落库在 io_lock 内执行，失败仅告警不阻断加入响应（漏翻可由下次 pull 自愈）
 
 ## 7. org-share 推送流程（org-share-sync.ts:384-484）
 

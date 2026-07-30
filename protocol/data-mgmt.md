@@ -234,9 +234,15 @@ L2 级：仅管理员手动触发，只接受 `plugin:` 域。语义：删除指
 
 ### 8.1 data-purge-preview(orgId, beforeTs)（ipc/data.ts:73-86）
 
-1. `resolveOrg(orgId)`（ipc/data.ts:25-35）：`organizationService.listMine()` 中按 orgId 查找，
-   找不到抛 `Organization not found or not a member`；`basePluginDomain` 为空抛错；
-2. `previewPurgeDomainDocs(levelDB, {domain: org.basePluginDomain, beforeTs})`；
+1. `resolveOrg(orgId)`（kernel/doc_ops.rs）：`list_orgs()` 中按 orgId 查找，
+   找不到抛 `Organization not found or not a member`；数据域改为**扫描定位**——
+   扫 `doc:plugin:` 键按 payload 中的 orgId 收集该组织的 plugin domain
+   （`collect_org_plugin_domains`）：0 个 → domain 为 `""`，preview 短路返回
+   `affectedDocs=0`（不下到 data-mgmt）；1 个 → 用之；多个 → 按键序取第一个
+   （单 domain 语义）。⚠️ 固有局限：payload 不带 orgId 的插件文档对本定位
+   不可见（与同步语义自洽——此类文档本就不随组织同步）；多域组织仅首域
+   可经此路径清理；
+2. `preview_purge(domain, beforeTs)`（data-mgmt）；
 3. 返回 `{orgId, domain, beforeTs, preview, replica, isCurrentUserAdmin}`，
    其中 `replica = getReplicaOverview(orgId)`（P2P 未初始化或未启动 → `null`）。
 
@@ -257,9 +263,9 @@ L2 级：仅管理员手动触发，只接受 `plugin:` 域。语义：删除指
 5. `replica.syncedPeers < replica.replicaTarget` → 抛副本不足错误
    （overview 结构 `{orgId, replicaTarget, syncedPeers, totalMembers, members[]}`，
    p2p/org-share-sync.ts:107-117）；
-6. **并发护栏**：`purgeInFlight`（`Set<string>`，ipc/data.ts:16）按 `basePluginDomain` 去重，
+6. **并发护栏**：`purgeInFlight`（`Set<string>`）按数据域去重，
    同域进行中抛错；`finally` 中移除；
-7. `purgeDomainDocs(levelDB, {domain: basePluginDomain, beforeTs})`——
+7. `purgeDomainDocs(domain, beforeTs)`——
    ⚠️ **IPC 永远不传 `collection`**，模块层的单集合清理能力当前不可达；
 8. 成功后 `dataManagementService.invalidateUsage()`（ipc/data.ts:120）。
 

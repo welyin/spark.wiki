@@ -43,9 +43,10 @@
 kdf:    scrypt(password, salt, N=32768, r=8, p=1, keyLen=32, maxmem=64*1024*1024)
 salt:   16 字节随机，hex 存储
 cipher: aes-256-gcm，iv 12 字节随机
-payload 明文 JSON: { mnemonic, derivationPath, version?: 2, wordlist?, nickname?, avatar?, createdAt }
-（字段名以真实落盘格式为准：`derivationPath`；version 字段可选，Rust 侧写入带 2、读取缺省兼容）
-存储字段:  { version:2, kdf:'scrypt', salt, iv, data, authTag, publicKeyHex, rootId, nickname?, avatar?, createdAt, updatedAt }
+payload 明文 JSON: { mnemonic, derivationPath, version?: 2, wordlist?, nickname?, avatar?, gender?, region?, signature?, createdAt }
+（字段名以真实落盘格式为准：`derivationPath`；version 字段可选，Rust 侧写入带 2、读取缺省兼容；
+gender/region/signature 为资料扩展字段，Option 缺省不序列化，旧文件向后兼容）
+存储字段:  { version:2, kdf:'scrypt', salt, iv, data, authTag, publicKeyHex, rootId, nickname?, avatar?, gender?, region?, signature?, createdAt, updatedAt }
 ```
 密文布局（TS 实现）：data/authTag 均为 hex；GCM authTag 单独存储。
 
@@ -60,7 +61,10 @@ cipher: aes-256-cbc，iv 16 字节
 
 - `nickname`：必填，trim 后 1–24 字符；注册与助记词恢复时录入
 - `avatar`：可空，必须 `data:image/` 前缀，序列化后 ≤200KB
-- `updateProfile`：改昵称/头像；avatar 传 null 清除
+- 扩展字段（F1）：`gender` ≤16 字符、`region` ≤64 字符、`signature` ≤128 字符；均可空，
+  值 trim 后落库，超长报错
+- `updateProfile`：改昵称/头像/扩展字段；三态口径——缺省 = 不变、空串（trim 后为空）= 清除、
+  其余 = 设置；avatar 传 null 清除
 - `recoverFromBackup`：写入前必须 sanitize 外部资料字段（去非法值）
 
 ## 7. 验收向量

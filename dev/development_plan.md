@@ -95,6 +95,23 @@
 | 最小公共基础设施供给 | 引导节点 / 中继由谁运行、以何种形式（志愿者、社区共建）未定 | 原则已定：公共组件必须不可信化、可替换；试点前需有 interim 方案 |
 | DHT 节点发现 | 已决定引入，定位调整为**组织网络的热备轻量恢复面** | 正常模式只发布自身存在并维持最小连接；组织丢失时切换为主动恢复；连接后必须完成三层身份验证才加入缓存 |
 
+## 本周完成（DHT 三件套 + 节点名片 + 网络状态 UI + 非应用页功能内核化 F0–F5）
+
+以下各项已实现并验证（core 25 个 target 618 测试全绿；src-tauri 87；renderer vitest 85 + tsc + 构建通过），字节级权威见 [协议规格专区](协议规格)（p2p-messages §13–19、org §13–18）与 `code/spec/vectors/org.json` 新增 case 组：
+
+- **公共 DHT（发现任意 Spark 节点）**：Kademlia `/spark/kad/1.0.0`（DhtMode Off/Client/Server，默认 Server）；节点存在记录复用 node-announce 签名报文，TTL 8h、4h 周期重发；三层身份确认（记录验签 → identify `/spark/` 前缀 → `/spark/node-challenge/1.0.0` challenge-response）全过才按未验证口径入邻居池；MinePage 新增 DHT 隐私两档开关（`p2p_set_dht_mode`/`p2p_get_dht_mode`）。
+- **组织级私有 DHT（网关代理）**：orgSecret 创建时生成（extra 存放、不展示、随快照同步）；`OrganizationRecord.gateways`（管理员指定 2–3 个，`org_set_gateways`）；key = `sha256hex(orgSecret + ":members")`，网关 `dht_provide_record` + 周期重发；成员经 RecoveryTrigger 触发后查 providers，结果未验证入池，组织校验仍走 pull/claim；OrgPage 加网关管理 UI。
+- **自认证组织寻址（第一步）**：组织根密钥对 + orgAddress（base32(sha256(pubkey)‖checksum2)，55 字符）；组织地址记录自签名五步校验链；公开组织（`org_set_public`）网关在 `H(orgPublicKey)` 发布 + gossip `org-address` 扩散 + sled 缓存；`org_resolve_address` / `org_search_known`（本地子串搜索已知组织）；OrgPage 加「公开组织」开关与「发现公开组织」搜索。网关邮箱/跨组织信封/根密钥轮换未做，见 [self-certifying-addressing](self-certifying-addressing) 落地路径第二、三步。
+- **节点名片（手动恢复连接）**：`spark-node-card` 线形（签名 + base64url，可选恢复 token）；`p2p_make_node_card`/`p2p_import_node_card`；OrgPage「恢复连接」面板（二维码分享 + 粘贴/图片扫码导入）；导入一律未验证入池，组织校验照旧。
+- **组织网络状态 UI**：`OrgSyncOverview` 扩展（connectedPeers/recoveryState/lastConnectedAt/dhtMode/status）；五态判定纯函数（良好/不稳定/丢失/恢复中/仅本地，15s 防抖）；App.vue 新增顶栏 NetworkStatusBar（状态圆点 + 详情面板，p2p-event 订阅 + 30s 轮询）；OrgPage 三处写操作（邀请/移除成员/保存网关）在丢失/仅本地时提示。
+- **个人资料扩展字段（F1）**：身份文件 payload 与存储字段新增 `gender/region/signature`（≤16/64/128 字符，trim 落库，Option 缺省不序列化、旧文件兼容）；`root_update_profile` 三态补丁（缺省=不变、空串=清除）；profile-extra store 个人键走内核水合/写回。
+- **组织身份 + 组织 logo（F2）**：`OrganizationMember` 新增 nickname/avatar/signature/gender/region/usePersonalIdentity；`org_update_my_identity`（仅本人可改，校验复用个人资料口径，幂等不 bump 版本）——内核能力已落地并测试，前端 org-identity 维持 localStorage 方案暂未接线。组织 logo：`OrganizationRecord.avatar: String`（空串=无，serde 空串丢键），create/`org_update_info` 写入侧过 `validate_avatar`（data-URL ≤200KB），快照推送恒 Some、合并缺省保留 existing；前端 org-avatars store 以 `OrgView.avatar` 为权威、localStorage 仅缓存。
+- **通讯录增强（F3）**：组织分组跨级移动（`contact-org-group-move` 增 `newParentId` 三态，成环/越界防护，mock 与内核逐行等价）；删除好友可同时拉黑（`contact_remove_friend` 增 `block`，拉黑集合独立存储、删友不清拉黑、陌生人可拉黑）；好友申请回复（friend-reply 信封，接收方询问/申请方回答同 kind 双向匹配，thread 上限 100 条截最旧，`contact-reply-request` 命令）；**组织邀请走 DM 系统消息确认流程**（`org-invite`/`org-invite-reply` 信封 + `OrgInviteRecord` 双端持久化状态机 pending→accepted|declined 终态不可逆 + personal 空间系统会话 `sys:notice` 链接卡片 + `OrgInviteReceived`/`OrgInviteUpdated` 事件 + `org_send_invite`/`org_respond_invite`/`org_invite_records` 命令）。
+- **好友链路健壮性（继承远端修复）**：复合 requestId `{from}:{id}` 归一化；已是朋友收到重复申请直接回发 friend-accept 重确认；个人空间收到非朋友消息且有其 pending 出站申请时隐含确认；`merge_friend_record` 建朋友保留本地备注/标签/分组/照片；`profile-sync` dm kind 资料变更广播 + `FriendProfileUpdated` 事件，朋友在线状态以 conversation peer 回退朋友记录 peerId 判定。
+- **托盘未读角标（F4）**：`system-set-badge` 命令（macOS dock label / 其余平台 badge_count，count ≤0 清除、>999 收敛，不支持平台静默降级）；前端按未读总数（排除免打扰）fire-and-forget 同步；另有空间级未读提醒（rail 通讯录角标 + 空间切换器红点，纯前端 `space-notifications` store）。
+- **链接预览真实抓取（F5，[消息设计](ui-messages) §6）**：发送方本地抓取随消息携带、接收方只展示不访问。抓取在 src-tauri 壳层（`commands/link_preview.rs`，reqwest blocking + `spawn_blocking`，不进 core）：OG/Twitter Card 优先、回退 `<title>`/`<meta name="description">`；connect 3s/每跳请求 5s（最多 4 个请求串行，最坏约 20s）/重定向 ≤3 跳/响应 ≤512 KiB/只扫 `<head>`。SSRF 边界：仅字面量防护（http/https scheme；IP 字面量私有/回环/链路本地/未指定段 + 100.64/10 CGNAT；localhost 含尾点与 *.localhost、.local、.internal），**重定向逐跳手工跟随、每跳重新过守卫**，不做 DNS 解析后 IP 检查、不防 DNS rebinding。内核入库前 `sanitize_link_preview` 收敛（trim + 五字段限长截断，url 空或非 http(s) 整条不落，入站对端自报 link 同口径）；前端发送时先上诚实占位（域名白名单站点名 + 空描述），dto.link 回来后替换。隐私设置「关闭链接预览」开关组件本期未做。
+- **应用页卡死修复**：市场 reqwest blocking client 加 connect 5s/整体 30s 超时，五个市场命令改 `async` + `spawn_blocking`。
+
 ## 当前待办
 
 - **GUI 全量人工验收（最高优先级）**：走查新 UI 全部页面（空间导航 / 消息 / 通讯录 / 应用市场 / 设置），清单见 [测试体系](testing)；通过后删除旧 TS 主进程，旧 `desktop/` 仓库退役；

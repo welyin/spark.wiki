@@ -561,12 +561,13 @@ token      = sha256hex(`${orgId}:${recoverySecret}:${timeBucket}`)
 
 ## 19. 直连协议 `/spark/dm/1.0.0`（1:1 消息与好友请求）
 
-应用层 1:1 投递通道：聊天消息、已读回执、撤回通知、好友申请与申请通过。
+应用层 1:1 投递通道：聊天消息、已读回执、撤回通知、好友申请、申请通过与申请回复。
 request-response 模式，帧约定同 §4（写一帧 JSON、读一帧 JSON、无长度前缀），
 协议读超时 10 s（`DM_READ_TIMEOUT_MS`），命令侧外层超时 15 s（略大于一次完整
 逐地址尝试量级：协议 10 s + 拨号余量）。入站按 peer 间隔限流
-（`DM_MIN_INTERVAL_MS` = 1 s，命中回 `rate-limited`）：**仅 chat 与
-friend-request 计入限流，read/recall/friend-accept 等控制类信封豁免**
+（`DM_MIN_INTERVAL_MS` = 1 s，命中回 `rate-limited`）：**仅 chat、
+friend-request 与 friend-reply 计入限流，read/recall/friend-accept 等控制类
+信封豁免**
 （避免「发消息+已读回执」连发被误伤）；限流器容量上限 1024 条（满时回收
 过期条目，仍满则整体清空，防内存无界）。入站处理（验签/落库）spawn 出
 swarm 事件循环线程执行，应答经完成通道送回后再 send_response——存储 IO
@@ -582,7 +583,7 @@ swarm 事件循环线程执行，应答经完成通道送回后再 send_response
 ### 19.1 信封（应用层，透明承载于请求帧）
 
 ```json
-{ "kind": "chat|read|recall|friend-request|friend-accept",
+{ "kind": "chat|read|recall|friend-request|friend-accept|friend-reply",
   "from": "<rootId>", "to": "<rootId>", "ts": 1720000000000,
   "body": { "...": "按 kind 定义" },
   "pubKey": "<base64>", "sig": "<base64>" }
@@ -598,17 +599,18 @@ swarm 事件循环线程执行，应答经完成通道送回后再 send_response
   （`ENVELOPE_TS_WINDOW_MS`，饱和算术比较，极端值不溢出）拒收
   （reason `stale`）——防重放（重放已撤回消息的原始 chat 信封会被窗口拦下；
   窗口内的同 id 重放再由 §19.2 chat 的按消息 id 去重兜底）。
-- 入站校验顺序：字段齐全 → `to` 指向本机 → pubKey 与 from 绑定 → 验签 → ts 时效。
+- 入站校验顺序：字段齐全 → `to` 指向本机 → ts 时效 → pubKey 与 from 绑定 → 验签。
 
 ### 19.2 各 kind 的 body 与语义
 
 | kind | body | 接收侧行为 |
 |---|---|---|
-| `chat` | `{ spaceKey, message }`（message 为完整消息记录） | 拉黑则拒（`blocked`）；组织空间校验发送方是组织成员（`not-member`）；会话 `dm:{from}` 幂等建立、消息落库、未读+1、推送 ChatReceived 事件。**安全约束**：① senderId 强制绑定信封 `from`（忽略对端自报值，防伪造渲染成「我」）；② 按消息 id 幂等去重（`msg:byid:` 索引直取，索引缺失回退扫描）——同 id 重投/重放直接回 `ok:true`，不重复落库、未读不重复 +1、不覆盖已投递/已撤回内容；③ `created_at > now + 10 min` 或 `created_at <= 0` 拒收（`invalid-message`，远未来消息把会话钉在列表顶部、负值破坏存储键序）；④ 文本正文超 16 KiB（`MAX_TEXT_BYTES`，UTF-8 字节，与 1 MiB 帧上限配套）拒收（`invalid-message`） |
+| `chat` | `{ spaceKey, message }`（message 为完整消息记录） | 拉黑则拒（`blocked`）；组织空间校验发送方是组织成员（`not-member`）；会话 `dm:{from}` 幂等建立、消息落库、未读+1、推送 ChatReceived 事件。**安全约束**：① senderId 强制绑定信封 `from`（忽略对端自报值，防伪造渲染成「我」）；② 按消息 id 幂等去重（`msg:byid:` 索引直取，索引缺失回退扫描）——同 id 重投/重放直接回 `ok:true`，不重复落库、未读不重复 +1、不覆盖已投递/已撤回内容；③ `created_at > now + 10 min` 或 `created_at <= 0` 拒收（`invalid-message`，远未来消息把会话钉在列表顶部、负值破坏存储键序）；④ 文本正文超 16 KiB（`MAX_TEXT_BYTES`，UTF-8 字节，与 1 MiB 帧上限配套）拒收（`invalid-message`）；⑤ `message.link`（链接预览，对端自报字段）入站与出站同口径收敛：五字段 trim 后按字符限长截断（url 2048 / title 256 / description 512 / siteName 64 / domain 253），url 为空或非 http(s) scheme 整条丢弃（`javascript:`/`data:` 等 scheme 是渲染面注入向量）——接收方只展示卡片、不访问链接（抓取只在发送方壳层做，见 ui-messages.md §6） |
 | `read` | `{ spaceKey }` | 拉黑则拒；组织空间校验发送方是组织成员（`not-member`）；把该会话中自己发出的 sent/delivered 消息置 read，推送 ChatStatus(peerRead)；无实际改动（会话不存在/无可回执消息）时静默 `ok:true` 不发事件 |
 | `recall` | `{ spaceKey, messageId }` | 拉黑则拒；组织空间校验发送方是组织成员（`not-member`）；仅当存储消息的 senderId == 信封 `from` 才置 recalled（归属校验，防对端撤回我方消息）；归属不匹配/消息不存在按幂等处理（`ok:true`，不发事件）。入站不判 2 分钟窗口，窗口由发送方本地约束 |
 | `friend-request` | `{ requestId, nickname, message, source, nodeInfo?{peerId,addresses} }` | 拉黑则拒；同 rootId pending 幂等更新（nickname/message/source 非空才覆盖、**peer 为 None 时保留原值**——对端重试不带 nodeInfo 不抹寻址信息）；落 `ct:req:in:`，推送 FriendRequestReceived；应答携 `nickname`。**申请 id 为复合形式 `{from}:{requestId}`**（存储键带发送者命名空间，两个发送者同毫秒撞 id 不再互相覆盖）；事件与 overview 暴露给前端的即复合 id；幂等更新只刷 `updatedAt`、保留首次到达的 `createdAt` |
-| `friend-accept` | `{ requestId, nickname, nodeInfo? }` | **先校验**：已拉黑回 `blocked`；出站申请存在 && 仍为 pending && `record.rootId == from`，三者任一不满足回 `invalid-body`、不改状态不建朋友。通过后 outbox 置 accepted、**合并式**建朋友：已有 FriendRecord 保留本地资料（备注/标签/分组/照片/addedAt/permission），仅刷新非空 nickname 与 Some 的 peer；推送 FriendRequestAccepted |
+| `friend-accept` | `{ requestId, nickname, nodeInfo? }` | **先校验**：已拉黑回 `blocked`；出站申请存在 && 仍为 pending/replied（对方已回复询问的 replied 态同样可接受）&& `record.rootId == from`，三者任一不满足回 `invalid-body`、不改状态不建朋友。通过后 outbox 置 accepted、**合并式**建朋友：已有 FriendRecord 保留本地资料（备注/标签/分组/照片/addedAt/permission），仅刷新非空 nickname 与 Some 的 peer；推送 FriendRequestAccepted |
+| `friend-reply` | `{ requestId, text }` | 好友申请的来回回复（接收方询问/申请方回答同 kind；text trim 后为空或超 16 KiB 回 `invalid-body`）；拉黑回 `blocked`；接收侧按本端记录匹配方向：outbox 命中（`rootId == from` 且 pending/replied → thread 追加 + 置 replied + 事件 FriendRequestSent）或 inbox 复合 id `{from}:{requestId}` 命中（pending → thread 追加、status 不变 + 事件 FriendRequestReceived），皆不命中回 `invalid-body`；计入限流（内容型，与 friend-request 同档）。**已知边界**：① body 无消息 id，窗口内重放会产生重复 thread 条目（status 流转本身幂等）；② thread 条数上限 100 条（超出丢弃最旧——thread 是跨消息累积的对端可控存储面，按 peer 限流只能减速不能封顶）；③ 「接收方主动发起询问」的出站命令当前未实装（前端已定稿、收到的申请只有接受/忽略入口），协议与入站匹配先行支持 |
 
 `spaceKey`：白名单校验，仅接受 `'personal'` 或 `'org:org_<16hex>'`（小写十六进制
 orgId）；非法值回 `invalid-body`——冒号注入的 `"personal:x"` 之类值既不能绕过
