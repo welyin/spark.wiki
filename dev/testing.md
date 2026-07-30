@@ -29,6 +29,25 @@ cd code/core && cargo test          # 测试全绿，数量以仓库实测为准
 cd code/app/src-tauri && cargo test --lib   # 命令层 *_inner 直调 + 市场服务
 ```
 
+跨进程 e2e（真实 P2P 协议栈多实例全链路）：
+
+```bash
+cd code/core && cargo build --example e2e_node
+cd code && python3 scripts/e2e/run_all.py    # 全量；可加场景名过滤，如 run_all.py chat
+```
+
+- `core/examples/e2e_node/`：stdio JSON 行驱动的 kernel 节点（35 个业务命令直通
+  kernel 同步 API，p2p 事件异步透出，`--data-dir`/`--preferred-port` 参数）；
+- `scripts/e2e/`：Python3 纯标准库场景运行器（wait_event/poll_until 断言，
+  不用固定 sleep）。5 个场景：friends（申请/接受/复合 id/拉黑拒收）、chat
+  （收发/未读/已读/撤回/离线 failed→resend→delivered/link 截断与非法 url 丢弃）、
+  profile（资料变更推送）、org（DM 邀请全流程 + 系统会话卡片 + 双向快照同步 +
+  组织昵称/logo 传播）、devices（同身份设备配对自动接受 + 自消息跨设备同步）；
+- 已知边界：好友申请「接收方主动发起询问」无出站命令（xfail，p2p-messages §19.2
+  边界③）；org-add-member 后立即发邀请存在拨号竞争（邀请 dm 尽力投递无重试，
+  场景内等推送落地再发，UI 连发同样可能踩到，待内核加重试/串行化）；内容型
+  dm kind 共享 per-peer 1s 限流桶（脚本按限流节奏发）。
+
 ## 3. Rust↔TS 双端互通实验（阶段②收官，PASS）
 
 驱动：Rust 例程 `code/core/examples/lab_node.rs`（stdio JSON 行协议）对阵旧 TS `npm run p2p:lab -- interop`，全程真实 libp2p 协议栈（noise、gossipsub、identify），非 mock。四场景全过：
