@@ -62,9 +62,9 @@ id = host "/" owner "/" repo [ "/" sub-path ]
 - 签名资产名 = 同上，换成 `.sig`（可选资产，见 §4.3）；
 - release tag：无 sub-path 时 `v<version>`；有 sub-path 时 `<sub-path 最后一段>-v<version>`。
 
-例：`spark-plugin-weibo-core-<version>.spkg`，version `0.1.0` →
-包 `spark-plugin-weibo-core-0.1.0.spkg`，清单 `spark-plugin-weibo-core-manifest.json`，
-签名 `spark-plugin-weibo-core-manifest.sig`，tag `v0.1.0`。
+例：`spark-plugin-spark-example-<version>.spkg`，version `0.1.0` →
+包 `spark-plugin-spark-example-0.1.0.spkg`，清单 `spark-plugin-spark-example-manifest.json`，
+签名 `spark-plugin-spark-example-manifest.sig`，tag `v0.1.0`。
 
 ## 3. URL 模板与镜像展开
 

@@ -46,7 +46,8 @@ assets/icon.svg        ← 静态资源
 ```
 
 - **manifest.json** 为声明式 JSON（不再是 TS）：`id`（= 开源仓库地址，见「分发与信任」）/ `name` / `version` / `description` / `supportedSpaces` / `permissions`（按 view 声明）/ `views` / `sdkVersion` / `minHostVersion`；
-- **bundle 为 ESM 单文件**，导出 `definePlugin({ setup(ctx) { return { mount(el), unmount() } } })`；壳层握手后交付挂载点与 SDK 客户端，控制挂载/卸载生命周期；
+- **bundle 为 ESM 单文件**，导出 `definePlugin({ setup(ctx) { return { mount(el), unmount() } } })`；壳层握手后交付挂载点与 SDK 客户端，控制挂载/卸载生命周期。多视图插件（主视图 + 消息卡片视图）为**入口 bundle + 共享 chunks**（如 `views/main.js` + `views/post-card.js` + `chunks/*.js`，共享框架代码自动切 chunk 随包分发）；
+- **现行为 vs 设计目标（视图加载）**：设计目标是壳层按 view 直载 `views/<viewId>.js`；当前壳层固定加载 `views/main.js`，视图分发在插件入口内完成（按宿主注入的 `__sparkPluginView` 动态 import 对应视图 bundle）——这是现实约束下的 workaround，按 view 直载是后续演进方向（spark-example 的 post-card.js 已按直载形态独立产出）；
 - **框架自包含**：框架运行时打进插件自己的 bundle，插件间版本互不干扰；官方提供 Vue 组件库（可选）保证视觉一致，CSS 天然隔离无需 shadow DOM；插件负责适配壳层主题（明暗色经 ctx 注入，变更走事件）；
 - 市场侧设体积上限（建议 5MB）。
 
@@ -66,7 +67,7 @@ assets/icon.svg        ← 静态资源
 
 - **插件即会话**：每个已启用的插件在消息列表拥有应用会话（`app:{pluginId}`，按空间隔离），头像=插件图标，消息带"应用消息"标识，未读数正常聚合；
 - **本地生成**：插件数据已经同步链路在本机，应用消息由本机插件实例从本机数据算出并写入本机会话，零网络开销、离线可生成；无中心 bot 服务器；
-- **双向**：应用→用户为通知/卡片（卡片按钮点击经桥回调插件）；用户→应用可发文本指令，经事件桥路由给插件；
+- **双向**：应用→用户为通知/卡片（卡片按钮点击经桥回调插件，已落地）；用户→应用可发文本指令，经事件桥路由给插件（**未实现**：当前输入区禁用「应用会话不支持回复」，待专项）；
 - **消息自描述（协议级约定）**：每条应用消息/卡片**必须携带纯文本摘要字段**。装了插件富渲染；没装插件时壳层原生渲染摘要 + "安装插件查看完整内容"。组织公告等场景因此全员可达——数据经 org 同步到达所有成员设备，可达性不依赖成员是否安装插件代码；
 - **骚扰治理**：不启用就没有会话；发消息是独立权限 `message:app`；壳层限流（超限丢弃并计入熔断）；用户可免打扰/屏蔽单个应用会话；
 - 隐私红线：插件**不可读人际会话**，只能读写自己的应用会话——桥协议层面就不提供该接口。
@@ -82,8 +83,8 @@ assets/icon.svg        ← 静态资源
 | 存证模块 | 链头哈希、校验记录、导出存证包 | ⚠️ `sdk.evidence`（headHash/verify 已开放；导出包未实现） |
 | 网络模块 | 广播消息、网络状态（含副本进度 m/n） | ✅ `sdk.p2p`（start/stop/broadcast，broadcast 高级权限） |
 | 运行时模块 | 根身份状态、我的空间列表、主动同步 | ✅ `sdk.runtime`（listMineOrganizations 等；`sdk.space` 上下文待落地，见 [空间与插件](spaces-and-plugins) 9.2） |
-| 事件模块 | 订阅/取消订阅系统事件 | ❌ 未实现，随桥协议一并落地 |
-| 消息模块 | 应用会话读写、卡片交互回调 | ❌ 未实现（`message:app` 权限） |
+| 事件模块 | 订阅/取消订阅系统事件 | ✅ `sdk.events`（subscribe/unsubscribe，桥事件通道已落地） |
+| 消息模块 | 应用会话读写、卡片交互回调 | ✅ `sdk.messages`（sendAppMessage/listAppMessages/markRead/onCardAction + 卡片侧 triggerCardAction/requestCardHeight；`message:app` 高级权限，内核限流 10 条/60s） |
 
 安全说明：`sign()` 使用域身份私钥，由内核从根种子即时派生，**永不离开内核**；插件与渲染层拿不到任何私钥。跨节点验签时把 `publicKey` 与 `signature` 随业务数据一起存储/同步，其他成员用 `verify()` 校验。
 
@@ -174,6 +175,8 @@ push 的宿命是垃圾送达所有人；pull 模型里没人问的垃圾哪儿�
 2. manifest 增加开发者签名字段（可选层），客户端同时认项目方密钥（官方插件）与仓库锚定（第三方）；
 3. 市场切换为广播索引形态，仓库锚定验证、TTL、镜像中转生效。
 
+> 现状：第 2、3 步已落地——市场已切换为「仓库锚定 + 广播索引」形态（仓库锚定安装、广播发布声明、懒惰核查、侧载均已可用，见「现行为 vs 设计目标」），官方签名链作为增强层并行保留；第 1 步（密钥对统一）仍为遗留决策点。
+
 ### 平台限制
 
 iOS 受 App Store 2.5.2 限制，市场动态加载插件降级为"官方审核后随版本内置"；Android/桌面不受影响。
@@ -182,8 +185,8 @@ iOS 受 App Store 2.5.2 限制，市场动态加载插件降级为"官方审核�
 
 - 插件包 `.spkg` 为 JSON：`{pluginId, domain, version, files:[{path, sha256, size, contentBase64}]}`；
 - 配套产物：`update-manifest.json`（版本/资产/哈希/大小）、`update-manifest.sig`（Ed25519 detached 签名，base64）、`update-manifest.pub.pem`、`plugin-checksums.txt`；
-- 打包脚本 `code/plugins/scripts/build-weibo-package.mjs`；签名私钥取 `SPARK_PLUGIN_SIGNING_PRIVATE_KEY` 环境变量或本地 `.secrets/` 文件（不入库）；
-- 发布由 GitHub Actions（`release-plugin-weibo.yml`）在 Release 发布时自动打包、签名、上传资产。
+- 打包脚本 `code/plugins/scripts/build-example-package.mjs`；签名私钥取 `SPARK_PLUGIN_SIGNING_PRIVATE_KEY` 环境变量或本地 `.secrets/` 文件（不入库）；
+- 发布由 GitHub Actions（`release-plugin-spark-example.yml`）在 Release 发布时自动打包、签名、上传资产。
 
 ## 市场信任链（Rust 市场服务，现有实现）
 
@@ -201,13 +204,21 @@ iOS 受 App Store 2.5.2 限制，市场动态加载插件降级为"官方审核�
 
 | 维度 | 设计目标 | 现行为 | 差距与计划 |
 | --- | --- | --- | --- |
-| 视图加载 | iframe 沙箱运行时动态加载，跨 origin | ✅ iframe 沙箱运行时已落地（`plugin://` 源服务 + srcdoc 沙箱 iframe + postMessage 桥握手；weibo-core 全面迁移，iframe 为唯一加载路径；内置 dist 兜底 + 市场安装 .spkg 经源服务加载） | 大规模第三方插件动态加载待信任模型完善 |
-| 权限强制 | 内核中间件逐调用校验 + origin 身份三元组 | 内核中间件三重过滤已落地（grantedPermissions ∩ view type 裁剪 ∩ 当前 space；桥绑定身份三元组，不信插件自报；identity:sign 使用时询问） | 权限变更事件（运行中回收即时生效）待做 |
+| 视图加载 | iframe 沙箱运行时动态加载，跨 origin | ✅ 已落地（`plugin://` 源服务 + srcdoc 沙箱 iframe + postMessage 桥握手；spark-example 全面迁移，iframe 为唯一加载路径；内置 dist 兜底 + 市场安装 .spkg 经源服务动态加载） | 大规模第三方插件动态加载待信任模型完善 |
+| 权限强制 | 内核中间件逐调用校验 + origin 身份三元组 | ✅ 已落地（桥分发器三重过滤：grantedPermissions ∩ view type 裁剪 ∩ 当前 space；桥绑定身份三元组，不信插件自报；identity:sign 使用时询问） | 权限变更事件（运行中回收即时生效、grantedPermissions 为桥建立时快照）待做 |
 | 业务数据同步 | 声明 syncStrategy + 带 orgId 自动同步 | ✅ 已实现（含双 kernel 对跑验证） | — |
-| 应用会话 | 插件即会话、消息带摘要、原生降级渲染 | ❌ 未实现（内核 message 模块需扩展应用会话） | 随消息专项推进 |
-| 集成点 | app / message-card / 声明式摘要 | 仅 app 主视图（iframe 沙箱运行时） | message-card 与声明式摘要待落地 |
-| 分发与信任 | 开源仓库锚定 + 广播索引 + PoW/TTL | 签名打包 + 市场验签安装/升级/启停（项目方单一公钥） | ✅ 现有链路保留为官方增强层；仓库锚定模型按迁移路径三步走 |
+| 应用会话 | 插件即会话、消息带摘要、原生降级渲染 | ✅ 已落地（内核 message 模块应用消息 §20 + SDK messages 域 + 应用会话 UI 分组/未读/屏蔽/降级摘要 + 系统通知样板 app:system） | 用户→应用文本指令未实现（输入区禁用，双向指令待专项） |
+| 集成点 | app / message-card / 声明式摘要 | ✅ 已落地（app 主视图 iframe；message-card 轻量宿主 AppMessageCard + 卡片 action 路由 + viewId manifest 校验；声明式摘要 = sendAppMessage 强制 summary 的原生降级渲染） | settings 槽位等更多集成点后续开放 |
+| 分发与信任 | 开源仓库锚定 + 广播索引 + PoW/TTL | ✅ 已落地（仓库锚定安装 plugin-dist §1–7 + 广播索引 §8：PoW/TTL/relay 资历制/懒惰核查 corrected 校正 + 市场收录/探索分区 + .spkg 侧载；官方 Ed25519 签名链保留为增强层） | repo 插件更新通路（checkForUpdates/upgrade 只认内置目录）待做；聚合器 pull 模型为演进方向（第一版不做） |
 | 存证导出 | SDK 导出存证包 + 独立核验工具 | ❌ 未实现 | 验证里程碑随投票插件交付 |
+
+未落地遗留汇总（按优先级见 [开发计划](development_plan)「当前待办」）：
+
+- 用户→应用文本指令（应用会话双向设计中的上行半侧）；
+- repo 插件更新通路（仓库锚定/侧载安装的升级探测）；
+- 权限变更事件（运行中权限回收对已开 tab 即时生效，桥失效重建）；
+- theme-changed 事件推送（`ctx.theme` 目前为握手时快照）；
+- 聚合器 pull 模型演进（广播通道退役方向，见「演进方向：聚合器」）。
 
 ## 默认快捷入口插件（basePluginDomain）
 

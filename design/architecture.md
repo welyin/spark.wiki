@@ -29,7 +29,7 @@ code/
     src-tauri/       ← 命令层 commands/ + 插件市场 market/
     src/             ← renderer：Vue3 + Element Plus + invoke 适配层
   plugins/           ← 插件源码 + 打包签名脚本 + 发布 workflow
-    weibo-core/      ← 组织微博基础插件（plugin:weibo-core）
+    spark-example/   ← 示例插件（plugin:spark-example，组织微博参考实现）
 ```
 
 旧世界（只读参考，冻结将退役）：`desktop/`（Electron+TS 独立仓库，阶段③收尾验证通过后删除）、`desktop-wiki/`（旧 wiki）。
