@@ -28,6 +28,10 @@
 - [org](org)
 - [data-mgmt](data-mgmt)
 
+### 插件创意
+
+- [机器人（Bot）](bot)
+
 ### 开发与计划
 
 - [开发计划](development_plan)
