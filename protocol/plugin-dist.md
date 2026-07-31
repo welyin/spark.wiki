@@ -45,7 +45,7 @@ id = host "/" owner "/" repo [ "/" sub-path ]
 | `icon` | string | 否 | `data:` base64 图片（≤ 20 KB）或 https URL；空串 = 无图标 |
 | `summary` | string | 是 | 简介，1–256 字符 |
 | `category` | string | 是 | `foundation` \| `business`（其余值按 `business` 展示） |
-| `version` | string | 是 | 当前发布版本，semver 三段（`x.y.z`，可带预发布后缀） |
+| `version` | string | 是 | 当前发布版本，semver 三段（`x.y.z`，可带预发布后缀与 `+build` 元数据） |
 | `releaseAssetPattern` | string | 是 | 包资产命名模板，必须包含一次 `<version>` 占位且以 `.spkg` 结尾；派生规则见 §2.2 |
 | `permissions` | string[] | 是 | 声明权限（伞权限字符串集；非法项忽略，可为空数组） |
 | `mirrors` | string[] | 否 | 镜像仓库 id 列表（§1.1 语法，host 不限于原 host），≤ 8 条；空/缺省 = 无声明镜像 |
@@ -96,6 +96,10 @@ release 资产（`{tag}` 见 §2.2，`{asset}` 为派生资产名）：
    注意：`mirrors[]` 本身来自声明文件，故首轮取声明文件时只有 origin + 内置公共镜像
    两族源；拿到声明文件后，其 `mirrors[]` 才加入后续文件（清单/包）的源列表；
 3. `http://` 一律拒绝；所有抓取仅 https（系统信任库），连接超时 5 s、整体超时 30 s。
+   重定向拒绝 https→http 降级（最多 5 跳，响应最终 URL 再校验一次 scheme）；
+   响应体有界读取（Content-Length 超限即断、流式截断兜底；声明文件 > 64 KiB 即拒）；
+4. 远程获取的更新清单中，包资产 `url` 仅允许 https；`file://` 仅属内置目录
+   本地 bundle 链路，远程清单指向本地文件一律拒绝。
 
 ### 3.3 内置公共镜像（仅 github.com origin 适用；不可信，仅作通路）
 
@@ -170,7 +174,10 @@ release 资产（`{tag}` 见 §2.2，`{asset}` 为派生资产名）：
 | `assets[]` | object[] | `{ kind, fileName, url, sha256, size }`；`kind == "package"` 为包资产 |
 
 校验：包资产下载后整文件 sha256（hex 小写）必须等于 `assets[].sha256`，
-文件字节数必须等于 `size`；不等即拒，不留残留状态（不落 installed）。
+文件字节数必须等于 `size`；不等即拒，不留残留状态（不落 installed、不留包文件）。
+`fileName` 必须是单段文件名（拒绝 `/`、`\`、绝对路径、`.`/`..` 段与盘符），
+落盘路径恒为 `<packages_root>/<id>/packages/<fileName>`，防任意路径写盘与
+跨插件覆盖。
 
 ## 6. 错误码
 
@@ -237,12 +244,12 @@ release 资产（`{tag}` 见 §2.2，`{asset}` 为派生资产名）：
 | 字段 | 类型 | 定义 |
 | --- | --- | --- |
 | `type` | string | 固定 `spark-plugin-announce`，否则按结构非法 |
-| `id` | string | 插件 id，**必须符合 §1.1 语法**（实现按 §1.2 规范化后比较/索引；消息中的 id 必须已是规范化线形，含大写/scheme/尾斜杠即结构非法） |
+| `id` | string | 插件 id，**必须符合 §1.1 语法**（实现按 §1.2 规范化后比较/索引；消息中的 id 必须已是规范化线形，含大写/scheme/尾斜杠/`.git` 尾缀即结构非法） |
 | `name` | string | 显示名，1–64 字符（对齐 §2.1） |
 | `icon` | string | `data:` base64 图片（≤ 20 KB 二进制，base64 字符数 ≤ 28 672）或 https URL（≤ 512 字符）；空串 = 无图标 |
 | `summary` | string | 简介，1–256 字符（对齐 §2.1） |
 | `category` | string | `foundation` \| `business`，其余值结构非法 |
-| `version` | string | 插件当前发布版本，1–32 字符，semver 三段（`x.y.z`，可带预发布后缀） |
+| `version` | string | 插件当前发布版本，1–32 字符，semver 三段（`x.y.z`，可带预发布后缀与 `+build` 元数据） |
 | `releaseUrl` | string | release 页面 https URL，≤ 512 字符；空串 = 未提供 |
 | `timestamp` | number | 发布时间，Unix 毫秒整数 |
 | `ttl` | number | 生存期毫秒数，**本版固定 2592000000（30 天）**，其他值结构非法 |
@@ -301,14 +308,17 @@ web-of-trust 信号使用；它**不**证明发布者对仓库的写权限——
 
 ### 8.6 中继防线（转发前校验，廉价优先）
 
-节点收到该 topic 消息后、**转发与入索引前**按序校验，任一失败静默丢弃，
-并按 gossipsub peer scoring 上报拒绝（Rejection，扣传播源 peer 分）：
+节点收到该 topic 消息后、**转发与入索引前**按序校验，任一失败静默丢弃；
+结构/TTL/PoW/签名失败按 gossipsub peer scoring 上报拒绝（Reject，扣传播源
+peer 分），**限流失败不上报拒绝**（上报 `Ignore` 不扣分——诚实中继在高频
+转发时可能撞限流，扣分误伤诚实中继）：
 
 1. **结构**：JSON 解析、§8.2 字段与长度、消息总大小（§8.1）、id 语法（§1.1）、
    ttl 固定值、pow.bits ≥ MIN_POW_BITS；
 2. **逐 peer 限流**：同一传播源 peerId **每小时最多接受 10 条**（滑动窗口，
-   内存态，进程重启清零）；超限丢弃；限流器容量上限 1024 个 peer（满时回收
-   过期条目，仍满则整体清空，对齐 p2p-messages.md §19 限流器口径）；
+   内存态，进程重启清零）；超限丢弃（`Ignore`，见上）；限流器容量上限
+   1024 个 peer（满时回收过期条目，仍满则整体清空，对齐 p2p-messages.md §19
+   限流器口径）；
 3. **TTL/新鲜度**：§8.5；
 4. **PoW**：§8.4（一次 sha256，廉价）；
 5. **签名**：§8.3（pubKey↔publisher 绑定 + ed25519 验签）。
@@ -337,15 +347,19 @@ web-of-trust 信号使用；它**不**证明发布者对仓库的写权限——
   "updatedAt": 1720000000000,
   "verified": "pending",
   "verifyError": "",
-  "verifiedAt": 0 }
+  "verifiedAt": 0,
+  "corrected": { "name": "...", "icon": "...", "summary": "...", "version": "..." } }
 ```
 
 - `verified` ∈ `pending`（待核查）| `verified`（核查通过）| `failed`（核查失败）；
   `verifyError` 失败原因（`unreachable` / `id-mismatch` / 其他取 §6 错误串）；
   verified 状态随索引持久化；
+- `corrected`：核查通过时以仓库声明文件回写的校正展示字段
+  （name/icon/summary/version，§8.8）；缺席（pending/failed/未回写）时展示层
+  才回落 announce 自报值作占位；**同 id 新声明到达替换条目时重置为缺席**；
 - **单 id 只留 timestamp 最新一条**：新声明 timestamp > 现有条目 announce.timestamp
   才替换；替换时 verified 状态重置为 pending（新声明需重新核查）；同 timestamp
-  重复到达为空操作（不刷新 updatedAt 之外任何状态）；
+  重复到达为空操作（不刷新 updatedAt 之外任何状态，verified/corrected 不重置）；
 - **容量上限 10 000 条 + LRU**：插入后总量超限时，按 `updatedAt` 最旧逐出；
   过期条目（§8.5）在插入与列举时惰性清除；
 - 10 000 依据：单条索引约 1–2 KB（icon 多为 URL），万条约 10–20 MB 本地存储，
@@ -356,14 +370,18 @@ web-of-trust 信号使用；它**不**证明发布者对仓库的写权限——
 - 仓库侧的拉取核查**不在中继时做**（防中继节点成为请求放大器、防地区可达性
   差异阻断传播）；新声明入索引后，由**本节点后台队列**逐个核查：
   调 §4.1 验证算法（`resolve_repo_plugin`，含 §4.4 缓存）；
-- 通过 → `verified = "verified"`，顺带以仓库声明文件校正名称/图标/简介
-  （展示层以核查结果为准）；失败 → `verified = "failed"` 并记原因
+- 通过 → `verified = "verified"`，并把仓库声明文件的 name/icon/summary/version
+  回写索引条目 `corrected` 字段（展示层以核查结果为准，announce 自报值仅
+  corrected 缺席时作占位）；失败 → `verified = "failed"` 并记原因
   （仓库不可达 `unreachable` / 声明 id 不一致 `id-mismatch` / 其他）；
+- 终态回写绑定核查时读到的 announce.timestamp：核查期间同 id 新声明到达
+  （替换索引条目）则本次结论作废丢弃，防旧结论覆盖新声明；
 - **只有 verified 条目进入市场视图**；pending 与 failed 不展示（failed 可随
   同 id 更新声明到达而重试）；核查为尽力而为，仓库暂时不可达的合法插件
-  表现为延迟出现而非拒绝；
+  表现为延迟出现而非拒绝（failed(unreachable) 条目每小时低频重扫一次）；
 - 核查队列并发 1（逐条）、单条间隔 ≥ 2 s，避免对托管平台与镜像源造成
-  请求尖峰；同一 id 的同一 timestamp 条目只核查一次。
+  请求尖峰；同一 id 的同一 timestamp 条目只核查一次；事件通道 Lagged
+  （丢事件）后全量补扫未核查条目。
 
 ### 8.9 事件与错误码
 
