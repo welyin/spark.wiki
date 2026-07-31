@@ -187,7 +187,7 @@ e2e 覆盖：默认公钥拒装（反）→ env 公钥 reconcile 标装（正）
 - [ ] 有更新时：启动后约 10s 自动下载就绪，弹「重启安装」对话框；确认即安装并重启、版本号更新
 - [ ] 对话框「稍后」/关闭后，设置→关于 出现「重启安装 x.y.z」按钮，可手动完成安装
 - [ ] 链路验证（无需真实发版）：本地起 http 服务托管伪造 `latest.json`（版本高于当前），临时改 `tauri.conf.json` endpoints 指向本地即可走通 检查→下载→就绪 提示；install 需真实打包产物
-- [ ] 发版链路：打 `v*` tag 触发 `.github/workflows/release-spark-desktop.yml` 出 draft release（需仓库 Secrets `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` 已配置）
+- [ ] 发版链路：Actions 运行「Bump Desktop Version」（或手动推 `desktop-v*` tag）触发 `.github/workflows/release-spark-desktop.yml` 出 draft release（需仓库 Secrets `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` 已配置）；发布后 latest.json 才会被更新端点拉到
 
 ## 7. 真实网络验证（试点前一次即可）
 
