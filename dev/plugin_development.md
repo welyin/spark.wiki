@@ -303,10 +303,12 @@ npm run package:example      # 2) 打包签名（等价 node scripts/build-examp
 
 ## 13. 发布（GitHub Release，官方插件链路）
 
-`code/.github/workflows/release-plugin-spark-example.yml`：
+`code/.github/workflows/release-plugin-spark-example.yml`，发布全程无需网页操作：
 
-- 触发：Release 发布（`release: published`）自动跑，或 `workflow_dispatch` 手动指定 tag/version/pluginId；
-- 步骤：checkout → 打包签名（私钥来自仓库 secret `SPARK_PLUGIN_SIGNING_PRIVATE_KEY`）→ 重命名为 `spark-plugin-<id>-manifest.json/.sig/.pub.pem/-checksums.txt` → 上传 Release 资产；
+- **触发（主路径）**：推送版本 tag 即发版——`git tag v0.2.0 && git push origin v0.2.0`，流水线自动创建 Release、构建 dist、打包签名、上传资产；
+- **防呆校验**：tag 版本号与 `plugins/<id>/manifest.json` 的 `version` 不一致时直接失败（先发版 bump 再打 tag，杜绝 tag/版本脱钩产生非 semver 版本串）；
+- **触发（备用）**：`workflow_dispatch` 手动指定 tag/version/pluginId（tag 需已存在 Release）；
+- 步骤：checkout → 构建 dist（`build:example`）→ 打包签名（私钥来自仓库 secret `SPARK_PLUGIN_SIGNING_PRIVATE_KEY`）→ 重命名为 `spark-plugin-<id>-manifest.json/.sig/.pub.pem/-checksums.txt` → 上传 Release 资产；
 - 上传后远端清单地址即 `.../releases/latest/download/spark-plugin-spark-example-manifest.json`（已写入 manifest 的 `package.updateManifestUrl`，指向 `welyin/spark`）。
 
 ## 14. 安装 / 升级 / 启停
