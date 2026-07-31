@@ -27,6 +27,7 @@
 - [p2p-messages](p2p-messages)
 - [org](org)
 - [data-mgmt](data-mgmt)
+- [plugin-dist](plugin-dist)
 
 ### 插件创意
 
