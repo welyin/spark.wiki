@@ -95,6 +95,7 @@
 | 社交恢复（m-of-n） | 已记录，不排期 | 利用组织内天然信任网络做身份恢复；待验证里程碑场景上线后评估 |
 | 最小公共基础设施供给 | 引导节点 / 中继由谁运行、以何种形式（志愿者、社区共建）未定 | 原则已定：公共组件必须不可信化、可替换；试点前需有 interim 方案 |
 | DHT 节点发现 | 已决定引入，定位调整为**组织网络的热备轻量恢复面** | 正常模式只发布自身存在并维持最小连接；组织丢失时切换为主动恢复；连接后必须完成三层身份验证才加入缓存 |
+| 主程序更新签名私钥 | minisign 密钥对在 `code/.secrets/spark-updater-signing.key`（gitignored），公钥已入 `tauri.conf.json`；CI 签名需仓库 Secrets `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | 私钥泄露=可推送任意"更新"包，正式发布前需妥善备份并限权保管；泄露即换密钥对并发强制更新 |
 
 ## 本周完成（DHT 三件套 + 节点名片 + 网络状态 UI + 非应用页功能内核化 F0–F5）
 
@@ -112,6 +113,7 @@
 - **托盘未读角标（F4）**：`system-set-badge` 命令（macOS dock label / 其余平台 badge_count，count ≤0 清除、>999 收敛，不支持平台静默降级）；前端按未读总数（排除免打扰）fire-and-forget 同步；另有空间级未读提醒（rail 通讯录角标 + 空间切换器红点，纯前端 `space-notifications` store）。
 - **链接预览真实抓取（F5，[消息设计](ui-messages) §6）**：发送方本地抓取随消息携带、接收方只展示不访问。抓取在 src-tauri 壳层（`commands/link_preview.rs`，reqwest blocking + `spawn_blocking`，不进 core）：OG/Twitter Card 优先、回退 `<title>`/`<meta name="description">`；connect 3s/每跳请求 5s（最多 4 个请求串行，最坏约 20s）/重定向 ≤3 跳/响应 ≤512 KiB/只扫 `<head>`。SSRF 边界：仅字面量防护（http/https scheme；IP 字面量私有/回环/链路本地/未指定段 + 100.64/10 CGNAT；localhost 含尾点与 *.localhost、.local、.internal），**重定向逐跳手工跟随、每跳重新过守卫**，不做 DNS 解析后 IP 检查、不防 DNS rebinding。内核入库前 `sanitize_link_preview` 收敛（trim + 五字段限长截断，url 空或非 http(s) 整条不落，入站对端自报 link 同口径）；前端发送时先上诚实占位（域名白名单站点名 + 空描述），dto.link 回来后替换。隐私设置「关闭链接预览」开关组件本期未做。
 - **应用页卡死修复**：市场 reqwest blocking client 加 connect 5s/整体 30s 超时，五个市场命令改 `async` + `spawn_blocking`。
+- **主程序自动更新**：tauri-plugin-updater（GitHub Releases `latest.json` 清单 + minisign 验签，端点/公钥在 `tauri.conf.json`）；壳侧 `commands/updater.rs` 四命令（status/check/stage/apply-restart，busy 互斥防重入）+ 启动 10s 后自动检查并下载，就绪发 `updater://ready` 事件；前端弹「重启安装」对话框（取消后可去 设置→关于 手动安装），关于页加版本展示与手动检查入口；发版走 `.github/workflows/release-spark-desktop.yml`（`v*` tag 触发，tauri-action 签名出 draft release，私钥/密码读仓库 Secrets）。
 
 ## 当前待办
 

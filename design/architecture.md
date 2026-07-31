@@ -80,6 +80,7 @@ code/
 - **插件市场服务**（`src-tauri/src/market/`）：插件清单拉取、Ed25519 验签、安装/升级/启停状态管理（见 [插件体系](plugin_system)）；
 - **invoke 适配层**（`src/api/index.ts`）：用 `@tauri-apps/api` 的 invoke 实现与旧 Electron preload **完全相同**的 `window.electronAPI` 形状——kebab-case 通道映射 snake_case 命令、位置参数映射命名参数对象，页面零改动；未实现通道生成明确报错的桩；
 - **P2P 事件转发**：内核 `P2pEvent` 经 `p2p-event` 全局事件结构化推送 renderer。
+- **主程序自动更新**（`src-tauri/src/commands/updater.rs`，tauri-plugin-updater）：更新源为 GitHub Releases 的 `latest.json` 清单（端点与 minisign 公钥在 `tauri.conf.json`），启动后自动 检查+下载验签，就绪发 `updater://ready` 事件由前端弹窗引导重启安装；设置→关于 提供手动检查/安装入口；发版由 `.github/workflows/release-spark-desktop.yml` 签名出包。
 
 ### 插件边界
 
