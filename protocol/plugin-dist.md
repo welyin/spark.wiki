@@ -50,6 +50,7 @@ id = host "/" owner "/" repo [ "/" sub-path ]
 | `permissions` | string[] | 是 | 声明权限（伞权限字符串集；非法项忽略，可为空数组） |
 | `mirrors` | string[] | 否 | 镜像仓库 id 列表（§1.1 语法，host 不限于原 host），≤ 8 条；空/缺省 = 无声明镜像 |
 | `sdkVersion` | string | 是 | 构建所用 SDK 协议版本（如 `1.0.0`）；壳层不兼容即拒载 |
+| `supportedSpaces` | string[] | 否 | 插件支持的空间类型（`personal` / `org` 子集，非空；其余值即拒）；缺省按 `["org"]` 处理（spaces-and-plugins §4），市场按当前空间过滤展示 |
 
 未知字段忽略（前向兼容）。声明文件整体 ≤ 64 KiB（UTF-8 字节），超限即拒。
 
