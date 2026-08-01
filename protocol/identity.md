@@ -57,6 +57,22 @@ kdf:    pbkdf2(password, salt, 210000, sha512, keyLen=32)
 cipher: aes-256-cbc，iv 16 字节
 ```
 
+### 二维码备份载荷
+
+二维码备份载荷是**字段裁剪后的紧凑身份文件 JSON**（v2 结构不变，`recoverFromBackup`
+同一入口恢复，无需区分载荷类型）。完整文件备份载荷含头像 data URL（实测可达
+数十 KB），远超 QR 码容量，故二维码路径单独产出紧凑载荷：
+
+- 裁剪规则：
+  - payload 内与文件外层的 `avatar` 一律剔除（体积大头）；
+  - payload 内的 `gender`/`region`/`signature` 一并剔除（可选扩展字段）；
+  - 保留 `mnemonic`/`derivationPath`/`version`/`wordlist`/`nickname`/`createdAt`
+    （身份恢复必需），文件外层保留 `nickname`；
+- 加密：同口令重新加密，新随机 salt/iv（不复用原文件密文）；
+- **尺寸预算：必须 <3KB（QR 物理上限），建议 <2KB**（无头像实测 <1KB）；
+- 恢复后头像为 `null`：经个人设备同步（profile-sync）找回或由用户重新设置；
+- 导出需验密（解密当前身份文件即验密），密码错误报 `Invalid password`。
+
 ## 6. 资料字段
 
 - `nickname`：必填，trim 后 1–24 字符；注册与助记词恢复时录入
