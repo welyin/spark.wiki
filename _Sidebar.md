@@ -41,3 +41,4 @@
 - [插件开发指南](plugin_development)
 - [测试体系](testing)
 - [代码规范](coding-standards)
+- [Android 真机调试](android_debug)
