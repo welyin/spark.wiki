@@ -10,6 +10,8 @@
 - [同步与存证](sync-and-evidence)
 - [组织与网络](organization)
 - [插件体系](plugin_system)
+- [插件间接口契约](plugin-interop)
+- [业主自治业务插件](hoa-plugins)
 
 #### UI 设计
 
