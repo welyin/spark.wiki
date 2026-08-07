@@ -269,3 +269,49 @@ cd code/app; $env:TAURI_DEV_HOST="0.0.0.0"; npm run dev
 - 停掉调试：关 vite 进程 → `adb shell am force-stop com.spark.desktop` → `adb reverse --remove tcp:1420`。
 
 完整 `tauri android dev`（管理员终端）仍可用于首次全量构建 / 改动 Rust 内核后重编，但注意避开 ③ 号坑（其 gradle 重编会退回生产 URL）；日常改前端走 8.3 即可。
+
+### 8.4 手动 debug 打包（内嵌前端，免 dev server）
+
+> 与 8.3 的 dev 模式相对：这是「**debug 包**」——前端 dist 内嵌进 APK、离线可用，
+> 适合发给真机做功能验收（不需要 PC 在线、不需要 reverse）。改内核/前端后出包都用这条链。
+> 2026-08 在 Redmi（Android 16 / arm64-v8a）上反复实测。
+
+**与 dev 模式的关键区别在前端来源**：tauri-codegen 按 `custom-protocol` 特性决定内嵌 dist 还是引用 devUrl（tauri-macros context.rs：`dev = cfg!(not(feature = "custom-protocol"))`）。手动 cargo 构建**必须显式带这个 feature**，否则打进包的是 `http://localhost:1420`，手机打开就是黑屏/连接拒绝。
+
+```bash
+# ① 构建前端 dist（tauri-build 在下一步把它嵌进 .so）
+cd code/app && npm run build
+
+# ② 交叉编译内核库（NDK 环境变量：直接跑 cargo 时不会自动配，gradle 驱动时才配；
+#    用 API 24 的 clang——API 21 缺 getifaddrs 链接不过）
+cd src-tauri
+NDKBIN='D:\Android\sdk\ndk\26.1.10909125\toolchains\llvm\prebuilt\windows-x86_64\bin'
+export CC_aarch64_linux_android="$NDKBIN/aarch64-linux-android24-clang.cmd" \
+       AR_aarch64_linux_android="$NDKBIN/llvm-ar.exe" \
+       CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$NDKBIN/aarch64-linux-android24-clang.cmd"
+cargo build --target aarch64-linux-android --features tauri/custom-protocol
+
+# ③ .so 放进 gradle 工程（开了 Windows 开发者模式后此处可能已是硬链接，跳过即可）
+cp -f target/aarch64-linux-android/debug/libspark_app_lib.so \
+     gen/android/app/src/main/jniLibs/arm64-v8a/
+
+# ④ gradle 打包（排除四个 rustBuild 任务：它们会调 npm.bat 重走 CLI 构建，
+#    且在符号链接那步失败；.so 已手动就位）
+cd gen/android
+JAVA_HOME='D:\Android\jdk17' ./gradlew.bat assembleDebug \
+  -x rustBuildArm64Debug -x rustBuildArmDebug -x rustBuildX86Debug -x rustBuildX86_64Debug
+
+# ⑤ 装机（MIUI 会弹确认框，手机上点「继续安装」；装不动就 push 后文件管理器装）
+adb install -r app/build/outputs/apk/arm64/debug/app-arm64-debug.apk
+```
+
+**这条链路上的坑（全部实测）**：
+
+- 忘带 `--features tauri/custom-protocol` → 黑屏报 `localhost:1420`（前端没内嵌）；
+- NDK 用 API 21 → `getifaddrs` 链接失败（arm64 用 24）；
+- 直接跑 gradlew 不排除 rustBuild → `npm.bat not found` 或符号链接权限错误（② 号坑同源）；
+- 直接 `cargo build` 后管道接 `| tail` 会吞掉 cargo 的非零退出码——链路里要注意（`set -o pipefail` 或分步）；
+- `adb install` 报 `INSTALL_FAILED_USER_RESTRICTED`：MIUI 确认框被点掉/超时，重发命令并盯屏点允许，或 push 到 `/sdcard/Download/` 用文件管理器装；
+- debug 包 ~490MB 大头是未裁剪的调试符号，发布走 release 构建 + 签名 keystore（未排期）。
+
+**Android 平台已踩过的内核级坑**（修复均已进 main）：websocket 传输层在 Android 必崩（hickory DNS 读 /etc/resolv.conf 不存在）→ Android 禁用 ws；mdns 需 `CHANGE_WIFI_MULTICAST_STATE` + MainActivity 持 MulticastLock；返回键退出改 `moveTaskToBack`（`app.exit(0)` 触发 Adreno GL 析构 FORTIFY 崩溃）；名片通配地址展开（if-addrs）。
