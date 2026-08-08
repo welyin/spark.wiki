@@ -36,7 +36,7 @@
 
 ## 后台运行时（QuickJS 沙箱）
 
-> 阶段 1/2 已落地：内核 runtime 骨架（`core/src/plugin/` + `kernel/plugin_ops.rs`）与壳层编排（`app/src-tauri/src/plugin_runtime.rs`：manifest `background` 入口解析复用 `plugin_src` fail-closed 管线；启动/启用禁用/卸载/登录后对账；`contact.ensureBot` 能力；spark-example 回声 Bot 参考实现）。ai-chat 迁移与外围清理见文末差距清单。
+> 已落地（ai-chat 已迁移，后台 iframe 视图/presence/长轮询中继已删除）：内核 runtime（`core/src/plugin/` + `kernel/plugin_ops.rs`）、壳层编排（`app/src-tauri/src/plugin_runtime.rs`：manifest `background` 入口解析复用 `plugin_src` fail-closed 管线；启动/启用禁用/卸载/登录后对账）。参考实现：spark-example 回声 Bot、ai-chat `background.ts`。
 
 插件的常驻逻辑（bot 消息监听、定时任务、长连接）**不依赖任何 UI 视图**，由内核承载：
 
@@ -44,12 +44,17 @@
 - **边界原则**：内核不认识 AI/CLI 等任何具体业务，只提供「运行插件代码 + 白名单能力」的抽象，JS 引擎对内核而言是通用基础设施（地位等同网络栈）；
 - **熔断三件套**（引擎级能力）：堆上限 64MB、栈上限 1MB、单次回调 5s 超时经 interrupt handler 强制中断；停机请求同走 interrupt handler，JS 死循环中的线程也可退出；
 - **崩溃隔离**：脚本异常/超时只终止本插件线程，按启动世代号自注销（崩溃线程不会误删同名插件的新一轮启动句柄）；崩溃重启的退避策略待 supervisor 完善；
-- **事件模型**：内核 → 插件为 mpsc 事件入队（当前仅会话消息）；插件 → 内核为同步 host 调用（`__spark_host_call` 分发 capability，当前为 `log` / `message.reply`）；
+- **事件模型**：内核 → 插件为 mpsc 事件入队（会话消息 / 异步能力结果 / 宿主查询）；插件 → 内核为同步 host 调用（`__spark_host_call` 分发 capability）；长时能力（sys.exec/fetch）启动即返、结果经事件队列回流兑现 JS Promise；
 - **bot 消息路由**：归属判定取会话落库的权威 `peerId`（`bot:{pluginId}:{botId}` 前缀），发送者即 bot 本人的消息不回投（防 echo 自激）；两条到达路径——本机发送在 `message_send_text` 显式 dispatch（该路径不发广播），多设备回同步 echo 由路由任务订阅 ChatReceived 广播转发；
-- **bot 在线状态的权威来源** = 后台运行时是否存活，前端 presence 注册表/对账逻辑随插件迁移一并删除；
-- **能力安全**：`message.reply` 的 bot 身份由会话权威 `peer_root_id` 推导（插件不可伪造），且强制会话归属校验（`bot:{pluginId}:` 前缀），等价于桥层的 `assertOwnsContact`。
+- **bot 在线状态的权威来源** = 后台运行时是否存活（`plugin-background-running` 命令）；
+- **能力安全**：`message.reply` 的 bot 身份由会话权威 `peer_root_id` 推导（插件不可伪造），且强制会话归属校验（`bot:{pluginId}:` 前缀），等价于桥层的 `assertOwnsContact`；docs 能力的域恒为插件 id；
+- **宿主反向查询**：`plugin_host_query`（2s 超时）→ 插件 `spark.onQuery(kind, fn)`，用于删除联系人守卫等「问插件」场景。
 
-**与 iframe 视图的关系**：UI 视图（app 主视图、消息卡片）仍走 iframe + postMessage 桥，不变；后台运行时只承载无界面逻辑。同一插件的两侧经内核数据（会话/消息/联系人）天然一致。
+**后台 JS API**（`PRELUDE` 注入，`spark-example/background.ts` 与 `ai-chat/background.ts` 为参考）：`spark.onMessage` / `spark.onQuery` / `spark.reply` / `spark.ensureBot` / `spark.log` / `spark.docs.{get,put,delete,query,defineCollection}` / `spark.sys.{exec,fetch}`（Promise），`console.*` 映射宿主日志。
+
+**脚本约束**：宿主直接 eval 脚本，**无模块解析**——后台入口必须是零依赖纯脚本（vite lib 模式多入口会把共享代码切 chunk，后台入口不得 import 任何运行时模块；`import type` 可用）。
+
+**与 iframe 视图的关系**：UI 视图（app 主视图、消息卡片）仍走 iframe + postMessage 桥，不变；后台运行时只承载无界面逻辑。同一插件的两侧经内核数据（会话/消息/联系人/docs）天然一致。SDK 的 `messages.waitForMessage`（长轮询）已随迁移下线。
 
 ## 包形态
 
@@ -62,7 +67,7 @@ views/card-task.js     ← 消息卡片视图（可选）
 assets/icon.svg        ← 静态资源
 ```
 
-- **manifest.json** 为声明式 JSON（不再是 TS）：`id`（= 开源仓库地址，见「分发与信任」）/ `name` / `version` / `description` / `supportedSpaces` / `permissions`（按 view 声明）/ `views` / `sdkVersion` / `minHostVersion`；
+- **manifest.json** 为声明式 JSON（不再是 TS）：`id`（= 开源仓库地址，见「分发与信任」）/ `name` / `version` / `description` / `supportedSpaces` / `category` / `requires`（可选，如 `platforms` 平台约束）/ `permissions`（按 view 声明）/ `views` / `sdkVersion` / `minHostVersion`；
 - **bundle 为 ESM 单文件**，导出 `definePlugin({ setup(ctx) { return { mount(el), unmount() } } })`；壳层握手后交付挂载点与 SDK 客户端，控制挂载/卸载生命周期。多视图插件（主视图 + 消息卡片视图）为**入口 bundle + 共享 chunks**（如 `views/main.js` + `views/post-card.js` + `chunks/*.js`，共享框架代码自动切 chunk 随包分发）；
 - **现行为 vs 设计目标（视图加载）**：设计目标是壳层按 view 直载 `views/<viewId>.js`；当前壳层固定加载 `views/main.js`，视图分发在插件入口内完成（按宿主注入的 `__sparkPluginView` 动态 import 对应视图 bundle）——这是现实约束下的 workaround，按 view 直载是后续演进方向（spark-example 的 post-card.js 已按直载形态独立产出）；
 - **框架自包含**：框架运行时打进插件自己的 bundle，插件间版本互不干扰；官方提供 Vue 组件库（可选）保证视觉一致，CSS 天然隔离无需 shadow DOM；插件负责适配壳层主题（明暗色经 ctx 注入，变更走事件）；
@@ -228,11 +233,10 @@ iOS 受 App Store 2.5.2 限制，市场动态加载插件降级为"官方审核�
 | 集成点 | app / message-card / 声明式摘要 | ✅ 已落地（app 主视图 iframe；message-card 轻量宿主 AppMessageCard + 卡片 action 路由 + viewId manifest 校验；声明式摘要 = sendAppMessage 强制 summary 的原生降级渲染） | settings 槽位等更多集成点后续开放 |
 | 分发与信任 | 开源仓库锚定 + 广播索引 + PoW/TTL | ✅ 已落地（仓库锚定安装 plugin-dist §1–7 + 广播索引 §8：PoW/TTL/relay 资历制/懒惰核查 corrected 校正 + 市场收录/探索分区 + .spkg 侧载；官方 Ed25519 签名链保留为增强层） | repo 插件更新通路（checkForUpdates/upgrade 只认内置目录）待做；聚合器 pull 模型为演进方向（第一版不做） |
 | 存证导出 | SDK 导出存证包 + 独立核验工具 | ❌ 未实现 | 验证里程碑随投票插件交付 |
-| 后台运行时 | 插件常驻逻辑跑在内核 QuickJS 沙箱线程，不依赖 UI | 🚧 阶段 1/2 已落地（内核 runtime 骨架 + 熔断 + bot 消息路由 + `log`/`contact.ensureBot`/`message.reply` 能力；壳层 manifest `background` 入口加载与生命周期对账；spark-example 回声 Bot 参考实现） | 待做：SDK transport 抽象、ai-chat 迁移、后台视图/presence/对账等外围补丁删除、崩溃退避重启、异步能力（sys.exec/network.fetch） |
+| 后台运行时 | 插件常驻逻辑跑在内核 QuickJS 沙箱线程，不依赖 UI | ✅ 已落地（ai-chat 已迁移；后台 iframe 视图/presence/长轮询中继已清理；能力面 log/ensureBot/reply/docs.*/sys.exec/sys.fetch/onQuery） | 待做：崩溃退避重启（supervisor 完善）、插件 JS 日志汇聚到前端日志面板 |
 
 未落地遗留汇总（按优先级见 [开发计划](development_plan)「当前待办」）：
 
-- 插件后台运行时后续阶段（见上表）：manifest 加载 → SDK transport → ai-chat 迁移 → 外围清理；
 - 用户→应用文本指令（应用会话双向设计中的上行半侧）；
 - repo 插件更新通路（仓库锚定/侧载安装的升级探测）；
 - 权限变更事件（运行中权限回收对已开 tab 即时生效，桥失效重建）；

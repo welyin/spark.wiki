@@ -109,6 +109,8 @@ Spark 的插件体系是底层能力扩展方式，但面向用户时应包装�
 | 工具 | 系统辅助 | 数据导出、网络诊断 |
 | 其他 | 未归类 | 用户自定义分类 |
 
+> **与 manifest.category 的关系**：插件开发者在 `manifest.json` 中声明的 `category` 字段（`"ai-assistant"` / `"social"` / `"tool"` / `"game"` / `"foundation"`）是权威分类来源。市场 UI 展示分类可在此基础上进一步归并或细分（例如 `"ai-assistant"` 可合并到"工具"或独立为"AI"分组），二者正交——`category` 决定元数据，UI 分组决定展示。
+
 ### 3.4 应用详情页
 
 点击应用进入详情：

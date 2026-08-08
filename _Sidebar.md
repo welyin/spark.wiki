@@ -9,6 +9,7 @@
 - [自认证组织寻址与跨组织异步投递](self-certifying-addressing)
 - [设备信任与生物识别](device-trust-and-biometric)
 - [同步与存证](sync-and-evidence)
+- [个人数据同步（向量时钟）](personal-data-sync)
 - [组织与网络](organization)
 - [插件体系](plugin_system)
 - [插件间接口契约](plugin-interop)

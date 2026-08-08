@@ -88,6 +88,10 @@ async function bootstrapMainView(): Promise<void> {
   "entryView": "default",
   "description": "Spark 插件体系参考实现：组织微博（管理员发帖、成员评论），演示存储/签名/应用消息/消息卡片等核心能力。",
   "supportedSpaces": ["org"],
+  "category": "tool",
+  "requires": {
+    "platforms": ["desktop"]
+  },
   "views": [
     { "id": "default", "type": "app", "title": "微博" },
     { "id": "post-card", "type": "message-card", "title": "帖子卡片" }
@@ -102,6 +106,8 @@ async function bootstrapMainView(): Promise<void> {
 ```
 
 - `supportedSpaces`：插件支持的容器类型（`'personal'` / `'org'`），未声明默认 `['org']`；
+- `category`：插件分类，用于市场展示分组，可选值：`"ai-assistant"`（AI 助手）、`"social"`（社交）、`"tool"`（工具）、`"game"`（游戏）、`"foundation"`（基础/框架）。该字段与 `supportedSpaces` 正交——category 决定展示分组，supportedSpaces 决定数据作用域；
+- `requires`：运行时平台约束，可选。`requires.platforms` 声明支持的平台列表（`"desktop"` / `"mobile"`），不声明则全平台可用。安装时内核校验：当前平台不在声明列表中则阻止安装；
 - `views`：槽位渲染件声明，两种类型均已生效——`app` 主视图（全页 iframe）与 `message-card` 消息卡片（聊天内限定区域 iframe，能力面按 view 裁剪）；`entryView` 必须存在于 `views` 中；
 - `permissions`：权限声明，语义见 [插件体系·权限模型](plugin_system)（伞权限按容器分解）。`message:app`（应用会话读写）与 `identity:sign`（域身份签名，使用时询问）均已生效，安装授权后落 `grantedPermissions`；
 - `sdkVersion`：SDK 契约版本，桥握手时协商（v1 协议下要求与宿主精确一致，不兼容拒绝加载）；
@@ -337,11 +343,69 @@ npm run package:example      # 2) 打包签名（等价 node scripts/build-examp
 
 ## 16. 最小开发清单
 
-1. 定义 `manifest.json`（id、domain、version、entryView、supportedSpaces、views——`app` 主视图必填，`message-card` 视图可选、所需高级权限 permissions）与 `spark-plugin.json`；
+1. 定义 `manifest.json`（id、domain、version、entryView、supportedSpaces、**category**、**requires**（如平台约束）、views——`app` 主视图必填，`message-card` 视图可选、所需高级权限 permissions）与 `spark-plugin.json`；
 2. 创建 `plugins/<id>/index.ts` 主入口：`connectPluginBridge` 握手 → SDK 写 `window.__sparkPluginSDK` → 自挂载 `#app`；多视图按 `window.__sparkPluginView` 分发（参考 `spark-example/index.ts`）；
-3. 配置 vite 多入口构建（参考 `spark-example/vite.config.ts`），产出 `dist/views/main.js` 等；SDK 只依赖 `@spark/plugin-sdk`，禁止 import 壳层模块；
-4. `sdk.runtime.listMineOrganizations()` 选择组织上下文；
-5. `sdk.docs.defineCollection` 声明每个集合的 syncStrategy，再经 `sdk.docs` 读写并附带 `orgId`；
-6. 本地草稿类数据加 `__sync` 不同步声明；
-7. 需要应用会话时声明 `message:app` 权限，`sendAppMessage` 必带 `summary`；
-8. 单测放 `plugins/<id>/tests/`（参考 `spark-example/tests/`），随 `cd code/app && npm run test:unit` 一起执行。
+3. **若需后台运行时**：创建 `plugins/<id>/background.ts`，零依赖纯脚本（宿主 eval 执行，无模块解析），编写 bot 消息监听/回复/文档读写逻辑（参考 §17 与 `ai-chat` 插件）；
+4. 配置 vite 多入口构建（含 `views/background` 入口，参考 `spark-example/vite.config.ts`），产出 `dist/views/main.js` 与 `dist/views/background.js`；SDK 只依赖 `@spark/plugin-sdk`，禁止 import 壳层模块；
+5. `sdk.runtime.listMineOrganizations()` 选择组织上下文；
+6. `sdk.docs.defineCollection` 声明每个集合的 syncStrategy，再经 `sdk.docs` 读写并附带 `orgId`；
+7. 本地草稿类数据加 `__sync` 不同步声明；
+8. 需要应用会话时声明 `message:app` 权限，`sendAppMessage` 必带 `summary`；
+9. 单测放 `plugins/<id>/tests/`（参考 `spark-example/tests/`），随 `cd code/app && npm run test:unit` 一起执行。
+
+---
+
+## 17. 后台运行时开发（QuickJS 沙箱）
+
+> 插件常驻逻辑（bot 消息监听、定时任务等）运行在内核级 QuickJS 沙箱线程中，不依赖任何 UI 视图。ai-chat 与 spark-example 的 Bot 均已迁移至此模式。
+
+### 入口契约
+
+后台入口文件为 `background.ts`（与 `index.ts` 平级），必须为**零依赖纯脚本**：
+
+```typescript
+// plugins/<id>/background.ts
+// 宿主直接 eval 此脚本，无模块解析——不得 import 任何运行时模块（import type 可用）
+// vite 构建时建议 lib 模式独立入口
+```
+
+### 后台 JS API（PRELUDE 注入）
+
+| API | 说明 |
+| --- | --- |
+| `spark.onMessage(handler)` | 监听归属 bot 的消息（bot 来消息时回调，`msgBody` / `sessionId` / `senderPeerId`） |
+| `spark.onQuery('contact:delete-bot', handler)` | 宿主反向查询——删除联系人前询问（2s 超时，返回 `false` 阻止删除） |
+| `spark.reply(sessionId, text)` | 以 bot 身份回复会话消息 |
+| `spark.ensureBot(botId, name, avatar?)` | 注册/确保 bot 联系人存在（botId 不含插件前缀） |
+| `spark.log(level, msg)` | 日志输出（debug / info / warn / error），映射宿主编译日志 |
+| `spark.docs.{get,put,delete,query,defineCollection}` | 文档操作——与 iframe SDK 同接口，域解析自动兼容 `plugin:{pluginId}` |
+| `spark.sys.exec(cmd)` | 执行系统命令（返回 Promise，5s 超时，开关由 per-plugin 配置控制） |
+| `spark.sys.fetch(url, opts?)` | HTTP 请求（返回 Promise，10s 超时） |
+| `console.*` | 映射宿主日志输出 |
+
+### 构建配置
+
+vite lib 模式多入口构建，后台入口独立产出：
+
+```js
+// vite.config.ts 关键配置
+build: {
+  lib: {
+    entry: {
+      'views/main': './index.ts',
+      'views/background': './background.ts'
+    }
+  }
+}
+```
+
+产物 `dist/views/background.js` 由内核启动时读取并 eval 执行。
+
+### 运行时约束
+
+- **一插件一线程一实例**：内核为每个启用后台的插件拉起专用 OS 线程（QuickJS runtime 嵌入二进制 ~1MB），内存堆上限 64MB，栈上限 1MB；
+- **回调超时**：单次回调 5s 超时强制中断，防死循环；
+- **崩溃隔离**：脚本异常只终止本插件线程（panic 被 catch），不影响其他插件与壳层；
+- **零模块解析**：脚本被宿主 eval 执行，不得 import 运行时模块（import type 在编译期擦除，安全）；
+- **bot 消息路由**：归属判定的权威来源是内核 session peerId（`bot:{pluginId}:{botId}`），发送者即 bot 本人的消息不回投（防 echo 自激），已注册 bot 的 peerId 才会入选路由；
+- **宿主反向查询**：`onQuery` 当前仅支持 `contact:delete-bot`，内核在删除 bot 联系人前向后台查询—2s 内未返回或返回 `false` 则阻止删除。

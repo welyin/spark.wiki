@@ -44,7 +44,8 @@ id = host "/" owner "/" repo [ "/" sub-path ]
 | `name` | string | 是 | 显示名，1–64 字符 |
 | `icon` | string | 否 | `data:` base64 图片（≤ 20 KB）或 https URL；空串 = 无图标 |
 | `summary` | string | 是 | 简介，1–256 字符 |
-| `category` | string | 是 | `foundation` \| `business`（其余值按 `business` 展示） |
+| `category` | string | 是 | `"ai-assistant"` \| `"social"` \| `"tool"` \| `"game"` \| `"foundation"`（其余值按 `"tool"` 展示） |
+| `requires` | object | 否 | 运行时平台约束。`requires.platforms` 为字符串数组，可选值 `"desktop"` / `"mobile"`；缺省全平台可用。安装时校验，当前平台不在列表中即拒 |
 | `version` | string | 是 | 当前发布版本，semver 三段（`x.y.z`，可带预发布后缀与 `+build` 元数据） |
 | `releaseAssetPattern` | string | 是 | 包资产命名模板，必须包含一次 `<version>` 占位且以 `.spkg` 结尾；派生规则见 §2.2 |
 | `permissions` | string[] | 是 | 声明权限（伞权限字符串集；非法项忽略，可为空数组） |
@@ -249,7 +250,7 @@ release 资产（`{tag}` 见 §2.2，`{asset}` 为派生资产名）：
 | `name` | string | 显示名，1–64 字符（对齐 §2.1） |
 | `icon` | string | `data:` base64 图片（≤ 20 KB 二进制，base64 字符数 ≤ 28 672）或 https URL（≤ 512 字符）；空串 = 无图标 |
 | `summary` | string | 简介，1–256 字符（对齐 §2.1） |
-| `category` | string | `foundation` \| `business`，其余值结构非法 |
+| `category` | string | `"ai-assistant"` \| `"social"` \| `"tool"` \| `"game"` \| `"foundation"`，其余值结构非法 |
 | `version` | string | 插件当前发布版本，1–32 字符，semver 三段（`x.y.z`，可带预发布后缀与 `+build` 元数据） |
 | `releaseUrl` | string | release 页面 https URL，≤ 512 字符；空串 = 未提供 |
 | `timestamp` | number | 发布时间，Unix 毫秒整数 |
