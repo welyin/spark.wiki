@@ -11,6 +11,7 @@
 - [同步与存证](sync-and-evidence)
 - [个人数据同步（向量时钟）](personal-data-sync)
 - [组织与网络](organization)
+- [节点重新寻址（DHT）](peer-rediscovery)
 - [插件体系](plugin_system)
 - [插件间接口契约](plugin-interop)
 - [业主自治业务插件](hoa-plugins)

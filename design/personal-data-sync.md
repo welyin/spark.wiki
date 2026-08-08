@@ -49,16 +49,30 @@
 
 | 数据类别 | key 前缀 / 位置 | 裁决粒度 | 说明 |
 | --- | --- | --- | --- |
-| 个人资料 | 身份文件（`IdentityPayload`） | 整记录向量时钟 | profile-sync 被取代；身份文件其余字段（密钥等）永不同步 |
+| 个人资料 | `profile:self`（sled 明文） | 整记录向量时钟 | profile-sync 被取代；昵称/头像/性别/地区/签名等可展示字段走 pdsync；密钥材料留在加密身份文件中，永不同步 |
 | 设备清单 | `device:{peerId}` | 记录级 | 副本组成员列表 |
 | 朋友 / 好友申请 | `ct:friend:*`、`ct:req:in:*`、`ct:req:out:*` | 记录级（含 tombstone） | 取代 contact-sync 记录级部分 |
-| 标签 / 分组 / 拉黑 | `ct:tags`、`ct:groups`、`ct:blocked:*` | 记录级（拆分存储，见 §5.3） | 整域版本 LWW 废弃，删除可传播 |
+| 标签 / 分组 / 拉黑 | `ct:tag:{tagId}`、`ct:group:{tagId}`、`ct:blocked:{rootId}` | 记录级（拆分存储，见 §5.3） | 整域版本 LWW 废弃，删除可传播 |
 | 组织空间联系人 | `ct:org:{orgId}:*` | 记录级 | 组织视图的个人侧数据 |
 | 会话元数据 | `msg:conv:{space}:*` | 记录级 | 取代 conv-sync；**`unread_count` 不同步**（每设备独立） |
 | 消息历史 | `msg:item:*` / `msg:byid:*` | append-only + 撤回标记 | **仅最近窗口**，见 §6 |
 | 组织数据 | `org:meta:*`、`org:inv:in:*`、`org:inv:out:*` | 记录级 | 自设备间通道并入个人域；org-pull 仍保留用于组织成员间 |
 | 应用消息 | `msg:app:*` | append-only | 随消息窗口规则 |
 | 个人插件文档 | `doc:personal:*`（未来） | 集合级（复用 syncStrategy） | 存储层统一后自然获得 |
+
+### 3.1.1 个人资料与身份文件的物理分离
+
+当前个人资料（昵称/头像/性别/地区/签名）混在加密身份文件中，与私钥、共享密钥等凭据材料绑死，导致 Kernel 锁定时无法 diff 和同步。
+
+**决策**：将个人资料从 `IdentityPayload` 中拆出，作为 sled 明文 `profile:self` 独立存储，走 pdsync 协议与其他个人数据统一同步。理由：
+
+| 层面 | 说明 |
+| --- | --- |
+| **安全性** | 昵称/头像/签名本来就是对外展示的公开信息，无需加密保护；凭据（私钥/密钥）仍由身份文件 AES 加密，物理隔离 |
+| **可同步性** | 资料在 sled 明文 → Kernel 锁定时也能读写 meta、做 diff → 后台自动同步 |
+| **一致性** | 资料走同一套向量时钟裁决，多设备编辑冲突自动解决 |
+
+身份文件职责缩窄为**凭据容器 + 换机备份载体**：日常运行时身份文件只管密钥；导出/恢复备份时才携带 profile 属性，保证换机不丢资料。
 
 ### 3.2 明确排除的数据
 
@@ -75,19 +89,20 @@
 
 ### 4.1 统一元数据
 
-复用现有 `core/src/sync/meta.rs` 的 `VersionVector` / `DocMeta` / `compare_version_vectors` / `merge_version_vectors`，为个人域每类记录定义 meta key：
+复用现有 `core/src/sync/meta.rs` 的 `VersionVector` / `DocMeta` / `compare_version_vectors` / `merge_version_vectors`，为个人域每条记录定义 meta key：
 
 ```
-pmeta:{category}:{recordKey}  →  DocMeta { vv, ts, nodeId, tombstone? }
+pmeta:{recordKey}  →  DocMeta { vv, ts, nodeId, tombstone? }
 ```
 
+- key 直接由记录 key 加 `pmeta:` 前缀得到（**不含 category**——category 通过前缀匹配推断，见 §5.3）。例如 `ct:friend:<rootId>` 的 pmeta 是 `pmeta:ct:friend:<rootId>`。
 - `pmeta:` 与组织域的 `meta:` 前缀区分开，避免与组织域 purge/水位线逻辑互相干扰。
-- 个人资料（存在身份文件而非 sled）的 meta 单独存于 `pmeta:profile:self`。
+- P1 已实现于 `core/src/sync/personal.rs`：`put_personal` / `apply_personal_remote` / `delete_personal` / `get_personal_meta`。
 
 ### 4.2 写入路径收敛
 
 - 内核所有个人域写入入口（contact_ops / message_ops / org service / profile / device）统一改走 `put_personal(record_key, value)`：自动 bump 本设备 nodeId 的向量计数、写 meta、落记录，同一 batch 提交。
-- **远端应用入口** `apply_personal_remote(record_key, value, RemoteMeta)`：向量比较（Local / Remote / Concurrent / Equal）→ Concurrent 按 ts 的 LWW 裁决 → 胜出才落地；tombstone 落地为 meta 删除标记。**这与组织域 `apply_remote_update` 的 LWW 路径是同一套语义**，只是作用域不同。
+- **远端应用入口** `apply_personal_remote(record_key, value, RemoteMeta)`：向量比较（Local / Remote / Concurrent / Equal）→ Concurrent 按 ts 的 LWW 裁决 → ts 相等时按 **nodeId 字典序** 兜底（确保所有设备收敛到同一结果）；tombstone 落地为 meta 删除标记。**这与组织域 `apply_remote_update` 的 LWW 路径是同一套语义**，只是作用域不同，额外增加了 nodeId tiebreaker。
 
 ### 4.3 nodeId 计数器
 
@@ -141,6 +156,53 @@ pmeta:{category}:{recordKey}  →  DocMeta { vv, ts, nodeId, tombstone? }
 - 大数据量分批；单批体积设上限（沿用 dm 信封体积约束）。
 - **标签/分组/拉黑拆分为逐条记录**：存储层从 `ct:tags`（单 key 数组）拆为 `ct:tag:{tagId}` 等，使每条独立携带向量、删除经 tombstone 传播，废弃 `ct:sync-meta` 整域版本号。
 
+### 5.4 P3 实现决策（落地前补充）
+
+**category 注册表**（静态常量，前缀 → 折叠语义）：
+| category | key 前缀 | 说明 |
+| --- | --- | --- |
+| `ct:friend` | `ct:friend:` | 朋友记录 |
+| `ct:req` | `ct:req:in:` / `ct:req:out:` | 好友申请（同一 category 折叠，键含 rootId 区分） |
+| `ct:tag` | `ct:tag:` | 标签（独立记录，P1 已拆分） |
+| `ct:group` | `ct:group:` | 分组（独立记录，P1 已拆分） |
+| `ct:blocked` | `ct:blocked:` | 拉黑集合 |
+| `device` | `device:` | 设备清单 |
+| `profile:self` | `profile:self` | 本机个人资料（P2 迁入：昵称/头像/性别/地区/签名，单条记录） |
+| `msg:conv` | `msg:conv:` | 会话元数据（P2 迁入后启用） |
+| `msg:item` | `msg:item:` | 消息（P4 启用，走 §6 窗口；**不参与折叠**，见 §6.2） |
+| `msg:app` | `msg:app:` | 应用消息（P4 启用，走 §6 窗口；**不参与折叠**，见 §6.2） |
+| `org:meta` | `org:meta:` | 组织记录（P5，记录型逐条同步，见 §6.3） |
+| `ct:org` | `ct:org:` | 组织空间数据（P5：成员 extra / req:out / tags / tree，见 §6.3） |
+| `org:inv` | `org:inv:in:` / `org:inv:out:` | 组织邀请记录（P5，记录型，见 §6.3） |
+
+- **hello 摘要折叠**：`collect_category_vv(storage, prefix)` 用 `merge_version_vectors` 对该前缀下所有 `pmeta:{key}` 逐条取 max，得到该 category 的合并上界 vv。O(记录数) 扫描，自设备记录量级小（朋友/标签/分组/设备百级），可接受。
+- **diff 判定**（收 hello 后）：对每个 category，比较 `本地折叠vv` 与 `对端折叠vv`：
+  - `remote > local` → 本地落后，回 `pdsync-need { category, knownVv }`，knownVv 填本地折叠 vv（对端据此只推本地缺失的增量，见下）；
+  - `remote < local` → 本地领先，主动发 `pdsync-data` 推增量（即发即忘）；
+  - 相等 → 不动。
+- **need → data 的增量采集**：收到 `pdsync-need { category, knownVv }` 后，扫描该 category 前缀下所有记录，对每条 `pmeta` 做 `compare_version_vectors(pmeta.vv, knownVv)`，凡不是 `Local`/`Equal`（即 `Remote`/`Concurrent`，或本地有而 knownVv 无的 key）→ 纳入推送。**这天然把"对端缺的"筛出来**，不必逐条比较两侧集合。
+- **`pdsync-data` 采集**：按 category 前缀 `scan`，逐条装 `{ key, value, meta }`，按 §6 dm 信封体积分批（`batchSeq`/`batchTotal`）。
+- **灰度过与回退**：P3 上线时新旧通道**并存**。保活重连成功后，若 `from==自己` 的对端在握手窗口内回应了 `pdsync-hello`（证明支持 pdsync），则本轮及后续用 pdsync 三信封；否则回退旧 contact-sync/conv-sync/device-sync 快照。判定依赖"对端收到 hello 后必回 hello"的约束（§5.2 相等也回，仅用于能力探测）。
+- **保活改发 hello**：`maintain_self_device_link` 断→连跳变时，不再逐个发四路快照，改发 `pdsync-hello`；对端回 hello 后按 diff 流程收敛。旧对端不回 hello → 回退旧快照（保持兼容）。
+
+
+
+### 5.5 P2 实现决策（落地前补充）
+
+**个人资料 `profile:self`（单条记录）**：
+- `SyncableProfile` = 昵称/头像/性别/地区/签名（与身份文件资料字段同形，`ProfileInfo` 即可复用）。
+- 写入路径：`Kernel::update_profile` / `update_profile_session` 在重封身份文件后，**额外**把资料写 `profile:self`（sled 明文）并 `put_personal`（bump pmeta）。身份文件仍是权威存储（换机备份/解锁源），sled 镜像仅为 pdsync 可读。
+- 读取：`my_nickname` / 资料读取优先读 sled `profile:self`，缺失回退身份文件（保证存量）。
+- 存量迁移：首次 unlock 时，若 sled 无 `profile:self` 且身份文件有资料 → 一次性写 sled。幂等。
+- **入站应用**：收到 pdsync-data 携带 `profile:self`，LWW 裁决后除写 sled 外**同步回写身份文件**（`IdentityPayload` 内资料字段），保证两处一致、以 pdsync 水印为资料最新源。身份文件写入仍需密码重封 → 仅解锁态可回写；锁定态只更新 sled 镜像，下次 unlock 时以 sled 覆盖身份文件资料（`unlock` 时对比：身份文件资料 older → 用 sled 覆盖）。
+- 隐私边界（§3.1.1）：`profile:self` 走 pdsync 仅自设备间；对朋友仍走既有 friend-profile 通道（不含隐私字段）。
+
+**会话元数据 `msg:conv:{space}:{convId}`**：
+- 写入路径：`MessageService` 的 conv 变更入口（`upsert_conversation`/置顶/免打扰/草稿等）统一走 `put_personal`（bump pmeta）。
+- 键含 `{space}`；pdsync 仅同步 `space=="personal"` 的会话（组织/应用会话不走此通道）。category 前缀匹配 `msg:conv:personal:`。
+- 消息驱动字段（`unread`/`last_message_*`/`updated_at` 由消息写入触发的字段）**不同步**——接收侧在 `apply_personal_remote` 合入时按 `merge_conv_meta` 合并，仅取同步字段（置顶/免打扰/草稿/显式 meta 字段）。
+- conv-sync 旧信封保留（灰度回退），P2 后与 pdsync 并存，收敛一致。
+
 ## 6. 消息历史的窗口同步
 
 消息历史**只同步最近窗口**，不做全量回溯（避免新设备首次同步拉取数年历史、移动端存储膨胀）。
@@ -151,6 +213,34 @@ pmeta:{category}:{recordKey}  →  DocMeta { vv, ts, nodeId, tombstone? }
 - 消息按 append-only 处理：以 msgId 为记录键，`msg:byid:` 索引随记录一并重建；重复消息幂等去重。
 - **撤回传播**：`recalled` 标记作为该消息记录的一次普通更新（向量 bump），走统一裁决——撤回晚于原消息必然胜出。
 - 新设备首次同步即获得各会话最近窗口，足以覆盖"换机续聊"场景；窗口选"全部"的设备可收齐完整历史。
+
+### 6.2 P4 实现决策（落地前补充）
+
+**消息与普通记录同步方式不同**：消息量大，逐条 `pmeta` 开销不可接受，故 `msg:item` 不走 `collect_incremental`（那依赖逐条 pmeta），改走**窗口快照**：
+
+- **采集**：`collect_message_window(storage, conv_prefixes, remote_window)` 按对端 hello 声明的 `msgWindow`（默认 500 条 / 30 天）倒序扫描每会话消息，截取窗口内条目，逐条装入 `pdsync-data`（`category=msg:item`）。`msg:app` 同 window（会话前缀 `msg:app:`）。
+- **幂等**：消息以 `msgId`（+ convId + createdAt）天然幂等；接收方落盘即覆盖，重复推送无害。`msg:byid:` 索引随落盘一并重建（无 pmeta 依赖）。
+- **撤回传播**：窗口内已撤回消息以其最新记录（`recalled=true`）纳入窗口；接收方覆盖旧记录即完成撤回传播。撤回晚于原消息必然胜出（recalled 只增不减）。
+- **不写消息 pmeta**：`msg:item`/`msg:app` 在 pdsync category 注册表中**排除**（不进 hello 折叠、不走 need→data 增量）。hello 仍携带 `msgWindow` 声明，但只作为窗口裁剪参数，不参与 vv 折叠。
+- **窗口是发送方裁剪而非接收方删除**：接收方已有的窗口外旧消息不删（个人域同步只合并不收缩）。
+- **需要时再迁**：消息从 sled 直接读，无需存量迁移（P4 上线后新窗口自然覆盖，开发期不考虑回填）。
+
+### 6.3 P5 实现决策（落地前补充）
+
+**组织数据迁入 pdsync**，分两类数据、两种处理：
+
+| 数据 | key | 处理 |
+| --- | --- | --- |
+| 组织记录 | `org:meta:{orgId}` | 记录型，`put_personal` 逐条同步；删除走 tombstone |
+| 组织成员附加资料 | `ct:org:{orgId}:extra:{rootId}` | 记录型（每成员一 key），`put_personal` 逐条同步 |
+| 组织邀请（邀约） | `org:inv:in/out:{orgId}:{peer}` | 记录型，带 `updated_at`，`put_personal` 逐条同步 |
+| 组织空间我发出的邀请 outbox | `ct:org:{orgId}:req:out:{id}` | 记录型，`put_personal` 逐条同步 |
+| 组织标签 | `ct:org:{orgId}:tags`（数组） | **整域单 key**，作为单记录同步（整域替换，失去并发合并——组织标签变更频率低，可接受） |
+| 组织分组树 | `ct:org:{orgId}:tree`（树） | **整域单 key**，作为单记录同步（整树替换，同标签） |
+
+- **category 命名**：组织数据 category 带 org 维度，`hello` 摘要需按 org 折叠。新增动态 category 前缀匹配（不枚举 orgId，按 `org:meta:` / `ct:org:` 前缀）。
+- **集合型（tags/tree）取舍**：整域单记录同步，不做个人空间式的拆记录迁移——组织成员由 org-pull 权威同步，tags/tree 仅自设备间弱一致即可；并发合并丢失风险接受（整域 LWW）。
+- **org-pull 与 pdsync 分工**：org-pull 聚焦组织成员间（组织权威数据），pdsync 兜底自设备间（组织记录/成员资料/邀请/标签/树的个人视图）。两者数据重叠（如 `org:meta` 组织记录）时，pdsync 只做自设备间合并，不反向推给 org-pull。
 
 ### 6.1 附件（图片/文件本体）的按设备策略
 
@@ -176,25 +266,34 @@ pmeta:{category}:{recordKey}  →  DocMeta { vv, ts, nodeId, tombstone? }
 | `ct:sync-meta` 整域版本号 | 废弃（标签等拆记录后由逐条向量取代） |
 | 自设备保活（`maintain_self_device_link`） | 保留并简化：断→连跳变时改发 `pdsync-hello`，不再逐个发四路快照 |
 
+### 7.1 收尾（灰度清理）决策
+
+P1–P5 全部落地后，旧通道按"**能力探测驱动**"清理：
+
+- **出站简化**：`send_self_snapshots` 只发 `pdsync-hello`，不再逐个发 device/profile/contact/conv 四路旧快照。
+- **能力探测**：保活维护"对端是否支持 pdsync"标记。收到对端回发的 `pdsync-need`/`pdsync-data`（证明其解析了 hello）即置为 `支持`，此后只走 pdsync；若某自设备在握手窗口内从未回应 pdsync（判定为旧版本），回退为其发旧快照。
+- **入站保留旧 kind 处理**：`pdsync-*` 与 `contact-sync`/`conv-sync`/`device-sync`/`profile-sync`（自设备方向）入站分支**全部保留**——跨版本安全：旧设备发来的旧信封仍可正常合入，新设备收到旧设备回退发的旧快照也能接受。清理只针对**出站主动推送**，入站兼容不动。
+- **`profile-sync`（朋友互推方向）与 org-pull/org-share 不受影响**，属独立协议。
+
 ## 8. 安全与隐私红线
 
 1. pdsync 信封只接受 `from == 自己 rootId` 且验签通过（现有自设备 claim 规则），其他任何来源直接丢弃；
 2. 配对设备完全信任是**前提假设**：设备配对（二维码/助记词恢复）即授予全部个人数据访问权；撤销设备 = 从 `device:` 清单删除（tombstone 传播），被撤销设备持有的历史数据不追回（物理不可行，与换机备份语义一致）；
 3. 个人域数据永不进入组织域同步流量，反之亦然；
-4. 密钥材料（身份文件私钥、`p2p:identity:privateKey`）永不同步。
+4. 密钥材料（身份文件私钥、`p2p:identity:privateKey`）永不在设备间同步，且永不离开加密身份文件；可展示的个人资料（昵称/头像/性别/地区/签名）与密钥材料**物理分离**，资料存 sled 明文走 pdsync，凭据存加密身份文件。
 
 ## 9. 分期计划
 
 | 阶段 | 内容 |
 | --- | --- |
-| P1 | 存储层：`pmeta:` 元数据 + `put_personal` / `apply_personal_remote`；联系人四域（朋友/申请/标签/分组/拉黑）迁入，废弃 contact-sync |
-| P2 | 会话元数据 + 个人资料迁入，废弃 conv-sync / profile-sync（自设备方向） |
-| P3 | pdsync 三信封协议 + 摘要反熵；保活改发 hello |
-| P4 | 消息窗口同步（append-only + 撤回传播 + byid 索引重建） |
-| P5 | 组织数据（`org:meta:*`、邀请记录）迁入；org-pull 自设备候选简化 |
+| P1 | 存储层：`pmeta:` 元数据 + `put_personal` / `apply_personal_remote`；联系人四域（朋友/申请/标签/分组/拉黑）+ 设备清单 `device:{peerId}` 迁入，废弃 contact-sync / device-sync |
+| P2 | 个人资料 `profile:self` + 会话元数据 `msg:conv` 迁入 pdsync；前提：定义 `SyncableProfile`、改 `update_profile` 写 sled + 存量迁移（首次 unlock）、conv 写入走 `put_personal`、入站合入回写身份文件/`merge_conv_meta`；废弃 conv-sync / profile-sync（自设备方向，保留灰度回退） |
+| P3 | pdsync 三信封协议 + 摘要反熵（category 注册表 / hello 折叠 / need→data 增量 / 灰度回退）；保活改发 hello；范围 = 已迁入的类别（联系人四域 + 设备），会话元数据待 P2 迁入后加入 |
+| P4 | 消息窗口同步（append-only + 撤回传播 + byid 索引重建），含 `msg:item:*` 和 `msg:app:*`；消息走窗口快照（§6.2），排除于折叠 |
+| P5 | 组织数据迁入 pdsync：记录型（`org:meta` / 成员 `ct:org:*:extra` / `org:inv` / `ct:org:*:req:out`）逐条 `put_personal` 同步；集合型（`ct:org:*:tags` / `ct:org:*:tree`）整域单记录同步（§6.3）；org-pull 自设备候选简化 |
 | P6 | （未来）`doc:personal:*` 个人插件文档，复用集合级 syncStrategy |
 
-每阶段保持新旧通道**并存一个版本**，对端不支持 pdsync 时回退旧信封，灰度完成后移除旧通道。
+每阶段保持新旧通道**并存一个版本**，对端不支持 pdsync 时回退旧信封，灰度完成后移除旧通道（见 §7.1 收尾决策：出站只发 hello + 能力探测回退；入站保留旧 kind 兼容）。
 
 ## 10. 已定决策与未决问题
 
