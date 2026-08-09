@@ -12,9 +12,9 @@
 - [个人数据同步（向量时钟）](personal-data-sync)
 - [组织与网络](organization)
 - [节点重新寻址（DHT）](peer-rediscovery)
+- [Android 消息提醒与后台存活](android-notifications)
 - [插件体系](plugin_system)
 - [插件间接口契约](plugin-interop)
-- [业主自治业务插件](hoa-plugins)
 
 #### UI 设计
 
@@ -37,6 +37,8 @@
 ### 插件创意
 
 - [机器人（Bot）](bot)
+- [通知转发（Notify Relay）](notify-relay)
+- [业主自治业务插件](hoa-plugins)
 
 ### 开发与计划
 
