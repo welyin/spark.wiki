@@ -1,7 +1,7 @@
 # 个人数据同步设计（数据库层向量时钟）
 
-> 状态：设计已定稿（未实现）。
-> 相关文档：[同步与存证](sync-and-evidence)（组织域集合策略与存证体系）、[data-mgmt](data-mgmt)（存储 key 布局）、[p2p-messages](p2p-messages)（dm 信封线形）。
+> 状态：P1–P5 已实现并联调通过（2026-08）。删除传播后经联调实证改为**删除日志**驱动（§5.6），原文档的墓碑推送/GC 口径已被取代处均已标注。
+> 相关文档：[同步与存证](sync-and-evidence)（组织域集合策略与存证体系）、[组织数据同步](org-data-sync)（账号角色模型，org scope 驻留语义）、[data-mgmt](data-mgmt)（存储 key 布局）、[p2p-messages](p2p-messages)（dm 信封线形）。
 
 ## 1. 背景与动机
 
@@ -58,7 +58,7 @@
 | 消息历史 | `msg:item:*` / `msg:byid:*` | append-only + 撤回标记 | **仅最近窗口**，见 §6 |
 | 组织数据 | `org:meta:*`、`org:inv:in:*`、`org:inv:out:*` | 记录级 | 自设备间通道并入个人域；org-pull 仍保留用于组织成员间 |
 | 应用消息 | `msg:app:*` | append-only | 随消息窗口规则 |
-| 个人插件文档 | `doc:personal:*`（未来） | 集合级（复用 syncStrategy） | 存储层统一后自然获得 |
+| 个人插件文档 | `doc:personal:*`（P6） | 声明式（§11：scope/accounts/devices/merge） | 存储层统一后自然获得 |
 
 ### 3.1.1 个人资料与身份文件的物理分离
 
@@ -124,13 +124,15 @@ pmeta:{recordKey}  →  DocMeta { vv, ts, nodeId, tombstone? }
     "org:meta":  { "vv": {"<peerIdA>": 7} }
   },
   "msgWindow": { "maxAgeMs": 2592000000, "maxPerConv": 500 },
-  "attachmentPolicy": "eager"
+  "attachmentPolicy": "eager",
+  "dlogAck": 42
 }
 ```
 
 - 每个 category 携带本机该域版本向量的**合并上界**（逐 nodeId 取 max 折叠成一个 vv 摘要，无需逐记录交换）。
 - `msgWindow` 声明本机的消息窗口参数（接收能力），**每设备可配**（见 §6）。
 - `attachmentPolicy` 声明本机的附件接收策略：`eager`（随同步全量拉取，PC 默认）/ `lazy`（只收消息元数据，附件用户点击时才拉取，手机端默认），见 §6.1。
+- `dlogAck` 声明本机已收讫**对端**删除日志的最大序号（§5.6），对端据此停推已确认墓碑并推进 GC 水位；缺省视为 0（旧版本对端自然兼容，全量推墓碑，落库幂等无害）。
 
 ### 5.2 `pdsync-need`（diff 请求）
 
@@ -146,7 +148,8 @@ pmeta:{recordKey}  →  DocMeta { vv, ts, nodeId, tombstone? }
 {
   "category": "ct:friend",
   "records": [
-    { "key": "ct:friend:<rootId>", "value": {...}, "meta": {"vv": {...}, "ts": 1, "nodeId": "...", "tombstone": false} }
+    { "key": "ct:friend:<rootId>", "value": {...}, "meta": {"vv": {...}, "ts": 1, "nodeId": "...", "tombstone": false} },
+    { "key": "ct:friend:<rootId2>", "value": null, "meta": {"vv": {...}, "ts": 2, "nodeId": "...", "tombstone": true}, "dseq": 42 }
   ],
   "batchSeq": 3, "batchTotal": 5
 }
@@ -155,6 +158,26 @@ pmeta:{recordKey}  →  DocMeta { vv, ts, nodeId, tombstone? }
 - 逐条携带 `RemoteMeta`，接收方逐条 `apply_personal_remote`（幂等，重复推送被向量去重）。
 - 大数据量分批；单批体积设上限（沿用 dm 信封体积约束）。
 - **标签/分组/拉黑拆分为逐条记录**：存储层从 `ct:tags`（单 key 数组）拆为 `ct:tag:{tagId}` 等，使每条独立携带向量、删除经 tombstone 传播，废弃 `ct:sync-meta` 整域版本号。
+- 墓碑记录（`value: null` + `meta.tombstone: true`）额外携带 `dseq`（发送方删除日志序号，§5.6），接收方据以回执 `dlogAck`。
+
+### 5.6 删除日志（delete journal）——墓碑的推送与回收
+
+> 联调实证后新增，**取代**原"墓碑随 need→data 的 vv 比大小增量采集"（§5.4 对应段）与 §10 的"tombstone 90 天保留"决策。
+
+**原方案缺陷**：墓碑沿用普通记录的 vv 比较判定（`compare(墓碑vv, 对端knownVv)`），而折叠 vv 只保留 `nodeId → 最大序号` 一个维度——对端折叠摘要声明"见过本 nodeId 第 N 次写"推不出"知道 key K 被删"，墓碑 vv 必然 ≤ 该 nodeId 的折叠峰值，被判"已覆盖"而永不推送（删除不同步的实证根因）。
+
+**现方案**：删除作为独立事实显式传播，与折叠 vv 解耦。
+
+- **日志**：每条删除（本地 `delete_personal` / 远端墓碑合入接力）追加 `dlog:entry:{seq:016} → recordKey`，`dlog:seq` 持本机单调序号，与删除同 batch 提交；
+- **回执**：接收方在 data 中按 `dseq` 记录 `dlog:seen:{peerId}`，收到墓碑后**立即回发 need 携带 `dlogAck`**；hello/need 均携带 `dlogAck`；
+- **推送**：`seq > 对端 dlogAck` 的日志条目（且当前 pmeta 仍确为墓碑——删除后重建的记录不误推）随 data 推送，**不参与 vv 比大小**；折叠 vv Equal 时也按 ACK 游标补推未确认墓碑（Equal 可能由同 nodeId 其他记录撑起，不代表墓碑已送达）；
+- **重发**：发送方推过墓碑后等回执，5s/15s 水位（`dlog:wm:{peerId}`）未覆盖则整批重发（落库 vv 幂等）；两轮仍无回执交反熵兜底——修复 data 帧落在对端重启窗口丢失后退化到分钟级的问题；
+- **即时触发**：本地删除完成后立即向已连接自设备补发 hello（1s 防抖 + 尾随补发），不等 keepalive tick——删除传播从分钟级降到秒级；
+- **严格 GC**：日志条目 `seq ≤ min(设备清单中除本机外各设备的水位)` 才可清理（**全员确认**）；设备被解绑（清单删除）即离开等待集合；无其他设备时全部可清（新设备从未拥有被删记录，不需要历史墓碑）。**墓碑 pmeta 本身永久保留**（防旧版本数据复活），GC 只清投递队列条目；
+- **升级迁移**：journal 引入前的既有墓碑 pmeta 在存储打开时一次性补登（`dlog:migrated` 门控，幂等）；
+- **设备绑定**：`DeviceRecord.deviceUid`（随机 128bit，本地持久化）标识物理设备；同 deviceUid 不同 peerId（重装/keypair 丢失）时旧 peerId 记录墓碑化替换——设备清单始终反映真实设备集合，GC 等待集合因此可靠。
+
+实现：`core/src/sync/dlog.rs`（日志/回执/水位/GC）、`core/src/sync/pdsync.rs`（`collect_tombstones_after`）、`core/src/kernel/inbound_dm/pdsync.rs`（回执/水位推进）、`core/src/kernel/host/dm_handler/replies.rs`（ACK 重发）、`core/src/kernel/org_sync/tick.rs`（即时 hello）。
 
 ### 5.4 P3 实现决策（落地前补充）
 
@@ -291,7 +314,7 @@ P1–P5 全部落地后，旧通道按"**能力探测驱动**"清理：
 | P3 | pdsync 三信封协议 + 摘要反熵（category 注册表 / hello 折叠 / need→data 增量 / 灰度回退）；保活改发 hello；范围 = 已迁入的类别（联系人四域 + 设备），会话元数据待 P2 迁入后加入 |
 | P4 | 消息窗口同步（append-only + 撤回传播 + byid 索引重建），含 `msg:item:*` 和 `msg:app:*`；消息走窗口快照（§6.2），排除于折叠 |
 | P5 | 组织数据迁入 pdsync：记录型（`org:meta` / 成员 `ct:org:*:extra` / `org:inv` / `ct:org:*:req:out`）逐条 `put_personal` 同步；集合型（`ct:org:*:tags` / `ct:org:*:tree`）整域单记录同步（§6.3）；org-pull 自设备候选简化 |
-| P6 | （未来）`doc:personal:*` 个人插件文档，复用集合级 syncStrategy |
+| P6 | 插件数据声明式 API：`declareCollection`（scope/accounts/devices/merge）+ `save`/`delete` 统一入口 + 内建 blob（内容哈希寻址，全内核单一大文件策略），声明作为系统数据先行同步（见 §11） |
 
 每阶段保持新旧通道**并存一个版本**，对端不支持 pdsync 时回退旧信封，灰度完成后移除旧通道（见 §7.1 收尾决策：出站只发 hello + 能力探测回退；入站保留旧 kind 兼容）。
 
@@ -304,5 +327,113 @@ P1–P5 全部落地后，旧通道按"**能力探测驱动**"清理：
 
 未决：无。以下两项按建议口径定案：
 
-- ~~tombstone 保留期~~ → **沿用组织域 90 天口径**（假设设备最长离线窗口为 90 天）；`data-mgmt` 的每日 cleanup 扩展扫描 `pmeta:` 前缀，tombstone 到期即清。风险已知：离线超 90 天的设备重推旧记录可能使已删数据复活，接受此取舍；
+- ~~tombstone 保留期~~ → ~~沿用组织域 90 天口径~~ **已被 §5.6 取代**：墓碑 pmeta **永久保留**（防复活，体积可忽略）；清理对象是删除日志条目，规则为"全员确认"严格 GC（设备清单以 deviceUid 绑定保持准确，解绑即离开等待集合）。无 90 天过期语义——长离线设备重连后仍能通过日志收到删除，不再存在"离线超期导致复活"的已知风险窗口；
 - ~~大组织记录是否流式化~~ → **P5 只做按条分批**；`pdsync-data` 预留 `chunk/totalChunks` 分片字段但不实现，待实际出现超 dm 信封体积上限的单条组织记录时再补充分片机制，避免过度设计。
+
+---
+
+## 11. 插件数据的声明式存储与同步（P6 定稿）
+
+> 动机：插件数据的两个天然维度（个人/组织 × PC/手机）基本决定其同步策略，
+> 但让插件作者逐条理解两条同步通道是不可接受的。P6 将存储与同步封装为
+> 声明式 API——**插件只声明一次数据集策略，之后只关心数据本身**。
+> 面向插件开发者的接口权威说明（参数表/读写/权限/错误语义/迁移映射）见
+> [插件数据 API](plugin-data-api)。
+
+### 11.1 模型：策略是声明，不是调用参数
+
+```ts
+// 插件初始化时声明一次（不可变更）
+declareCollection({
+  name: "ai-chat:conversations",
+  scope: "sync",              // sync（缺省）/ local；同步到自设备间还是组织内
+                              // 由内核按运行空间处理，插件不感知 personal/org
+  devices: "all",             // 通用：all（缺省）/ pc-backup / pc-only / mobile-only
+  merge: "lww-record",        // lww-record / append-only / whole
+  version: "1.0.0",           // 集合代际标签（字符串，建议 semver；见 11.4），缺省 "1"
+  // org 专有轴：accounts（缺省 data-accounts，all-members 须显式）、
+  // confidentiality（缺省 filtered；encrypted 见 org-data-sync §5——
+  // 内核管加解密与密钥，插件只管授权名单）
+});
+
+// 之后所有读写不携带任何同步参数
+save(collection, key, value);      // 版本化/墓碑/删除日志/触发全自动
+del(collection, key);
+const hash = saveBlob(bytes);      // 大文件内建处理（11.3）
+readBlob(hash);                    // 懒拉取/校验由框架完成
+```
+
+同步参数不进 `save` 的原因：同一份数据的两个写入点传了不同策略，收敛即
+损坏——策略必须跟着数据集走，不能跟着调用点走。
+
+### 11.2 策略轴定义
+
+- **scope**：`sync`（缺省）/ `local`——插件只表达同步/不同步；同步语义
+  （自设备间 personal 还是组织内 org）由**内核按运行空间处理**，插件不感知：
+  - 个人空间实例 + sync——自设备间（pdsync 完全信任副本组，§4.1）；
+  - 组织空间实例 + sync——组织内同步，驻留范围由 accounts/devices 两轴决定，
+    权限钩子与角色模型见 [组织数据同步](org-data-sync)；
+  - `local`——不参与同步（等价于"是否同步=false"）；
+- **驻留是两个正交维度**（早期单 residency 轴的拆分）：
+  - **accounts**（org scope 专有；personal scope 隐含=自有账号）——驻留到
+    哪些账号（详见 [组织数据同步](org-data-sync) §3）：
+    - `data-accounts`（缺省）——**仅数据账号**全量驻留；普通成员不驻留，按需经
+      插件权限钩子查询。默认最小扩散面；
+    - `all-members`——组织内**所有成员账号**全量驻留（组织结构、
+      组织通讯录、组织名称等元数据）；插件选择此值须显式声明；
+  - **devices**（两个 scope 通用；设备类按 `DeviceRecord.os` 判定，
+    Windows/macOS/Linux=pc，Android/iOS=mobile）——约束每个持有账号内部
+    驻留到哪类设备：
+    - `all`（缺省）——所有设备全副本；
+    - `pc-backup`——PC eager 全量拉取做备份点，手机 lazy 按需取（现有
+      attachmentPolicy 的泛化）；
+    - `pc-only`——只驻留 PC 类设备，**随 PC 的备份导出走**（"只备份到
+      PC"，不是"不备份"）；
+    - `mobile-only`——只驻留手机类设备，随手机备份走。**罕用**：适用于
+      端侧原生数据（拍照素材缓存/传感器采集/端侧插件运行态），枚举保留；
+  - **驻留 ≠ 访问**：devices 只约束持久驻留；未驻留的设备经查询通道临时取
+    （优先本账号其他设备，其次数据账号），本地缓存可淘汰；
+- **merge**：`lww-record`（默认，逐条 vv+ts）/ `append-only`（日志、
+  消息型）/ `whole`（整域 LWW，tags/tree 型低频数据）。三档封顶，
+  不开放自定义合并函数。
+
+### 11.3 大文件：内建 blob，全局单策略
+
+- `saveBlob(bytes) → hash`：内容哈希寻址，记录中以 `{hash, name, size,
+  mime}` 引用；`readBlob(hash)` 对调用方透明；
+- **全内核唯一一套 blob 同步策略**，插件不可配：PC 类设备 eager 全量拉取
+  （备份点），手机 lazy——记录先到、UI 占位，点击时经 `pdsync-attachment`
+  从任一在线持有设备拉取并校验哈希；无持有设备在线时返回"暂不可用"，
+  记录本身不丢；
+- blob 的驻留跟随所属集合的 devices 轴（`pc-only` 集合的 blob 不上手机）；
+- 附件消息设计（§6.1）即本策略的既有实例，P6 将其泛化为公共能力。
+
+### 11.4 声明的生命周期
+
+- **声明先行**：集合声明作为系统类记录经 pdsync 同步——对端合入数据前
+  必须已知其策略（鸡生蛋问题的解法）；
+- **代际内不可变更，升级 = 同名新代际**：同 name 同 version 策略冻结；
+  改策略时以新版本号字符串重新声明（建议 semver；框架不解析语义，按声明
+  时间定新旧），框架按 `name@v{version}` 管理独立命名空间（存储键/复制组/
+  名单均按代际隔离）；读写默认作用于最新代际；迁移期插件显式读旧代际
+  自行搬运（框架不做自动迁移）；迁移完成 `dropVersion` 清理旧代际——
+  详见 [插件数据 API](plugin-data-api) §6；
+- **撤回**：插件卸载时集合声明与数据的清理策略随插件生命周期设计定。
+
+### 11.5 与架构收敛的关系
+
+P6 API 是同步架构收敛（§5.6 之后）的用户界面：
+
+```
+插件/功能代码：declareCollection（一次）+ save/del/saveBlob
+    ↓
+存储中间件：put/delete 自动版本化、墓碑、删除日志（机械层，无业务语义）
+    ↓
+category 注册表：按声明查 merge 规则与事件（语义层，一张表）
+    ↓
+pdsync（personal 账号内 / org 账号间复制组）：通道对插件不可见
+```
+
+存量 category（`ct:friend`/`msg:conv` 等）逐项改写为注册表声明项，行为
+不变、路径统一；新增一类数据 = 注册一行声明。org scope 的复制组划分
+（全体成员 vs 仅数据账号）与权限钩子见 [组织数据同步](org-data-sync)。

@@ -100,7 +100,7 @@ assets/icon.svg        ← 静态资源
 
 | SDK 模块 | 核心接口 | 当前实现 |
 | --- | --- | --- |
-| 存储模块 | 集合创建（**必填 syncStrategy**）、文档 CRUD、订阅变更 | ✅ `sdk.docs`（defineCollection/get/put/delete/query） |
+| 存储模块 | 集合声明（策略一次声明）+ 文档 CRUD + blob + 订阅变更；权威说明见 [插件数据 API](plugin-data-api) | ✅ `sdk.docs`（defineCollection/get/put/delete/query）；声明式 `declareCollection`（scope/accounts/devices/confidentiality/merge）随 org 同步架构落地（[组织数据同步](org-data-sync) O2） |
 | 身份模块 | 当前域身份、`sign()`、`verify()` | ✅ `sdk.identity`（sign 高级权限；verify 纯函数免权限） |
 | 存证模块 | 链头哈希、校验记录、导出存证包 | ⚠️ `sdk.evidence`（headHash/verify 已开放；导出包未实现） |
 | 网络模块 | 广播消息、网络状态（含副本进度 m/n） | ✅ `sdk.p2p`（start/stop/broadcast，broadcast 高级权限） |
