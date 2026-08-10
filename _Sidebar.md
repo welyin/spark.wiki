@@ -12,6 +12,7 @@
 - [机器人（Bot）](bot)
 - [AI 聊天机器人](ai-bot)
 - [通知转发](notify-relay)
+- [P2P 中继（Relay）插件](p2p-relay)
 - [业主自治业务插件](hoa-plugins)
 
 ### 系统架构（系统架构师）

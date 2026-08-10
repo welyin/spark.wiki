@@ -44,6 +44,8 @@ adb shell getprop ro.product.cpu.abi   # 预期 arm64-v8a
 
 ## 3. 真机调试（开发热重载）
 
+### 3.1 仅 Android 真机
+
 ```bash
 cd code/app
 npm run tauri android dev
@@ -57,11 +59,30 @@ npm run tauri android dev
 - Rust 内核热重载：改 Rust 后 dev 会自动重新交叉编译并重装（增量约 1 分钟）；
 - 前端热更新：改 Vue/TS 后 vite 即时推送（真机 WebView 加载 devUrl）。
 
-### 3.1 首次构建耗时
+### 3.2 桌面 + Android 联调（共用一个 vite）
+
+桌面端和 Android 真机同时开发调试（如 P2P 联调），共用一个 vite dev server：
+
+```bash
+cd code/app
+npm run tauri dev android
+```
+
+`dev-multi.mjs` 会：
+
+1. 先启动独立 vite dev server（`TAURI_DEV_HOST=0.0.0.0`，监听局域网）
+2. 等 vite 就绪后，同时启动 `tauri android dev` 和 `tauri dev`（均通过
+   `-c` 覆写 `beforeDevCommand` 为空，复用已运行的 vite）
+3. 两端各自有独立的 `SPARK_DATA_DIR`（`.dev-data/instance-android` /
+   `.dev-data/instance-desktop`），Ctrl+C 一次全退
+
+> 注意：Android 真机必须和开发机在同一局域网（手机连 WiFi 或 USB 网络共享）。
+
+### 3.3 首次构建耗时
 
 首次构建需下载 Gradle 发行版 + AGP/AndroidX 依赖并全量交叉编译，耗时较长（10+ 分钟）；之后增量构建快很多。
 
-### 3.2 常见问题
+### 3.4 常见问题
 
 **`INSTALL_FAILED_UPDATE_INCOMPATIBLE`（签名不匹配）**
 设备上已有旧签名安装包时出现。先卸载再重装：
@@ -73,6 +94,13 @@ adb uninstall com.spark.desktop
 **`Waiting for your frontend dev server to start on http://<ip>:1420/...` 卡住**
 dev server 未监听局域网地址。确认 `vite.config.ts` 的 `server.host` 处理了
 `TAURI_DEV_HOST`；也可手动 `TAURI_DEV_HOST=0.0.0.0 npm run tauri android dev`。
+
+**adb 设备状态显示 `offline`**
+USB 连接不稳定导致。尝试：
+- 重新插拔 USB 线缆
+- 手机上重新授权 USB 调试（勾选「始终允许」）
+- 换 USB 口或线缆
+- `adb kill-server && adb start-server` 后重连
 
 ## 4. 真机构建（APK 产物，不依赖开发机网络）
 

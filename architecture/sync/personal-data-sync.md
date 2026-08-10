@@ -84,6 +84,11 @@
 | `meta:*`（组织域文档同步元数据） | 随 `doc:plugin:*` 走组织域通道 |
 | 代理/市场等 `*.json` 配置文件 | 设备本地偏好 |
 | 会话 `unread_count` | 已读状态是设备本地语义 |
+| `ct:friend:{my_root_id}`（自 FriendRecord） | 自记录的 `peer` 是**设备相对值**（指向「对方设备」），跨设备互灌会因同键不同 nodeId 判为 Concurrent→LWW 互相覆盖，双双自指污染 |
+
+**自 FriendRecord 对称排除不变式**：`ct:friend:{my_root_id}` 永不参与 pdsync 互灌——折叠（`collect_category_vv`/`collect_all_categories`）、增量（`collect_incremental`/`collect_tombstones_after`）、落库（`handle_pdsync_data`）三条路径对称排除，含墓碑。排除键两侧相同（同 rootId → 同键），故折叠 vv 两侧一致、无伪 diff。该键仍本地保留、仍写 pmeta（本地可寻址对端设备），仅不外发。实现：`core/src/sync/pdsync.rs`、`core/src/kernel/inbound_dm/pdsync.rs`；测试：`pdsync/tests.rs` 的 `self_friend_record_excluded_from_sync` / `self_friend_tombstone_excluded_from_incremental`。
+
+**写侧自指断言（方案 C 固化）**：除三路径对称排除外，写自 FriendRecord 的入口统一加「写入的 peer 不得 == 本机节点 id」防护——`reject_self_pointing_peer`（`core/src/kernel/inbound_dm.rs`）在 `merge_friend_record` / `handle_self_friend_request` / QR 恢复配对 `recover_backup_pair_peer`（`core/src/kernel/identity/login.rs`）三处对即将写入的 peer 判自指：若 `peer_id == node_id`（p2p 运行中即本机 peerId）即打 `eprintln!` 日志并拒绝写入（保留原值/留空），正常「peer 指向对方设备」不受影响。`handle_friend_accept` 经 `merge_friend_record` 自动获得该防护。入站闸门 `handle_pdsync_data` 对旧版本对端仍可能推送的自键打日志丢弃（`[PDSYNC_DATA] drop peer-pushed self FriendRecord`）。配套 `kernel_pdsync_inbound.rs` 的 `pdsync_inbound_gate_drops_self_friend_record_and_tombstone`（方案 A 字节级回归锚点：普通记录 + 墓碑两形态，自记录保持原值、pmeta 不推进）；写侧防护另有 `reject_self_pointing_peer` 单测（inbound_dm.rs）与 `self_friend_request_with_self_pointing_peer_is_rejected`（自指 friend-request：记录不污染、priority 不含本机、auto_accept 不回发）。
 
 ## 4. 存储层改造
 
