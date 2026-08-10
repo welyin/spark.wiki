@@ -77,7 +77,7 @@ code/
 ### 壳层职责（app）
 
 - **命令层**（`src-tauri/src/commands/`，97 个 `#[tauri::command]`，随迭代增长）：每个命令是极薄的壳——锁定内核、调用同步 API、把 `KernelError` 映射为与 TS 主进程一致的错误文案。核心函数不依赖 Tauri State，单测直调；
-- **插件市场服务**（`src-tauri/src/market/`）：插件清单拉取、Ed25519 验签、安装/升级/启停状态管理（见 [插件体系](plugin_system)）；
+- **插件市场服务**（`src-tauri/src/market/`）：插件清单拉取、Ed25519 验签、安装/升级/启停状态管理（见 [插件体系](plugins/plugin_system)）；
 - **invoke 适配层**（`src/api/index.ts`）：用 `@tauri-apps/api` 的 invoke 实现与旧 Electron preload **完全相同**的 `window.electronAPI` 形状——kebab-case 通道映射 snake_case 命令、位置参数映射命名参数对象，页面零改动；未实现通道生成明确报错的桩；
 - **P2P 事件转发**：内核 `P2pEvent` 经 `p2p-event` 全局事件结构化推送 renderer。
 - **主程序自动更新**（`src-tauri/src/commands/updater.rs`，tauri-plugin-updater）：更新源为 GitHub Releases 的 `latest.json` 清单（端点与 minisign 公钥在 `tauri.conf.json`），启动后自动 检查+下载验签，就绪发 `updater://ready` 事件由前端弹窗引导重启安装；设置→关于 提供手动检查/安装入口；发版由 `.github/workflows/release-spark-desktop.yml` 签名出包。
@@ -87,7 +87,7 @@ code/
 - 插件源码独立于 app（`code/plugins/<id>/`，与 `code/app/` 平级），经 Vite `import.meta.glob` 在**编译期**注册视图，内核代码不 import 任何具体插件；
 - 插件仅通过统一 SDK（`src/plugin-sdk-browser.ts`）调用内核能力，按 `plugin:<id>` 域隔离，无法跨域访问数据；
 - 插件的打包、签名、分发、安装、授权由市场链路负责，与主程序更新链路解耦；
-- 详见 [插件体系](plugin_system) 与 [插件开发指南](plugin_development)。
+- 详见 [插件体系](plugins/plugin_system) 与 [插件开发指南](plugins/plugin_development)。
 
 ## 平台差异
 

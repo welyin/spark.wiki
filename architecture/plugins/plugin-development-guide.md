@@ -1,6 +1,6 @@
 # 插件开发指南
 
-> 面向新 monorepo（[welyin/spark](https://github.com/welyin/spark)）的插件开发指南。设计背景见 [插件体系](plugin_system)；同步策略语义见 [同步与存证](sync-and-evidence)；分发协议见 [插件分发规格](../../protocol/plugin-dist/plugin-dist)；应用消息协议见 [p2p 消息规格](../../protocol/p2p/)。
+> 面向新 monorepo（[welyin/spark](https://github.com/welyin/spark)）的插件开发指南。设计背景见 [插件体系](plugin_system)；同步策略语义见 [同步与存证](../sync/sync-and-evidence)；分发协议见 [插件分发规格](../../protocol/plugin-dist/plugin-dist)；应用消息协议见 [p2p 消息规格](../../protocol/p2p/)。
 >
 > **本文档是活体文档**：随插件体系里程碑逐步补全，只描述当前真实可用的能力。
 
@@ -150,7 +150,7 @@ await sdk.docs.defineCollection('weibo_posts', { syncStrategy: 'append-only' });
 - `governance: true`：治理数据（投票、成员、账目）强制 append-only + 存证，声明 lww 会被拒绝；
 - 声明持久化、不可变更、幂等——插件启动时统一声明一次即可（参考 `spark-example/service.ts` 的 `ensureCollectionsDeclared`）。
 
-**新 API（设计定稿，随 orgsync 逐步落地）**：`sdk.data.declareCollection`，详见 [插件数据 API](plugin-data-api)。新版以 `scope`（sync/local）、`accounts`（all-members/data-accounts）、`devices`（all/pc-backup/pc-only/mobile-only）、`confidentiality`（filtered/encrypted，默认 `filtered`）和 `merge`（lww-record/append-only/whole，默认 `lww-record`）声明数据同步策略，取代旧三策略模型。新开发建议参考 [插件数据 API](plugin-data-api) 规划数据模型。
+**新 API（personal scope 已可用）**：`sdk.data.declareCollection`，详见 [插件数据 API](plugin-data-api)。新版以 `scope`（sync/local）、`accounts`（all-members/data-accounts）、`devices`（all/pc-backup/pc-only/mobile-only）、`confidentiality`（filtered/encrypted，默认 `filtered`）和 `merge`（lww-record/append-only/whole，默认 `lww-record`）声明数据同步策略，取代旧三策略模型。**个人空间插件现已可用**（QuickJS 后台与 iframe 视图双通路，2026-08-10）；组织空间的 accounts/confidentiality 轴随 orgsync O2 启用。新开发建议参考 [插件数据 API](plugin-data-api) 规划数据模型。
 
 ## 7. 数据同步机制
 
@@ -158,7 +158,7 @@ await sdk.docs.defineCollection('weibo_posts', { syncStrategy: 'append-only' });
 
 本地数据（草稿、临时 UI 状态）需显式标记，支持以下形式之一：`__sync: false`、`__sync: {disabled:true}`、`__sync: {mode:"local"}`、`__sync: {strategy:"local"}`。
 
-**新设计（`declareCollection` 落地后）**：同步范围由声明决定——`scope: "sync"` 的集合按 `accounts`/`devices` 轴参与组织同步，`scope: "local"` 的集合保持设备本地。详细语义见 [插件数据 API](plugin-data-api)。
+**新设计（personal scope 已落地）**：同步范围由声明决定——`scope: "sync"` 的集合按 `accounts`/`devices` 轴参与同步（个人空间 = 自设备间 pdsync，组织空间 = 复制组 orgsync 待 O2），`scope: "local"` 的集合保持设备本地（`ldoc:` 命名空间，永不进入同步流量）。详细语义见 [插件数据 API](plugin-data-api)。
 
 ## 8. 数据设计建议
 

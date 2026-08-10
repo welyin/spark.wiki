@@ -1,9 +1,19 @@
 # 插件数据 API（declareCollection 权威说明）
 
 > 本文档是插件保存数据接口的**唯一权威说明**。设计论证见
-> [个人数据同步](personal-data-sync) §11 与 [组织数据同步](org-data-sync)；
+> [个人数据同步·分期与插件 API](../sync/personal-data-sync-phases) §4 与
+> [组织数据同步](../sync/org-data-sync)；
 > 字节级协议见 [orgsync（org §20）](../../protocol/org/org-orgsync)；SDK 总表见
 > [插件体系](plugin_system)「统一 SDK」。
+>
+> **实施状态（2026-08-10）**：personal scope 已全链落地——`spark.data.*`
+> （declareCollection/save/delete/get/query/dropVersion/saveBlob/readBlob/
+> onChange）在 **QuickJS 后台运行时**（host capability `data.*`）与 **iframe
+> 视图桥**（SDK → dispatcher → Tauri `plugin_data` 命令 → 内核 `data_ops`）
+> 双通路可用；blob 按需拉取（热切/调和/lazy）与 GC 已生效。组织空间的
+> accounts/confidentiality 轴、读路径的跨端透明路由（orgq 查询通道）随
+> orgsync O2–O3 启用；iframe 侧 `data.onChange` 已可用（远端合入推送），
+> 本地写变更不触发通知（本地路径即时可见）。
 
 ## 1. 模型：策略是声明，不是调用参数
 
@@ -74,7 +84,7 @@ readBlob(hash);
 | `del(collection, key)` | 删除；自动墓碑 + 删除日志，传播到复制组 |
 | `get(collection, key)` | 读单条；未驻留时透明走查询通道（见下） |
 | `query(collection, { prefix?, limit?, cursor? })` | 前缀扫描分页，limit 缺省 500 上限 2000 |
-| `subscribe(collection, fn)` | 订阅本地变更（远端合入同样触发） |
+| `onChange(fn)` | 远端合入本插件集合时回调 `{pluginId, name, keys}`；本地写不触发（本地路径即时可见） |
 
 **读路径透明路由**（插件无感）：
 
@@ -161,13 +171,15 @@ listAccess("finance:ledger");  // → { owners, readers, epoch }
 ## 9. 完整示例：财务插件
 
 ```ts
+// 组织空间插件；scope 缺省 sync（同步到组织内由内核按空间处理，插件不感知）
 // 全员可见的流水目录（元数据）
-declareCollection({ name: "finance:ledger-index", scope: "org",
+declareCollection({ name: "finance:ledger-index",
   accounts: "all-members", merge: "lww-record" });
 
 // 薪酬明细：只有财务组能看，连 spark 管理员也不可见
-declareCollection({ name: "finance:payroll", scope: "org",
-  accounts: "data-accounts", confidentiality: "encrypted", merge: "lww-record" });
+// accounts 缺省即 data-accounts
+declareCollection({ name: "finance:payroll",
+  confidentiality: "encrypted", merge: "lww-record" });
 // 声明时指定 owner = 财务负责人 rootId；之后名单自治
 grantAccess("finance:payroll", [finLead, hrLead]);
 

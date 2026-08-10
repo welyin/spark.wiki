@@ -1,7 +1,7 @@
 # 组织数据同步设计（账号角色模型）
 
 > 本文档重新定义组织数据的同步模型：角色绑定账号而非设备，数据职责与网关职责分离，
-> 同步 API 与个人数据完全同一个（[个人数据同步](personal-data-sync) §11）。
+> 同步 API 与个人数据完全同一个（[个人数据同步·分期与插件 API](personal-data-sync-phases) §4）。
 > 替代 [组织与网络设计](../identity/organization) 中"组织网关"与"K 副本策略"两节的旧模型。
 
 ## 1. 认知纠偏：组织里没有节点，只有账号
@@ -91,7 +91,7 @@ personal scope 的 residency 即 devices 轴）：
 - **驻留 ≠ 访问**：devices 只约束持久驻留；未驻留的设备经查询通道临时取
   （优先本账号其他设备，其次数据账号），本地缓存可淘汰——个人域
   pc-backup/lazy 语义的直接泛化；
-- `merge`、内建 blob、`save`/`del`/`saveBlob` 语义与个人域完全一致（[个人数据同步](personal-data-sync) §11）；
+- `merge`、内建 blob、`save`/`del`/`saveBlob` 语义与个人域完全一致（[个人数据同步·分期与插件 API](personal-data-sync-phases) §4）；
 - 权限不进 API 调用点，由插件在声明时注册钩子（见 §5）。
 
 ## 4. 复制拓扑与 K=3 的重定义
@@ -232,8 +232,21 @@ personal scope 的 residency 即 devices 轴）：
 ## 8. 分期与实现排期
 
 > O1–O4 均属一期范围（`encrypted` 一期实现），O4 排最后仅因依赖 O2/O3 的
-> 声明与查询通道先行落地。字节级协议见 [protocol/org.md](../../protocol/org) §20；
-> 插件 API 权威说明见 [插件数据 API](plugin-data-api)。
+> 声明与查询通道先行落地。字节级协议见 [protocol/org/org-orgsync](../../protocol/org/org-orgsync)；
+> 插件 API 权威说明见 [插件数据 API](../plugins/plugin-data-api)。
+>
+> **实施状态（2026-08-10）**：
+> - **O1 已完成**（`aa4a851`）：角色缺省推导 + 显式覆盖（`org::roles`）、
+>   网关活跃集确定性轮换限流 3、sync-state 账号键迁移、两级 K 记账概览、
+>   `org_set_data_accounts`/`org_set_member_role` 接口与 UI 两级展示；
+>   待打磨：晋升管理员的"承担数据副本"提示文案；O1 工作项 1（成员表
+>   deviceUid 端点集聚合）未做——当前以单 nodeInfo 端点 + 账号键记账过渡，
+>   多设备端点集随 O2 一并处理；
+> - **P6（本模型依赖的声明式 API 地基）已完成**：声明注册表（代际/校验）、
+>   `pdoc:`/`pdecl:` 入 pdsync、驻留裁剪、内建 blob（热切/调和/lazy + GC）、
+>   变更通知（QuickJS onChange + iframe 桥）、iframe 桥全链（`40db8fb`/
+>   `7e4ca1f`/`d51e4c5`）；
+> - O2–O4 未开始。
 
 ### O1 概念账号化（前置：不动同步协议，先改模型与记账）
 
@@ -262,10 +275,11 @@ personal scope 的 residency 即 devices 轴）：
    （encrypted+all-members 拒绝）；声明记录 `org:coll:` 全员同步（声明先行）；
 2. VersionedStorage 中间件支持 org 前缀（`orgd:`）受管写：put/delete 自动
    pmeta/墓碑/删除日志（dlog 按 (orgId, collection) 作用域）；
-3. orgsync 三信封（[org.md §20.3/§20.4](../../protocol/org)）：复制组发现（roles
+3. orgsync 三信封（[org-orgsync §20.3/§20.4](../../protocol/org/org-orgsync)）：复制组发现（roles
    声明）、验签规则（from ∈ 复制组 ∩ 成员表）、hello 防抖触发复用个人域 watcher；
 4. 存量迁移：org:meta / ct:org / org:inv 改写为内建 `all-members` 集合；
-   org-pull/org-share 出站改能力探测回退、入站保留（灰度口径同 pdsync §7.1）；
+   org-pull/org-share 出站改能力探测回退、入站保留（灰度口径同
+   [personal-data-sync-phases §1.1](personal-data-sync-phases)）；
 5. 插件 `doc:plugin:` 旧通道下线为 declareCollection 迁移（映射见插件数据 API 文档）。
 
 验收：双端/三端联调——新增/修改/删除/离线补拉/解散重建五组用例；

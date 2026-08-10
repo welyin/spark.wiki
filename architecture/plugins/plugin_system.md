@@ -100,7 +100,7 @@ assets/icon.svg        ← 静态资源
 
 | SDK 模块 | 核心接口 | 当前实现 |
 | --- | --- | --- |
-| 存储模块 | 集合声明 + 文档 CRUD + blob + 订阅变更；权威说明见 [插件数据 API](plugin-data-api) | ✅ `sdk.docs`（旧通道，defineCollection + syncStrategy）已实现；声明式 `declareCollection`（scope/accounts/devices/confidentiality/merge）设计定稿、实现中，随 orgsync 落地后将取代旧通道（[组织数据同步](org-data-sync) O2） |
+| 存储模块 | 集合声明 + 文档 CRUD + blob + 订阅变更；权威说明见 [插件数据 API](plugin-data-api) | ✅ `sdk.docs`（旧通道，defineCollection + syncStrategy）已实现；声明式 `spark.data.*`（declareCollection/save/delete/get/query/saveBlob/readBlob/onChange）**personal scope 已落地**（QuickJS host + iframe 桥双通路，2026-08-10），org 轴随 orgsync O2 启用后将取代旧通道（[组织数据同步](../sync/org-data-sync)） |
 | 身份模块 | 当前域身份、`sign()`、`verify()` | ✅ `sdk.identity`（sign 高级权限；verify 纯函数免权限） |
 | 存证模块 | 链头哈希、校验记录、导出存证包 | ⚠️ `sdk.evidence`（headHash/verify 已开放；导出包未实现） |
 | 网络模块 | 广播消息、网络状态（含副本进度 m/n） | ✅ `sdk.p2p`（start/stop/broadcast，broadcast 高级权限） |

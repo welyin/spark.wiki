@@ -124,7 +124,7 @@ Spark 最初以"组织"为唯一容器：所有业务插件都运行在组织内
 
 - **成员 = 账号**（非设备），角色绑定账号：网关账号（地址发布/离线暂存）、数据账号（全量驻留数据集合）、成员账号（全量持有 `all-members` 集合）；
 - **K=3 重定义**：跨账号副本（≥3 个数据账号的 PC 设备），取代旧"节点计数"模型；
-- **驻留两轴**：`accounts`（`data-accounts` 缺省 / `all-members` 显式声明）+ `devices`（`all` / `pc-backup` / `pc-only` / `mobile-only`），插件通过 [插件数据 API](plugin-data-api) 的 `declareCollection` 声明；
+- **驻留两轴**：`accounts`（`data-accounts` 缺省 / `all-members` 显式声明）+ `devices`（`all` / `pc-backup` / `pc-only` / `mobile-only`），插件通过 [插件数据 API](plugin-data-api) 的 `declareCollection` 声明（personal scope 已落地，org 轴随 O2 启用）；
 - 组织域同步通道（org-pull）保留用于成员间，自设备间通道经 pdsync 统一。
 
 ### 5.2 个人数据——pdsync 协议
