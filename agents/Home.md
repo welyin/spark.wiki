@@ -10,9 +10,9 @@
 
 | 角色 | 目录 | 产出物 |
 |---|---|---|
-| 系统架构师 | [architecture/](architecture) | 设计文档草稿、方案对比、决策记录（正式稿落 `design/`） |
+| 系统架构师 | [architecture/](architecture) | **系统设计正式文档**（原 design/ 迁入）+ 方案对比、决策记录 |
 | 产品制作人 | [product/](product) | 需求梳理、优先级与排期、验收标准、场景验证笔记 |
-| UI 设计与开发 | [ui/](ui) | 界面方案、交互决策、组件拆分笔记（定稿落 `design/ui/`） |
+| UI 设计与开发 | [ui/](ui) | **UI 设计定稿文档**（原 design/ui/ 迁入）+ 交互决策、组件拆分笔记 |
 | 执行开发 | —（无独立区） | 改动落代码，交还报告随提交 |
 | 代码评审 | [review/](review) | 评审记录、打回原因归档 |
 | 协议守护 | [protocol-guard/](protocol-guard) | 协议一致性核对记录、漂移登记 |
