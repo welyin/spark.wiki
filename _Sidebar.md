@@ -45,6 +45,7 @@
 - [开发计划](development_plan)
 - [插件开发指南](plugin_development)
 - [Agent 提示词](agent-prompts)
+- [Agent 工作区](agents-Home)
 - [测试体系](testing)
 - [代码规范](coding-standards)
 - [Android 真机调试](android_debug)
