@@ -107,6 +107,7 @@ assets/icon.svg        ← 静态资源
 | 运行时模块 | 根身份状态、我的空间列表、主动同步 | ✅ `sdk.runtime`（listMineOrganizations 等；`sdk.space` 上下文已实现（type/id/orgId，见 [空间与插件](spaces-and-plugins) 9.2）） |
 | 事件模块 | 订阅/取消订阅系统事件 | ✅ `sdk.events`（subscribe/unsubscribe，桥事件通道已落地） |
 | 消息模块 | 应用会话读写、卡片交互回调 | ✅ `sdk.messages`（sendAppMessage/listAppMessages/markRead/onCardAction + 卡片侧 triggerCardAction/requestCardHeight；`message:app` 高级权限，内核限流 10 条/60s） |
+| 系统代理模块 | 内核代理执行外部命令 / HTTP 请求（含流式） | ✅ `sdk.sys`（exec/fetch 整包 + fetchStream 流式——iframe 桥通路，五层管道见 [插件流式输出管道](plugin-streaming)；`system:exec` / `network:fetch` 高危权限，desktop 限定；QuickJS 后台侧仅非流式 exec/fetch） |
 
 安全说明：`sign()` 使用域身份私钥，由内核从根种子即时派生，**永不离开内核**；插件与渲染层拿不到任何私钥。跨节点验签时把 `publicKey` 与 `signature` 随业务数据一起存储/同步，其他成员用 `verify()` 校验。
 
@@ -131,6 +132,8 @@ assets/icon.svg        ← 静态资源
 | `message:app` | 高级 + 限流 | 应用会话读写、卡片回调 |
 | `identity:sign` | 高级 + 使用时询问 | 域身份签名 |
 | `contact:read` | 高级 + 使用时询问 | 读通讯录 |
+| `system:exec` | 高级 | 内核代理执行外部命令（`sys.exec`，desktop 限定） |
+| `network:fetch` | 高级 | 内核代理 HTTP 出站（`sys.fetch` / `sys.fetchStream` 流式共用此权限位） |
 
 ## 分发与信任
 

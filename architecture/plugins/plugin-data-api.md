@@ -166,7 +166,12 @@ listAccess("finance:ledger");  // → { owners, readers, epoch }
   由内核按名单 owner 签名校验；
 - 常见错误：`CollectionNotDeclared`（未声明先读写）、`DeclarationConflict`
   （轴取值冲突）、`ImmutableDeclaration`（重复声明不同策略）、`AccessDenied`
-  （钩子/名单拒绝）、`UnavailableOffline`（无持有者在线且无缓存）。
+  （钩子/名单拒绝，含非 owner 调 access API）、`KeyUnavailable`（encrypted
+  集合本账号无当前 epoch 密钥——非读者的写/读拒绝）、`UnavailableOffline`
+  （无持有者在线且无缓存）。
+- access API（grant/revoke/list）权限：`storage:write`；内核强制集合名插件
+  前缀归属（插件 A 不可操作插件 B 的集合名单）、orgId 按声明/实例空间绑定
+  注入（不接受插件自报）、调用方须为该组织成员。
 
 ## 9. 完整示例：财务插件
 

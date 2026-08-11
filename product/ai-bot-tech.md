@@ -17,12 +17,14 @@
 │  │  │ CLI        │ CLI        │ API        │          │  │
 │  │  └─────┬──────┴─────┬──────┴─────┬──────┘          │  │
 │  │        │             │             │                 │  │
-│  │   sdk.sys.exec()   sdk.sys.exec()  sdk.sys.fetch()  │  │
+│  │   sdk.sys.exec()   sdk.sys.exec()  sdk.sys.fetch()   │  │
+│  │                                    .fetchStream()   │  │
 │  └────────┼─────────────┼─────────────┼────────────────┘  │
 │           │ postMessage │             │                    │
 ├───────────┼─────────────┼─────────────┼────────────────────┤
 │  SDK 层   │  @spark/plugin-sdk                             │
 │           │  sdk.sys.exec() / sdk.sys.fetch()              │
+│           │  sdk.sys.fetchStream()（流式，已落地）           │
 │           │  sdk.bot.create() / sdk.bot.list()             │
 ├───────────┼────────────────────────────────────────────────┤
 │  内核层   │  spark-core                                    │
@@ -30,9 +32,15 @@
 │           │  不感知 AI，不定义 AI trait                      │
 ├───────────┼────────────────────────────────────────────────┤
 │  壳层     │  Tauri Command                                  │
-│           │  sys_exec / sys_fetch + bot 实例管理             │
+│           │  sys_exec / sys_fetch / sys_fetch_stream       │
+│           │  + bot 实例管理                                  │
 └───────────┴────────────────────────────────────────────────┘
 ```
+
+> 实施注记：Bot 实例管理实际未建内核注册表——实例由插件侧 docs 集合自管，
+> 并经 `sdk.messages.registerAsContact` 注册为 bot 联系人（`bot:{pluginId}:{botId}`），
+> 权限名以 `plugins/ai-chat/manifest.json` 为准（`system:exec` / `network:fetch`）。
+> 下文 `sdk.bot` 一节为原设计稿，保留作演进参考。
 
 ## Bot 实例数据模型
 
@@ -120,6 +128,14 @@ async fn sys_fetch(
 - **域名白名单**（可选扩展）：防止插件向任意外部地址发送数据；
 - **返回结构**：`{ status, headers, body }`。
 
+### `sys_fetch_stream` — HTTP 流式请求代理（已落地）
+
+`sys_fetch` 的流式变体：命令立即返回 `streamId`，响应体文本块经
+`window.emit("sys-stream:{streamId}", chunk)` 逐块下行，最后一块 `done=true`。
+与 `sys_fetch` 共用 `network:fetch` 权限位与 60s 超时 / 10MB 上限口径。
+完整五层管道（内核 → 命令 → 桥事件泵 → SDK → 插件解析）与边界见
+[插件流式输出管道](../architecture/plugins/plugin-streaming)。
+
 ### 插件清单声明
 
 插件在 `manifest.json` 中声明所需权限。注意 `ai-chat` 不写死任何后端类型，后端配置由用户在创建 Bot 实例时选择。
@@ -128,7 +144,7 @@ async fn sys_fetch(
 {
   "id": "ai-chat",
   "name": "AI 聊天",
-  "permissions": ["sys.exec", "sys.fetch", "bot", "message.app"]
+  "permissions": ["storage:read", "storage:write", "message:app", "system:exec", "network:fetch"]
 }
 ```
 
@@ -145,6 +161,9 @@ export interface SysSdk {
 
   /** HTTP 请求（壳层代理，绕过 CORS） */
   fetch(url: string, opts?: FetchOptions): Promise<FetchResult>;
+
+  /** HTTP 流式请求：返回 FetchStreamHandle（onChunk 逐块 / done 完成 / cancel 退订） */
+  fetchStream(url: string, opts?: FetchOptions): Promise<FetchStreamHandle>;
 }
 
 // packages/plugin-sdk/src/bot.ts
@@ -272,12 +291,17 @@ async function callOllama(config: any, message: string): Promise<string> {
 }
 ```
 
-## 流式输出（进阶）
+## 流式输出（已落地）
 
-`sys.exec` 和 `sys.fetch` 当前以完整结果返回。流式输出需额外设计流式传输协议，暂不列入第一期范围。大致方向：
+`sys.fetchStream` 已按「命令立即返回 streamId + Tauri event 逐块下行」的形态落地，
+SDK 侧暴露为 `FetchStreamHandle`（`onChunk` / `done` / `cancel`，非 AsyncIterable）。
+ai-chat 插件的 OpenAI（SSE）与 Ollama（JSON-line）后端已接入：插件侧跨块解析、
+占位消息原地更新（打字机效果）；CodeBuddy CLI 不支持流式，全文一次性推送，
+视图层无感知。非流式 `sys.fetch` 保留为回退路径。
 
-- 壳层暴露 `sys.execStream` / `sys.fetchStream`，通过 Tauri event 逐片推送 stdout / SSE chunk；
-- SDK 端暴露为 `AsyncIterable<string>`，插件逐 token 更新消息卡片，实现打字机效果。
+五层管道、BridgeEventPump、占位消息模式与边界（单泵限制、cancel 不中断网络等）见
+[插件流式输出管道](../architecture/plugins/plugin-streaming)。`sys.exec` 流式（stdout
+逐行）仍未实现。
 
 ## 安全性考量
 

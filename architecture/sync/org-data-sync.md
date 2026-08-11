@@ -246,7 +246,32 @@ personal scope 的 residency 即 devices 轴）：
 >   `pdoc:`/`pdecl:` 入 pdsync、驻留裁剪、内建 blob（热切/调和/lazy + GC）、
 >   变更通知（QuickJS onChange + iframe 桥）、iframe 桥全链（`40db8fb`/
 >   `7e4ca1f`/`d51e4c5`）；
-> - O2–O4 未开始。
+> - **O2 已完成**（工作区未提交）：声明 org 轴（accounts/confidentiality/space）
+>   与校验、`org:coll:` 声明先行同步、`orgd:` 受管写、orgsync-hello/need/data
+>   三信封（独立 OrgsyncOut 出站通道、per-recipient hello dlogAck、发送面按
+>   复制组裁剪）、复制组验签 + 键域白名单、org 域 dlog（水位按
+>   `(rootId,peerId)`）与 GC 等待集合=复制组、内建 all-members 集合
+>   （org:structure/contacts/invites，键不搬家）、存量键双 dlog、能力探测
+>   回退、成员表端点化（deviceUid 聚合+墓碑化+线形兼容）、doc:plugin: 迁移；
+> - **O3 已完成**（工作区未提交）：orgq-req/resp（requestId 在途关联 256/30s、
+>   8s 等待超时回退、分页+分批）、filtered 钩子宿主执行（QuickJsOrgqHook，
+>   2s fail-closed、插件未运行降级+hello degraded 降标）、成员侧缓存
+>   （5000 条淘汰）与移除擦除、离线写排队-上线 flush（send-then-delete）、
+>   在线查询/写入投递三通路（QuickJS/Tauri/iframe）；
+> - **O4 已完成**（工作区未提交）：org:acl（创世 declaredBy 锚+时间窗+epoch
+>   单调+重置不复用 epoch，经 org:structure 全员传输）、透明加解密
+>   （AES-256-GCM、AAD 绑定、epoch 标签，save/read 对插件透明）、orgkey-deliver
+>   （根签名信封+域身份 body 签名、X25519+HKDF+AES-GCM box、grant 逐 epoch/
+>   revoke 轮换/离线 pending）、内核 readers 过滤（删除收 readers+审计）、
+>   accessKey 成员表分发（仅本人可改）、grantAccess/revokeAccess/listAccess
+>   双通路（权限+前缀归属+orgId 绑定）；安全评审 R/O 系发版门槛项全闭合；
+> - **测试基线**：core lib 340、kernel_orgsync_inbound 35（多轮稳定）、
+>   unit_org 162、org_vectors 10、src-tauri 166 全绿，cargo check 零 warning；
+> - **挂账**：双端/三端真实联调（O2 验收）；golden vectors 缺 orgsync/orgkey/
+>   acl 组；orgkey pending 的 hello 触发重投 host 接线（resend 原语已备）；
+>   replica.rs overview 记账切 orgsync 平面；已退出成员 wm 键清理；
+>   QuickJS 后台运行时内同步在线查询（当前经桥承担）；host_env.rs/
+>   inbound_dm/orgsync.rs 两既有超限文件待拆；晋升管理员提示文案。
 
 ### O1 概念账号化（前置：不动同步协议，先改模型与记账）
 

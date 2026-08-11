@@ -24,6 +24,13 @@
 | `theme` | 壳层当前主题（`'light' \| 'dark'`）；**握手时快照**，theme-changed 事件推送待做（壳层切换主题不实时同步已开插件） |
 | `mount` | 挂载信息：`viewType`（`'app' \| 'message-card'`），message-card 视图另有 `cardId` / `cardData`（应用消息 `card.data` 透传） |
 
+### 宿主 → 插件的事件下行
+
+握手后宿主经 `host.pushEvent(event, payload)` 向插件推事件（桥 `event` 信封；**仅当插件已 `sdk.events.subscribe` 该事件名才下发**，host 按订阅集合过滤）。当前事件源：
+
+- **内核 p2p-event 转发**：如 `PluginDataChanged`（远端合入本插件集合时，按 pluginId 过滤后推送）；
+- **桥事件泵（BridgeEventPump）**：`bridge-dispatcher.ts` 持有的模块级注入点，`PluginIframeHost` 握手后注入、销毁时清除——把壳层 `listen` 到的 Tauri 事件二次路由进插件 iframe。当前唯一生产消费者是 `sys.fetchStream` 的 `sys-stream:{streamId}` 流式块（五层管道详见 [插件流式输出管道](plugin-streaming)）；注意单泵限制（后挂载的宿主覆盖前者），多插件并发流式待治理。
+
 ## 调试
 
 - **热更新**：插件以 dist 产物运行，改源码后 `cd code/plugins && npm run build:example` 重新构建，重开插件视图即生效（dev 中间件直读 dist，无需重启壳）；

@@ -131,7 +131,8 @@ const sdk = await ensurePluginSDK();
 - `sdk.messages` —— 应用会话（高级权限 `message:app`）：`sendAppMessage(payload, card?)` / `listAppMessages()` / `markRead()` / `onCardAction(handler)`，卡片侧 `triggerCardAction(actionId, data?)` / `requestCardHeight(height)`，详见 [应用会话与消息卡片](plugin-app-messages)；
 - `sdk.p2p` —— `start()` / `stop()` / `broadcast(topic, message)`（高级权限 `network:broadcast`；多数业务不需要，优先用 docs 自动同步）；
 - `sdk.evidence` —— `headHash()` / `verify()`（只读核验）；
-- `sdk.events` —— `subscribe(event, handler)` / `unsubscribe(event, handler?)`（桥事件订阅）。
+- `sdk.events` —— `subscribe(event, handler)` / `unsubscribe(event, handler?)`（桥事件订阅）；
+- `sdk.sys` —— 系统能力代理（内核外呼，desktop 限定的高危权限）：`exec(program, args, workdir?)`（`system:exec`）/ `fetch(url, opts)`（`network:fetch`）/ `fetchStream(url, opts)`（流式 HTTP，同 `network:fetch`；返回 `FetchStreamHandle`：`onChunk` 逐块回调、`done` 完成 Promise、`cancel` 退订；五层管道与边界见 [插件流式输出管道](plugin-streaming)）。
 
 `sdk.messages` 与 `sdk.events` 仅 iframe 桥模式注入（`PluginSDK` 上为可选字段）；`sdk.space` 空间上下文（type/id/orgId）已实现，当前 space 经桥握手 ctx（`PluginContext.space`）注入。
 

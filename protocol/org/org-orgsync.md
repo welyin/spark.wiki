@@ -22,7 +22,13 @@
 1. 公共前置：`from` ∈ 本地 `org:meta:{orgId}` 成员表，且信封验签/新鲜度通过；
 2. orgsync 同步类：另要求 `from` ∈ 该集合**复制组**——`accounts: all-members`
    集合 = 全体成员；`accounts: data-accounts` 集合 = 当前数据账号集（含缺省推导的
-   全体管理员）；不符静默丢弃；
+   全体管理员）；不符**统一回 `rejected` 应答**（不区分 org 不存在/非成员/非复制组，
+   消除资格探测 oracle）；hello 因逐集合裁决，对非复制组集合**逐集合跳过**、
+   整体应答不受影响；
+3. **键域白名单**：`orgsync-data` 逐条校验记录键属于信封声明集合的
+   `orgd:{orgId}:{name}@v{version}:` 前缀（或 `org:coll:` 保留前缀），
+   不符**整批拒收**——复制组成员信任基弱于自设备，键域校验不可省
+   （对齐 pdsync §8.4 红线先例）；
 3. orgq：`orgq-req` 只接受组织成员；`orgq-resp` 只接受数据账号且须为对应 req 的应答；
 4. orgkey-deliver：只接受当前 acl `owners` 成员（§20.7）。
 
@@ -32,7 +38,39 @@
 | --- | --- | --- |
 | `org:coll:{orgId}:{name}@v{version}` | 集合声明记录（§20.2.1），代际内不可变 | `all-members` 系统数据，全员同步（声明先行） |
 | `orgd:{orgId}:{name}@v{version}:{key}` | 数据记录 + `pmeta:` 同款 DocMeta | 按声明的 accounts 复制组 |
-| `dlog:org:{orgId}:{name}@v{version}:entry:{seq:016}` 等 | 删除日志（语义同 pdsync §5.6） | 作用域 (orgId, name@version)，复制组内 |
+| `dlog:org:{orgId}:{name}@v{version}:entry:{seq:016}` | 删除日志条目（语义同 pdsync §5.6） | 作用域 (orgId, name@version)，复制组内 |
+| `dlog:org:{orgId}:{name}@v{version}:seq` | 本机该集合日志最大序号 | 本地 |
+| `dlog:org:{orgId}:{name}@v{version}:wm:{rootId}:{peerId}` | 对端设备已收讫水位（只增不减） | 本地 |
+| `dlog:org:{orgId}:{name}@v{version}:seen:{rootId}:{peerId}` | 我已收讫对端设备的最大序号 | 本地 |
+
+- **水位/已收据按 `(rootId, peerId)` 键控**（2026-08-10 架构裁决）：日志 seq 空间
+  按设备维护，同账号多设备的 ack 不可混用（pdsync 同款理由）；GC 等待集合 =
+  复制组成员的**已知设备水位取 min**，无任何水位记录 → 阻塞不清；
+- 远端墓碑合入接力补登 **org 域** dlog（`dlog:org:` 作用域）——A→B→C 拓扑中
+  中继不断链；个人域 dlog 不含 `orgd:`/`org:coll:` 条目，**但存量组织键例外**
+  （见 §20.2.3 双面规则）；
+- `org:coll:` 声明记录**随所属集合的同步数据一同版本化与传播**（不独立成
+  hello `collections` 条目），满足"声明先行"——对端合入数据前必已收讫声明；
+
+#### 20.2.3 内建 all-members 集合与存量键域（O2b 定稿）
+
+存量组织数据**键不搬家**，以三个内建集合身份纳入 orgsync（内核在组织创建时
+显式声明 `accounts: all-members`，存量组织经 hello 惰性补齐声明）：
+
+| 内建集合 | merge | 键域（存量前缀，原样纳管） |
+| --- | --- | --- |
+| `org:structure@v1` | `whole` | `org:meta:{orgId}`（单记录组织结构） |
+| `org:contacts@v1` | `lww-record` | `ct:org:{orgId}:*`（组织通讯录） |
+| `org:invites@v1` | `lww-record` | `org:inv:in:{orgId}:*`、`org:inv:out:{orgId}:*` |
+
+- 三族存量键同时仍是 **pdsync category**（自设备同步不动）；内建集合的 vv
+  折叠/增量采集/墓碑采集/入站白名单均按上表键域作用；
+- **删除日志双面规则**：存量键**本地删除**同时落 org 域 dlog 与个人域 dlog；
+  **远端 orgsync 合入的存量键墓碑**同样双登（2026-08-10 架构裁决）——
+  成员间反熵走 org dlog，自设备 pdsync 删除传播不断（含旧版本自设备）；
+  双登幂等（同一条目不重登）；`orgd:`/`org:coll:` 键两路均只登 org 域；
+- 成员表端点线形见 §20.8。
+
 | `org:acl:{orgId}:{name}@v{version}` | 授权名单（§20.7），仅 encrypted 集合 | `all-members` 系统数据（全员可见的审计面） |
 | `orgkey:{orgId}:{name}@v{version}:{epoch}` | 解包后的集合密钥（32B） | **personal 域**，仅经 pdsync 自设备同步，永不进组织流量 |
 
@@ -48,9 +86,14 @@
   "confidentiality": "encrypted",
   "merge": "lww-record",
   "declaredBy": "<64hex rootId>",
+  "declaredAt": 1720000000000,
   "ts": 1720000000000
 }
 ```
+
+- 完整字段清单：`name`/`version`/`space`/`scope`/`accounts`/`devices`/
+  `confidentiality`/`merge`/`declaredBy`/`declaredAt`/`ts`（`declaredAt` 为
+  代际新旧排序依据，`ts` 对齐声明时间）；
 
 - **代际内不可变更**：同 name 同 version 的声明创建后冻结；升级 = 同名新 version
   的独立声明（插件数据 API §6）；合入时若本地已有同 name@version 声明且内容不同 →
@@ -86,18 +129,27 @@
 {
   "orgId": "org_<16hex>",
   "collections": {
-    "finance:ledger": { "vv": { "<nodeIdA>": 12 }, "dlogAck": 7 },
-    "org:structure":  { "vv": { "<nodeIdA>": 40 }, "dlogAck": 3 }
+    "finance:ledger@v1.0.0": { "vv": { "<nodeIdA>": 12 }, "dlogAck": 7 },
+    "org:structure@v1":      { "vv": { "<nodeIdA>": 40 }, "dlogAck": 3 }
   },
   "roles": ["data", "gateway"],
   "deviceClass": "pc"
 }
 ```
 
+- `collections` 键一律携带 `@v{version}` 代际后缀（§20.2.1 线上集合标识）；
 - `collections`：本机持有的该组织各集合**折叠 vv**（逐 nodeId 取 max，同 pdsync §5.1）
-  + 每集合 `dlogAck`（已收讫对端该集合删除日志最大序号，作用域 (orgId, collection)）；
+  + 每集合 `dlogAck`（已收讫**收件人**该集合删除日志最大序号，作用域
+  (orgId, collection)）——hello **按收件人逐成员生成**，dlogAck 取
+  `seen:{收件人rootId}:{收件人peerId}`，不可一份 body 克隆群发（水位只增不减，
+  虚高会腐蚀 GC）；
+- **发送面裁剪**：hello 只发向复制组成员，且 `collections` 按"收件人 ∈ 该集合
+  复制组"逐集合过滤（非复制组成员收不到 data-accounts/encrypted 集合的任何
+  摘要元数据）；
 - `roles`：本机账号当前履职状态（`data` = 数据账号在线可服务、`gateway` = 网关活跃
   自荐）；用于数据账号在线发现、orgq 路由与 K 记账；
+- collections 条目可携带 **`degraded: true`**（O3）：数据账号对无插件运行时支撑
+  的 filtered 集合降标（只存不服务），成员侧 orgq 路由避让；缺省即正常服务；
 - `deviceClass`：`pc` / `mobile`（按 `DeviceRecord.os` 判定），K 记账只计 `pc`；
 - 对端逐集合比对 vv：落后回 `orgsync-need`，领先推 `orgsync-data`，相等不动——
   与 pdsync §5.2 完全同构。
@@ -106,19 +158,22 @@
 
 ```json
 // need
-{ "orgId": "org_...", "collection": "finance:ledger",
+{ "orgId": "org_...", "collection": "finance:ledger@v1.0.0",
   "knownVv": { "<nodeIdA>": 9 }, "dlogAck": 7 }
 
 // data
-{ "orgId": "org_...", "collection": "finance:ledger",
+{ "orgId": "org_...", "collection": "finance:ledger@v1.0.0",
   "records": [
-    { "key": "orgd:org_...:finance:ledger:2026-08", "value": {...},
+    { "key": "orgd:org_...:finance:ledger@v1.0.0:2026-08", "value": {...},
       "meta": { "vv": {...}, "ts": 1, "nodeId": "...", "tombstone": false } },
-    { "key": "orgd:org_...:finance:ledger:2026-07", "value": null,
+    { "key": "orgd:org_...:finance:ledger@v1.0.0:2026-07", "value": null,
       "meta": { "vv": {...}, "ts": 2, "nodeId": "...", "tombstone": true }, "dseq": 8 }
   ],
-  "batchSeq": 1, "batchTotal": 3 }
+  "batchSeq": 0, "batchTotal": 3 }
 ```
+
+- 信封 `collection` 字段与记录键一律携带 `@v{version}` 代际后缀；
+- `batchSeq` **0 基**（与 pdsync 一致，示例值即首批）；
 
 - 增量采集、分批、墓碑 + dseq、ACK 重发（5s/15s 水位）、严格 GC（等待集合 = 该集合
   复制组）全部复用 pdsync §5.3/§5.6 语义，仅作用域换成 (orgId, collection)；
@@ -130,60 +185,104 @@
 
 ```json
 // req：查询
-{ "op": "query", "orgId": "org_...", "collection": "finance:ledger",
-  "prefix": "2026-", "limit": 500, "cursor": "<可省，上一页末 key>" }
+{ "op": "query", "orgId": "org_...", "collection": "finance:ledger@v1.0.0",
+  "prefix": "2026-", "limit": 500, "cursor": "<可省，上一页末 key>", "requestId": "..." }
 
 // req：写入
-{ "op": "write", "orgId": "org_...", "collection": "finance:ledger",
+{ "op": "write", "orgId": "org_...", "collection": "finance:ledger@v1.0.0",
   "records": [ { "key": "...", "value": {...} },
-               { "key": "...", "value": null } ] }
+               { "key": "...", "value": null } ], "requestId": "..." }
 
 // resp（查询应答）
-{ "orgId": "org_...", "collection": "finance:ledger", "records": [...],
-  "complete": true, "servedAt": 1720000000000 }
+{ "orgId": "org_...", "collection": "finance:ledger@v1.0.0", "requestId": "...",
+  "records": [...], "complete": true, "servedAt": 1720000000000, "denied": false }
 
 // resp（写入回执）
-{ "orgId": "org_...", "collection": "finance:ledger",
+{ "orgId": "org_...", "collection": "finance:ledger@v1.0.0", "requestId": "...",
   "accepted": 2, "rejected": 0, "denied": false }
 ```
 
-- `limit` 缺省 500、上限 2000；`cursor` 分页（字典序续扫）；`records` 线形同 §20.4
+- 信封 `collection` 字段携带 `@v{version}` 代际后缀（同 §20.2.1 线上集合标识）；
+- **`requestId` 与在途关联（O3 实现定稿）**：成员发起 orgq 时生成唯一 id
+  （含随机段，防外推），写在途记录 `orgq:pending:{orgId}:{requestId}`
+  （值含 targetRootId/orgId/collection/op/ts）；**应答侧校验** `from == targetRootId`
+  且 orgId/collection/op 与在途一致，不符丢弃——杜绝同组织数据账号伪造应答
+  投毒缓存；在途上限每组织 256（`ORGQ_PENDING_MAX`）、TTL 30s
+  （`ORGQ_PENDING_TTL_MS`）防泄漏；迟到/无在途应答静默丢弃；资格检查先于在途
+  检查（不泄露 requestId 是否在途）；
+- **在线等待（成员侧实现口径）**：orgq-req 投递后等待应答有界超时 8s
+  （`ORGQ_DELIVER_TIMEOUT_MS`），超时回退缓存语义（读回缓存/无缓存
+  `UnavailableOffline`；写回退离线入队）；在途删除严格后于缓存/回执落库
+  （等待契约 = pending 消失即应答可见）；写回执落 `orgq:resp:{requestId}`
+  （TTL 清理）；
+- `limit` 缺省 500、上限 2000；`cursor` 分页（字典序续扫）；响应按 dm 信封
+  体积约束分批，`complete` 仅末批为 true；`records` 线形同 §20.4
   （查询应答带 meta，写入请求不带 meta——pmeta 由受理方落库时生成）；
+- 查询应答 `denied`：encrypted 非读者 / filtered 插件未运行降级时为 `true`
+  （空集，非读者连元数据都不给）；正常放行为 `false`；
 - **过滤分流**（数据账号侧）：
-  - `filtered`：查询经插件 `canRead(member, collection, key?)` 钩子；写入经
-    `canWrite` 钩子；要求数据账号设备运行该插件（后台运行时）；
-  - `encrypted`：查询由**内核按当前 acl `readers` 过滤**——非读者回 `denied: true`
-    空集（key/时间戳等元数据是明文，非读者连元数据都不给）；写入**不做名单校验**
-    （AEAD 完整性在读取方把关，垃圾面有界：成员签名可溯源 + 限流）；数据账号
-    无需安装业务插件；
-- 受理写入落库后按复制组规则扩散（§20.3/§20.4）；删除（`value: null`）记删除日志；
-- 限流沿用 dm 按 from 计数模式；全部数据账号离线时成员侧本地排队（设计文档 §5
-  离线语义）。
+  - `filtered`：查询经插件 `canRead(member, collection, key?)` 钩子**逐条**过滤；
+    写入经 `canWrite` 钩子；要求数据账号设备运行该插件（后台运行时）；插件
+    未运行/钩子超时（2s）/异常 → **fail-closed**（只存不服务，回 denied）；
+    数据账号发出的 hello 对无运行时支撑的 filtered 集合在 collections 条目标注
+    `degraded: true`（roles 仍为 data；成员侧路由避让 degraded 数据账号）；
+    钩子契约：**不得重入写类宿主能力**（在 io_lock 外执行但重入写会自锁超时按
+    拒绝收场）；插件停止/重启时其钩子注册项清理（防"曾注册→升级未注册"
+    fail-open 缝隙）；
+  - `encrypted`（**O4 已落地**）：查询由**内核按当前 acl `readers` 过滤**——
+    非读者回 `denied: true` 空集（key/时间戳等元数据都不给）；写入**不做名单
+    校验**（AEAD 完整性在读取方把关），但删除（`value: null`）要求
+    `from ∈ readers`（§20.7）；数据账号无需安装业务插件；
+- 受理写入落库后按复制组规则扩散（§20.3/§20.4）；删除（`value: null`）记删除
+  日志（墓碑 + org 域 dlog，与本地 del 口径一致）；
+- **离线语义（成员侧）**：全部数据账号离线 → 读回缓存（标注陈旧）或
+  `UnavailableOffline`；写入本地排队 `orgq:queue:{orgId}:{collection}:`，
+  数据账号上线（hello roles 含 data）后自动重放（send-then-delete，投递失败
+  保留重试；重放携带 pending 关联，回执可溯源）；
+- **成员侧缓存**：`orgq:cache:{orgId}:{collection}:` 独立命名空间；**不是副本**、
+  不计指标；淘汰 = 条数上限 5000/集合（`ORGQ_CACHE_MAX_KEYS_PER_COLLECTION`）
+  最旧淘汰；成员被移除时按合入检测尽力擦除（缓存/队列/在线目录）；
+- 在线数据账号目录 `orgq:da:online:{orgId}:{rootId}`（hello roles 含 data 时
+  更新），成员侧路由按「数据账号集 ∩ 目录 ∩ 连接在线」选择目标；
+- 限流沿用 dm 按 from 计数模式（orgq 两 kind **不在**同步类豁免名单——
+  成员级流量须受限流约束）。
 
 ### 20.6 `orgkey-deliver`（O4，密钥定向投递）
 
 ```json
 {
-  "orgId": "org_...", "collection": "finance:ledger", "epoch": 3,
+  "orgId": "org_...", "collection": "finance:ledger@v1.0.0", "epoch": 3,
   "wrappedKey": "<base64>", "nonce": "<base64，24B 随机>",
   "senderRootId": "<64hex>", "recipientRootId": "<64hex>",
   "ts": 1720000000000, "sig": "<base64>"
 }
 ```
 
-- **包裹**：`wrappedKey = crypto_box(collectionEpochKey(32B), nonce,
-  recipientOrgPubX25519, ownerOrgPrivX25519)`；Ed25519→X25519 标准转换
-  （tweetnacl 口径），两侧密钥均为**组织域身份**（非 root 身份——域隔离红线）；
-- **签名**：sender 组织身份 Ed25519 私钥，固定键序紧凑 JSON 载荷：
+- **包裹**（2026-08-10 架构裁决，替代原"NaCl crypto_box"表述）：X25519
+  静态 DH（Ed25519→X25519 标准转换，`mul_clamped` + 低阶点/恒零共享拒绝）
+  得共享密钥，经**域分隔 HKDF**（绑定 `org|collection|sender|recipient`
+  上下文；无 PFS 属明示取舍）派生 AES-256-GCM 密钥加密 32B 集合 epoch 密钥；
+  nonce 24B 随机（前 12B 作 GCM nonce）。两侧密钥均为**组织域身份**
+  （`org-access:{orgId}` 域；非 root 身份——域隔离红线）；
+- **双层签名**：dm 信封按 dm 规则由**根私钥**签（from==rootId 绑定，入站
+  verify_envelope 前置）；body 内 `sig` = sender **组织域身份** Ed25519 私钥对
+  固定键序紧凑 JSON 载荷：
   `{"collection":...,"epoch":...,"nonce":...,"orgId":...,"recipientRootId":...,"ts":...,"wrappedKey":...}`
-  （含 `recipientRootId` 防转投）；
-- **接收侧（内核自动，无插件参与）**：`senderRootId` ∈ 当前 acl `owners` → 验签 →
-  解 box → 落 `orgkey:{orgId}:{collection}:{epoch}`（personal 域，经 pdsync 扩散到
-  自设备）；sender 非 owner / 验签失败 / 本地已有 ≥ epoch 密钥 → 静默丢弃；
+  （含 `recipientRootId` 防转投）；`senderRootId` 须与信封 `from` 一致；
+- **接收侧（内核自动，无插件参与）**：`senderRootId` ∈ 当前 acl `owners` →
+  以成员表 accessKey 验签 → 解 box → 落 `orgkey:{orgId}:{name}@v{version}:{epoch}`
+  （personal 域，经 pdsync 扩散到自设备）；sender 非 owner / 验签失败 /
+  本地已有 ≥ epoch 密钥 → 静默丢弃；
 - **grant**：owner 侧对新读者逐 epoch（1..current）各发一条——新读者可解密历史；
   **revoke**：acl epoch+1、生成新密钥、向剩余 readers 逐一投递；历史数据不追溯
   重加密（设计文档 §5）；
-- 对端离线时走 dm 离线暂存链路（网关密文暂存），上线即达。
+- **离线补投**：投递失败落持久化 pending 键
+  `orgkey:pending:{orgId}:{collection}:{recipientRootId}:{epoch}`，对端上线
+  （hello 到达）时扫描重投；本 kind 入 dm 限流豁免（同步类同档）；
+- **跨成员公钥分发**：成员的 org-access 公钥经成员表 `accessKey` 字段发布
+  （§20.8.1 成员身份字段、仅本人可改：`{publicKey: base64, bindSig: base64}`，
+  bindSig = 域身份私钥对 `org-access:{orgId}:{publicKeyB64}` 的自签；快照合入
+  拒绝他人改写本人 accessKey）。
 
 ### 20.7 `org:acl` 授权名单记录与合并规则
 
@@ -198,26 +297,63 @@
 }
 ```
 
-- 单记录、`whole` 合并（`updatedAt` 大者胜），但每次合入必须验：`sig` = 变更方
-  组织身份密钥对 `{"epoch":...,"orgId":...,"collection":...,"owners":[...],"readers":[...],"resetBy":...,"updatedAt":...}`
+- 单记录、`whole` 合并（`updatedAt` 大者胜，且 `|updatedAt − now| ≤ 10 min`
+  时间窗——防远未来时间戳锁死），但每次合入必须验：`sig` = 变更方
+  组织身份密钥（成员表 accessKey）对
+  `{"epoch":...,"orgId":...,"collection":...,"owners":[...],"readers":[...],"resetBy":...,"updatedAt":...}`
   （固定键序）的签名，且签名者 ∈ **变更前**本地名单的 `owners`（创世除外）；
   验签失败 → 拒绝合入、保留本地现状；
 - **创世**：集合声明时由声明者写入首个 acl（`owners = [declaredBy]`，自签）；
+  合入侧创世分支验「签名者 == 该集合声明的 declaredBy」（声明记录内核强制
+  declaredBy——防复制组成员抢注未初始化集合的 acl）；
+- **epoch 单调**：变更的 epoch 不得小于本地当前 epoch，唯一例外是重置接管
+  （显式 resetBy）；
 - **重置接管**（owner 全部离开/失联 → 锁死恢复）：spark 管理员可写入新 acl，
-  载荷带 `"resetBy": "<管理员 rootId>"` 并以管理员组织身份签名——`epoch` 重置为 1、
-  名单全新、无历史密钥（**只能重启、读不到历史**，设计文档 §5）；接管记录全员可见，
-  构成审计事件；
-- acl 本身是 `all-members` 系统数据：全员可见 = 有意取舍 + 审计兜底（红线 6）。
+  载荷带 `"resetBy": "<管理员 rootId>"` 并以管理员组织身份签名——epoch 取
+  **本地已知最大 epoch+1**（不复用旧 epoch 号：旧读者持旧 epoch 密钥，复用
+  会与投递幂等规则冲突造成双向分裂）、名单全新、无历史密钥（**只能重启、
+  读不到历史**，设计文档 §5）；接管记录全员可见，构成审计事件；
+- acl 本身是 `all-members` 系统数据（经 org:structure 集合键域
+  `org:acl:{orgId}:` 全员同步——owner 为普通成员时 acl 同样可达数据账号与
+  读者）：全员可见 = 有意取舍 + 审计兜底（红线 6）；
+- **encrypted 删除收 readers**：orgq 写路径中 `value: null`（删除）要求
+  `from ∈ 当前 acl readers`（普通写入维持 AEAD 读取方把关）；受理删除落
+  `orgq:audit:{orgId}:{collection}:{seq}` 审计记录（from/key/ts，可溯源）；
+- **orgkey 版本化写**：orgkey 表写入经版本化句柄（pmeta 记账），随 pdsync
+  category 扩散自设备；orgsync-data 白名单**拒收** `orgkey:` 键（整批拒收）——
+  密钥永不进组织流量。
 
 ### 20.8 与旧链路的灰度关系
 
-- org:meta / ct:org / org:inv 等存量组织数据迁移为内建 `all-members` 集合，
-  经 orgsync 同步；org-pull / org-share 旧链路**入站保留、出站按能力探测回退**
-  （同 pdsync §7.1 口径：对端回应 orgsync 即只走新链路）；
+- org:meta / ct:org / org:inv 等存量组织数据迁移为内建 `all-members` 集合
+  （键域映射见 §20.2.3，**键不搬家**）；org-pull / org-share 旧链路
+  **入站保留、出站按能力探测回退**（同 pdsync §7.1 口径：对端回应 orgsync
+  即只走新链路）；
+- **能力探测口径**：按连接层 peerId（设备粒度）标记——收到验签通过的
+  orgsync-hello/need/data 即置位，只增不减、进程重启清零（宁可双链路幂等
+  并行，不误停旧端回退）；出站 org-share 快照推送与 org-pull 反推对已置位
+  端停用，未置位端照旧；
 - 插件 `doc:plugin:` 旧通道（§11 pluginDocs 随快照）由 declareCollection 取代，
-  迁移映射见 [插件数据 API](plugin-data-api)；
+  迁移映射见 [插件数据 API](plugin-data-api)；迁移幂等（已声明/已迁入跳过，
+  sync-disabled 不迁）；**旧通道停用按收件人能力**——未置位 orgsync 的旧端
+  仍随快照收到 pluginDocs；
 - 双线并存期间以 orgsync 的 vv 裁决为准——同一记录两路到达时 pmeta 时间戳/向量
   裁决天然幂等。
+
+#### 20.8.1 成员表端点线形（O2b 端点化）
+
+`OrganizationMember.nodeInfo` 由单端点对象升级为**按 deviceUid 聚合的端点集**，
+wire 兼容规则：
+
+- **单端点恒为旧单对象线形** `{peerId, addresses, deviceUid?}`——含不含
+  `deviceUid` 都序列化为单对象（旧端无 `deny_unknown_fields`，忽略未知键
+  无损解析；新端识别 uid）；**数组形态仅用于真多端点**（len > 1）：
+  `[{deviceUid?, peerId?, addresses}, ...]`；
+- **聚合键 = deviceUid**：同 uid 新 peerId 到达时旧 peerId 端点墓碑化替换；
+  uid 缺失（旧声明）按 peerId 兜底合并；含 uid 的声明顺带吸收同 peerId 的
+  无 uid 旧端点（升级路径不留重复）；
+- nodeInfoClaim 签名载荷维持 peerId 维度不变（deviceUid 不入签名——声明者
+  仅能伪造自身 uid，属自伤，信任取舍在此明示）。
 
 ### 20.9 常量速查
 
@@ -227,6 +363,15 @@
 | dlogAck 重发水位 | 5 s / 15 s（同 pdsync §5.6） |
 | orgq limit 缺省 / 上限 | 500 / 2000 |
 | orgq 响应分批 | 同 dm 信封体积约束 |
-| orgkey box | NaCl crypto_box（Ed25519→X25519），nonce 24B 随机 |
+| orgq 在途上限 / TTL（每组织） | 256 / 30 s |
+| orgq 在线等待超时 | 8 s（回退缓存语义） |
+| orgq 钩子执行超时 | 2 s（fail-closed） |
+| orgq 缓存条数上限（每集合） | 5000（最旧淘汰） |
+| orgkey box | X25519（Ed25519 转换，拒低阶/恒零）+ 域分隔 HKDF + AES-256-GCM，nonce 24B 随机（§20.6） |
 | 集合值加密 | AES-256-GCM，nonce 12B 随机，AAD = orgId:collection:key |
 | acl/声明/密钥投递签名链 | 组织域身份 Ed25519（固定键序载荷） |
+
+orgq 通道本地键（不进同步流量，§20.2 表外补充）：
+`orgq:cache:{orgId}:{collection}:`（成员缓存）、`orgq:queue:{orgId}:{collection}:`
+（离线写队列）、`orgq:da:online:{orgId}:{rootId}`（在线数据账号目录）、
+`orgq:pending:{orgId}:{requestId}`（在途关联）、`orgq:resp:{requestId}`（写回执）。

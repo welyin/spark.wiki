@@ -16,7 +16,8 @@
 | 文档 | 说明 |
 |---|---|
 | [plugin-development-guide](plugin-development-guide) | 插件开发入门：环境、目录结构、manifest、SDK、同步策略 |
-| [plugin-runtime](plugin-runtime) | 运行时：iframe 沙箱、桥握手、调试熔断、应用会话与消息卡片 |
+| [plugin-runtime](plugin-runtime) | 运行时：iframe 沙箱、桥握手、事件下行（BridgeEventPump）、调试熔断、应用会话与消息卡片 |
+| [plugin-streaming](plugin-streaming) | 流式输出管道：sys.fetchStream 五层数据流、BridgeEventPump、占位消息模式、SSE 跨块解析 |
 | [plugin-release](plugin-release) | 发布与分发：仓库锚定、广播索引、打包签名、GitHub Release |
 | [plugin-background](plugin-background) | 后台运行时：QuickJS 沙箱、bot 消息路由 |
 

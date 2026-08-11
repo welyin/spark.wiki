@@ -127,6 +127,7 @@
 - 对方消息：左侧，头像在气泡外侧左上角（同一分钟内连续消息可合并头像）。
 - 我的消息：右侧，头像不显示（`showAvatar` 为 false 时留空占位）。
 - 气泡内支持文本、图片、文件、语音卡片以及链接预览卡片。
+- **Bot 消息（插件联系人）去气泡**：`senderId` 以 `bot:` 前缀的消息（插件注册的 bot 联系人，`bot:{pluginId}:{botId}`）不用气泡，渲染为 `.bot-msg-content` 纯文本块——无背景/无边框/无阴影/无三角尾巴（ChatGPT/Claude 风格）。实现：`MessageBubble` 的 `isBot` prop（判定收敛在 `ChatView.vue`：`senderId.startsWith('bot:')`），样式在 `styles/pages/messages.css`。架构侧约定见 [插件流式输出管道](../../architecture/plugins/plugin-streaming) §4。
 - 消息之间间隔 8–12px。
 - 撤回的消息显示为居中灰色系统提示："你撤回了一条消息" / "「xxx」撤回了一条消息"。
 - 系统消息（`type: 'system'`）居中灰色文本显示。

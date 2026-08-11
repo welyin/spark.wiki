@@ -22,6 +22,7 @@
 - [插件体系](plugin_system)
 - [插件间接口契约](plugin-interop)
 - [插件数据 API](plugin-data-api)
+- [插件流式输出管道](plugin-streaming)
 - [插件开发指南](plugin_development)
 - [自认证组织寻址与跨组织异步投递](self-certifying-addressing)
 - [组织与网络](organization)

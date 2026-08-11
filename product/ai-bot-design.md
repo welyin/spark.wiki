@@ -79,7 +79,7 @@
 1. **第一期**：内核新增 `sys.exec` + `sys.fetch` 两个能力代理，SDK 暴露对应接口；
 2. **第二期**：内核新增 Bot 实例注册表（插件创建/管理多个 Bot 实例），SDK 暴露 `sdk.bot` 接口；
 3. **第三期**：开发 `ai-chat` 参考插件（多后端路由），验证端到端链路——**已完成**：`ai-chat` 已落地为 personal 空间 desktop 限定 AI 助手插件，QuickJS 后台运行时沙箱承载；
-4. **第四期**：流式输出（`execStream` / `fetchStream`），打字机效果；
+4. **第四期**：流式输出（`fetchStream`），打字机效果——**已完成**：五层管道（内核 → 命令 → 桥事件泵 → SDK → 插件 SSE 解析 + 占位消息原地更新）已落地，OpenAI / Ollama 后端接入，主聊天窗口 bot 消息去气泡渲染；`execStream`（CLI 逐行）未做。架构与边界见 [插件流式输出管道](../architecture/plugins/plugin-streaming)；
 5. **第五期**：对话上下文管理、多轮对话、系统提示词配置、Bot 创建 UI（插件设置页内嵌配置表单）。
 
 ## 与现有能力的关系

@@ -56,3 +56,8 @@
    重建 sync 版本；随后尽力向其余已知成员推送更新后快照（:427-456）
 6. 入口侧还有一道前置闸：org-pull-list 只在 requesterRootId 是本地某组织**已知成员**时才处理
    其捎带的 claim（org-pull-sync.ts:165-184），未认证请求不触发验签与落库扫描
+
+> **O2b 端点化（2026-08-10）**：落库键从 peerId 维度改为 deviceUid 维度——
+> claim 落库时按 deviceUid 聚合进成员端点集，同 uid 陈旧 peerId 墓碑化替换；
+> 签名载荷维持 peerId 维度不变（deviceUid 不入签名：声明者仅能伪造自身 uid，
+> 属自伤）。聚合规则见 [org-orgsync](org-orgsync) §20.8.1。

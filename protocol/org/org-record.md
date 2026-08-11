@@ -34,6 +34,10 @@ OrganizationMember（types.ts:19-25）：
   nodeInfo?: { peerId?: string, addresses: string[] } }
 ```
 
+> **O2b 端点化（2026-08-10）**：nodeInfo 升级为按 deviceUid 聚合的端点集——
+> 单端点恒为上述单对象线形（可含 `deviceUid` 键，旧端忽略），多端点序列化为
+> 数组。聚合/墓碑化/兼容规则见 [org-orgsync](org-orgsync) §20.8.1。
+
 OrganizationSyncState（types.ts:27-36）：
 
 ```
