@@ -25,7 +25,7 @@ swarm 事件循环线程执行，应答经完成通道送回后再 send_response
 ### 19.1 信封（应用层，透明承载于请求帧）
 
 ```json
-{ "kind": "chat|read|recall|friend-request|friend-accept|friend-reply|profile-sync|org-invite|org-invite-reply",
+{ "kind": "chat|read|recall|friend-request|friend-accept|friend-reply|profile-sync|system/device-notice|org-invite|org-invite-reply",
   "from": "<rootId>", "to": "<rootId>", "ts": 1720000000000,
   "body": { "...": "按 kind 定义" },
   "pubKey": "<base64>", "sig": "<base64>" }
@@ -56,6 +56,7 @@ swarm 事件循环线程执行，应答经完成通道送回后再 send_response
 | `profile-sync` | `{ nickname, avatar? }` | 资料变更广播：资料写路径触发向全部朋友广播 + 朋友建连时主动推送。接收侧：非朋友静默 `ok:true`；nickname 非空才覆盖、avatar 过 `validate_avatar` 才采纳；无变化静默不发事件；有变化 upsert 朋友记录 + 推送 FriendProfileUpdated（`{rootId, nickname, avatar?}`）；计入限流 |
 | `org-invite` | `{ inviteId, inviteCode, orgId, orgName, orgDescription?, orgAvatar?, inviterNickname, inviterAvatar? }` | 组织邀请（流程见 [org](org) §6）：自邀请（from==本机）回 `invalid-body`；拉黑回 `blocked`；inviteId/inviteCode/orgId/orgName/inviterNickname 任一缺失回 `invalid-body`；幂等 upsert 入站邀请记录 `org:inv:in:{orgId}:{peerRootId}`（终态不重置）→ personal 系统会话 `sys:notice` 追加链接卡片（url `spark-org-invite://{inviteId}`，按消息 id 去重）→ 未读+1 + ChatReceived + OrgInviteReceived 事件；展示字段均为对端自报，成员资格校验在 accept 拉取侧完成；计入限流 |
 | `org-invite-reply` | `{ inviteId, orgId, accept, nickname, avatar? }` | 邀请应答：拉黑回 `blocked`；orgId 缺失或 accept 非 bool 回 `invalid-body`；出站邀请记录存在且 pending → 置终态（accepted|declined，**终态不可逆**）→ OrgInviteUpdated（完整 `OrgInviteRecord`）事件；记录不存在或已终态静默 `ok:true`；计入限流 |
+| `system/device-notice` | `{ kind: "device_joined", deviceId: string, deviceName: string, ts: number }` | 新设备加入通知（契约 [device-revocation-and-recovery §2.1](../../architecture/identity/device-revocation-and-recovery-contracts)）：新设备配对确认后向全部已知自设备广播（信封 `from == to == 本机 rootId`），另在「新设备窗口」（本地标记，24 h）内与自设备建连时定向补发；按 `deviceId` 幂等（前端 store 去重）。**接收侧零副作用**：不改任何授权/连接状态、不入消息库、不进 pdsync——仅校验 `from == 本机 rootId` 且 `body.kind == "device_joined"` 且 `deviceId` 非空后推送 `DeviceNoticeReceived` 事件（本地通知 + 设备页红点）。`deviceId` 为发送方 peerId。**best-effort**：通知不补投，离线设备收不到；设备清单本身经 device-sync/pdsync 反熵可达，通知只负责「提醒」。**老版本盲区**：未实现本 kind 的节点收到后回 `unknown-kind`，不展示红点/通知，无其他影响。**撤销语义不闭拢提示**：设备撤销（§19.5 `revokedAt` + 连接层黑名单）的语义在**全端升级前不闭拢**——未识别 `revokedAt` 的旧版本节点黑名单不生效，且其外发记录无粘性保护；撤销保障以全端升级为前提 |
 
 `spaceKey`：白名单校验，仅接受 `'personal'` 或 `'org:org_<16hex>'`（小写十六进制
 orgId）；非法值回 `invalid-body`——冒号注入的 `"personal:x"` 之类值既不能绕过
@@ -104,3 +105,31 @@ spawn 后台任务——送达（应答 ok）回填对方 nickname，失败/不�
 - 设备离线时该设备投递失败不排队；离线设备恢复后的历史同步依赖后续个人空间同步机制。
 - 存储模型当前每 rootId 一条联系人记录，即至多配对一台设备；多设备需将设备记录
   从 FriendRecord 拆为设备清单模型（后续专项）。
+
+### 19.5 设备记录（`DeviceRecord`）与撤销字段
+
+`device-sync` 信封与本地 `device:` 存储使用同一 `DeviceRecord` 线形。字段规格：
+
+```json
+{
+  "peerId": "<libp2p peerId>",
+  "deviceUid": "<128bit hex；旧版本记录缺省>",
+  "deviceName": "...",
+  "os": "Windows|macOS|Linux|Android|iOS",
+  "osVersion": "...",
+  "arch": "x86_64|aarch64",
+  "macs": ["..."],
+  "appVersion": "0.2.1",
+  "updatedAt": 1720000000000,
+  "lastSeenAt": 1720000000000,
+  "revokedAt?": 1720000000000
+}
+```
+
+- 字段与 `core/src/device/mod.rs::DeviceRecord`（serde camelCase）一一对应；`deviceUid`/`appVersion`/`osVersion` 带 `serde(default)` 兼容旧记录。
+- `revokedAt`（可选）：设备被撤销的 Unix 毫秒时间戳；缺省表示未撤销。
+- **序列化兼容**：旧版 JSON 无 `revokedAt` 字段时必须能反序列化为 `None`；新增字段必须带 `serde(default)` / `skip_serializing_if = "Option::is_none"`。
+- **撤销粘性（三条合入通道全部生效，`revokedAt` 只增不减）**：① `upsert_self`（本机重采集）保留本地已有 `revoked_at`；② `apply_remote`（device-sync DM 通道）本地已撤销而远端干净时合入值保留本地 `revoked_at`；③ **pdsync 反熵通道**（`pdsync-data` 对 `device:` 键）执行与 ② 等价的粘性合并，先于通用 `apply_personal_remote` 裁决——缺 ③ 时「被撤销设备的干净新记录经离线中间设备反熵回流」可洗掉知情方的撤销标记（裁决记录见 [m1-m2-implementation-plan §5.4](../../architecture/identity/m1-m2-implementation-plan)）。
+- **寻址过滤**：构造自设备拨号目标（`list_self_device_peer_infos`）时必须跳过 `revoked_at.is_some()` 的记录，已撤销设备不再作为候选节点。
+- **连接层黑名单**：`revoked_at.is_some()` 的 peerId 在入站连接/入站 DM/入站 challenge/出站拨号四点被拒并即时断连；黑名单判定依据本地清单，传播延迟内（离线设备未学到标记前）旧连接存在窗口。
+- 安全日志（`security:log:{ts}:{kind}`）本地 append-only，记录 `device_revoke_initiated` / `device_revoke_effective`，不进 pdsync。
