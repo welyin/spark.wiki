@@ -7,11 +7,20 @@
 request-response 模式，帧约定同 §4（写一帧 JSON、读一帧 JSON、无长度前缀），
 协议读超时 10 s（`DM_READ_TIMEOUT_MS`），命令侧外层超时 15 s（略大于一次完整
 逐地址尝试量级：协议 10 s + 拨号余量）。入站按 peer 间隔限流
-（`DM_MIN_INTERVAL_MS` = 1 s，命中回 `rate-limited`）：**仅 read、recall、
-friend-accept 三个控制类信封豁免**，chat/friend-request/friend-reply/
-profile-sync/org-invite/org-invite-reply 均计入限流
-（避免「发消息+已读回执」连发被误伤）；限流器容量上限 1024 条（满时回收
-过期条目，仍满则整体清空，防内存无界）。入站处理（验签/落库）spawn 出
+（`DM_MIN_INTERVAL_MS` = 1 s，命中回 `rate-limited`）：**控制类信封
+（read/recall/friend-accept）与同步/传输类信封豁免**，内容类
+（chat/friend-request/friend-reply/profile-sync/org-invite/org-invite-reply/
+feed）计入限流（避免「发消息+已读回执」连发被误伤）。完整豁免清单见下：控制类
+read/recall/friend-accept；自设备同步类 pdsync-hello/need/data/
+attachment-req/attachment-resp/contact-sync/conv-sync/profile-sync/
+device-sync；组织同步类 orgsync-hello/need/data/orgkey-deliver；
+**跨联系人 blob 分块传输类 feed-blob-req/feed-blob-resp**（多信封往返的
+数据传输通道，豁免避免被 1 s 桶确定性误限流）；限流器容量上限 1024 条
+（满时回收过期条目，仍满则整体清空，防内存无界）。
+> 修正：`pdsync-attachment-req/resp` 此前未在豁免清单内，属遗漏，本版补登；
+> `feed-blob-req/resp` 随 §19.6 新增并豁免。
+
+入站处理（验签/落库）spawn 出
 swarm 事件循环线程执行，应答经完成通道送回后再 send_response——存储 IO
 不再阻塞 ping/gossip/其它协议。Rust 实现：
 `core/src/p2p/node/dm.rs`（传输）、`core/src/kernel/dm_envelope.rs`（信封）、
@@ -25,9 +34,9 @@ swarm 事件循环线程执行，应答经完成通道送回后再 send_response
 ### 19.1 信封（应用层，透明承载于请求帧）
 
 ```json
-{ "kind": "chat|read|recall|friend-request|friend-accept|friend-reply|profile-sync|org-invite|org-invite-reply",
+{ "kind": "chat|read|recall|friend-request|friend-accept|friend-reply|profile-sync|org-invite|org-invite-reply|feed|feed-blob-req|feed-blob-resp",
   "from": "<rootId>", "to": "<rootId>", "ts": 1720000000000,
-  "body": { "...": "按 kind 定义" },
+  "body": { "...": "按 kind 定义；E2E 加密时见 19.1.1" },
   "pubKey": "<base64>", "sig": "<base64>" }
 ```
 
@@ -42,6 +51,91 @@ swarm 事件循环线程执行，应答经完成通道送回后再 send_response
   （reason `stale`）——防重放（重放已撤回消息的原始 chat 信封会被窗口拦下；
   窗口内的同 id 重放再由 §19.2 chat 的按消息 id 去重兜底）。
 - 入站校验顺序：字段齐全 → `to` 指向本机 → ts 时效 → pubKey 与 from 绑定 → 验签。
+
+#### 19.1.1 信封 body E2E 加密（全 kind 统一，已落地）
+
+DM 信封 body 加密为密文，线形（对任一 kind 的 body 统一替换）：
+
+```json
+{ "kind": "chat|feed|...",
+  "from": "<rootId>", "to": "<rootId>", "ts": 1720000000000,
+  "body": { "encrypted": true, "ciphertext": "<base64>", "nonce": "<base64>" },
+  "ephPub": "<可选，base64 临时 X25519 公钥，见下方轮换>",
+  "pubKey": "<base64>", "sig": "<base64>" }
+```
+
+- **算法**：AES-256-GCM；密钥 = X25519 DH 共享密钥派生。**方向无关**
+  （2026-08-11 架构师裁决）：共享密钥经 HKDF-SHA256 派生 32B AES-256
+  会话密钥，**info 构造**为 `spark-dm-e2e-v1:{min}:{max}`——`from`/`to`
+  按**字典序排序**（小在前）后拼接，故 A→B 与 B→A 派生**同一份**会话密钥，
+  会话密钥表每对 peer 一条记录、不区分方向。HKDF salt 取全零 32B
+  （RFC 5869 默认无 salt）。X25519 DH 复用 orgsync 的
+  `ed_pk_to_x25519` / `ed_sk_to_x25519` 基础设施（**root 密钥直接转换**，
+  2026-08-11 架构师裁决：发送方用接收方 **root 公钥**（信封 `pubKey`
+  字段，`ed_pk_to_x25519`）+ 自己 **root 私钥**派生共享密钥。不使用域身份
+  派生——dm-e2e 域身份导致对端公钥不可从 root 公钥推导，root 直接转换零
+  协议变更、存量好友立即可用）。对端 root 公钥来源：入站验签时信封
+  `pubKey` 顺手记入密钥表 `peerRootPub`；出站读取该字段做 X25519 转换，
+  无记录视为内部错误（不静默降级明文）。
+- **签名载荷**：签名对**线形 body**（即上面的密文对象）做。**键序**：
+  无 `ephPub` 时为 body/from/kind/to/ts；**携带 `ephPub` 时插在 body 之后**
+  ——body/ephPub/from/kind/to/ts（`ephPub` 参与签名，防中间人替换临时
+  公钥）。接收方**先验签后解密**（保持既有入站校验顺序，验签不依赖解密，
+  防篡改 + 防重放；解密由接收方以本地会话密钥完成）。
+
+##### 长期会话密钥恒等不轮换：前向保密由 per-message 临时密钥承担（2026-08-11 架构师裁决 + 二轮修订）
+
+root DH（我方 root 私钥 × 对端 root 公钥 X25519）是**确定性**的——无论何时
+重跑派生都得到**同一份**长期会话密钥。因此：
+
+- **长期会话密钥恒等（identity-stable），不轮换**。所谓「24h 重协商」若只重跑
+  root DH，产出的是同一份密钥，旧 current 移入 history 只是**同值堆积**，不产生
+  新密钥、无任何安全增益；
+- **前向保密由 per-message 临时密钥承担**：每条消息发送方生成独立临时 X25519
+  密钥对，临时公钥随信封 `ephPub` 携带（base64，32 字节，与 `pubKey`/`sig`
+  并列且**参与签名**，见上键序——防中间人替换临时公钥后注入已知会话）。本次
+  消息用「我方临时私钥 × 对端 root 公钥 X25519」派生**本次独立的瞬时会话密钥**
+  加密；消息之间密钥互不相关——泄露任一消息的瞬时会话密钥只影响该条，不影响
+  其它消息。
+
+**临时交换派生**（双方均已升级到临时交换，root 密钥直接转换）：
+
+- 发送方生成临时 X25519 密钥对，临时公钥随信封 `ephPub` 携带；
+- 发送方用「**我方临时私钥** + 对端 root 公钥 X25519」派生；
+- 接收方用「**我方 root 私钥** + 对端 `ephPub`」派生；
+- 二者 DH 相等（X25519 DH 交换性），得到同一份本次瞬时会话密钥。
+
+**回退规则（定死）**：本期发送方**总是**生成临时密钥对并携带 `ephPub`。
+接收方总是用「我方 root 私钥 + 对端 `ephPub`」派生。仅当**对端未升级**
+（信封无 `ephPub`，旧对端仍走 root 直接转换 DH）时，发送方回退为「我方
+root 私钥 + 对端 root 公钥」的 root 直接转换 DH——此时**无前向保密但保持
+跨版本兼容**（本期强制加密不降级，故对端虽旧、仍能解密，只是本次密钥非
+临时）。两种路径产出的会话密钥都写入同一份会话密钥表（每对 peer 一条，
+方向无关）。
+
+**`lastSeen` 语义（诚实化修订）**：会话密钥表字段 `lastSeen` 记录**上次
+写入会话密钥表的时间**（密钥协商 / 对端 root 公钥积累 / 记录刷新等写盘
+动作），**不代表**「上次成功加密/解密」——加解密路径不刷新它（避免每次
+通讯高频写盘）。协议**不再**以 `lastSeen` 触发任何安全相关的密钥轮换：
+长期密钥恒等，轮换无意义。`historyKeys`（容量上限 **8**，`HISTORY_KEY_CAP`）
+仅作**离线密文时段簿记**保留；因长期密钥恒等，历史条目为同值，离线密文
+始终可用任一历史/当前条目解密。
+
+**实现侧待办（报回协调者）**：① `dm_e2e::ensure_session_key` 的 24h
+（`KEY_REFRESH_MS`）轮换分支产出的历史密钥为同值、且推进 `currentSince`/
+`lastSeen`——建议去除该空转分支，长期密钥协商一次后原样复用（写盘仅需保留
+`currentKey`，`historyKeys` 可不写或写同值）；② 相应简化 `historyKeys` 簿记
+（不影响解密正确性，纯存储冗余收敛）。
+
+- **个人设备间共享**：同一用户多个个人设备经 pdsync 共享同一份 1:1
+  会话密钥（含历史密钥，供多设备解密各自时段离线密文）；
+- **向后兼容**：旧版本对端收到加密信封回 `unknown-kind` 或 `invalid-body`，
+  发送方可选择降级为明文——**第一期强制加密不降级**（避免中间人降级攻击，
+  见 social-feed §11 已决）；
+- golden vectors：`code/spec/vectors/dm_envelope.json` 第 2 条（E2E 加密信封
+  线形 + 签名字节）与新增第 6 条（携带 `ephPub` 的轮换信封，锁定
+  body/ephPub/from/kind/to/ts 键序 + 签名字节）；HKDF 方向无关派生命令见
+  `code/spec/vectors/dm_e2e.json`。
 
 ### 19.2 各 kind 的 body 与语义
 
@@ -81,8 +175,24 @@ orgId）；非法值回 `invalid-body`——冒号注入的 `"personal:x"` 之�
 任务的迟到回写不会覆写新终态；`message_resend` 对 `failed`/`sending` 放行
 （恢复崩溃卡死的消息），**拒绝已撤回消息**（防对端「复活」已撤回内容）。
 终态经 `P2pEvent::ChatStatus`（`{spaceKey, convId, messageId, status}`）回写，
-前端按事件更新。本期无离线暂存：对端不可达即 `failed`，不做网关转发与自动
-重发（§8.4 网关层为后续专项）。
+前端按事件更新。**离线暂存已落地**（social-feed §6.4，2026-08）：对端不可达即
+密文落入 `dm:pending:` 队列自动补投（个人经 pdsync 同步到发件人自设备，任一台
+在线设备上线后 flush），消息保持 `sending`，前端显示「对方离线，将在其上线后
+送达」；补投成功置 `delivered`；`message_resend` 保留为手动兜底。网关转发
+（§8.4 网关层）仍为后续专项。
+
+**离线暂存队列（dm_offline）存储键线形**（`core/src/kernel/dm_offline/`，值
+为待补投的**已加密完整 dm 信封** + `spaceKey`/`convId`/`messageId` 供补投成功
+后 compare-and-set 回写）：
+
+- 个人空间：`dm:pending:{toRootId}:{messageId}`（个人经 pdsync `dm:pending`
+  category 扩散到发件人自设备，任一台在线设备上线后 flush 补投）；
+- 组织空间：`org:dm:pending:{orgId}:{toRootId}:{messageId}`（org-sync 网关代收
+  通道就绪后接入，本版先按个人空间同构落地）；
+- 生命周期：TTL **7 天**（过期丢弃不补投）、单 recipient 上限 **100** 条、
+  全局上限 **1000** 条（超出按 `createdAt` 升序淘汰最旧）；
+- `messageId` 为明文（E2E 加密后信封 body 是密文，不能从 body 提取）——chat 用
+  消息 id、feed 用 `feed:{feedId}` 区分同一 recipient 的多条 pending，避免互相覆盖。
 
 好友申请同样异步化：`contact_send_request` 落库 pending 后**立即返回**，投递
 spawn 后台任务——送达（应答 ok）回填对方 nickname，失败/不可达置 `failed`；
@@ -102,5 +212,67 @@ spawn 后台任务——送达（应答 ok）回填对方 nickname，失败/不�
   线上信封的 `message.senderId` 恒为真实 rootId；`'me'`/`'我'` 只是内核事件与
   DTO 视图层的映射（ChatReceived 事件与水合列表同口径），不入线形。
 - 设备离线时该设备投递失败不排队；离线设备恢复后的历史同步依赖后续个人空间同步机制。
-- 存储模型当前每 rootId 一条联系人记录，即至多配对一台设备；多设备需将设备记录
-  从 FriendRecord 拆为设备清单模型（后续专项）。
+- **设备清单模型已落地**（social-feed S4，2026-08）：`FriendRecord.peer: Option<PeerRef>`
+  升级为 `peers: Vec<PeerRef>`（旧数据 `#[serde(from)]` 自动升级为单元素列表，幂等）；
+  握手（friend-request/accept nodeInfo）写入首台、自设备经 DeviceRecord 聚合；
+  `resolve_conv_peer` / `self_device_peers` / 全部 `.peer` 使用点遍历 `peers` 择优。
+  nodeInfo 未扩列表（评估结论：握手时发起方仅一台设备，单 peer 已足，多设备由
+  DeviceRecord 积累，非协议变更）。
+
+
+### 19.5 feed 信封：社交定向投递
+
+`feed` 把一份业务 payload 定向投递给 `to`（收件人 rootId），供社交类插件
+（朋友圈/群聊/论坛）复用。body（加密前）线形：
+
+```json
+{ "topic": "{pluginId}:{sub}", "feedId": "<1-64 字符全局唯一 id>",
+  "payload": "<任意 JSON，紧凑序列化后 ≤ 32 KiB>", "replyTo": "<可省，回执语义>" }
+```
+
+body 入站约束（违反回 `invalid-body`）：
+
+- `topic`：字符串，`{pluginId}:{sub}` 形态，总长 ≤ 128，字符集
+  `[a-z0-9:._-]`；出站侧校验前缀 == 调用方插件 id；
+- `feedId`：字符串，1–64 字符，发送方生成的全局唯一 id；
+- `payload`：任意 JSON 值，紧凑序列化后 ≤ 32 KiB；
+- `replyTo`：可省字符串——互动/回执语义，指向原 `feedId`。
+
+幂等与防重放：
+
+- 信封级：`ts` ±10 min 窗口沿用（§19.1）；
+- 应用级：接收方按 `(from, feedId)` 在收件箱内查重，重复投递去重；
+- 插件侧幂等兜底：业务集合以内容 id（如朋友圈 postId）为键，重复投递天然覆盖。
+
+限流口径：
+
+- `feed` 计入 DM 入站按 peer 限流（1 s）；
+- `feed-blob-req` / `feed-blob-resp` 豁免（§19.6 分块传输通道）。
+
+### 19.6 feed-blob 拉取：跨联系人 blob 分块传输
+
+`feed-blob-req/resp` 用于接收方按需拉取 feed 正文引用的二进制 blob
+（缩略图/完整图），由 `feed` 原作者的 rootId 服务。线形对齐
+`pdsync-attachment-req/resp`（线形见 [plugin-data-api §4](../architecture/plugins/plugin-data-api)）：
+
+```json
+{ "kind": "feed-blob-req",
+  "body": { "hash": "<blob sha256>", "offset": 0 } }
+{ "kind": "feed-blob-resp",
+  "body": { "hash": "<blob sha256>", "offset": 0, "data": "<base64>", "totalBytes": 10485760 } }
+```
+
+- 请求方：`readBlob(hash)` 本地未命中且该 hash 有 feed 来源记录 → 向来源
+  rootId 发 `feed-blob-req {hash, offset}`，逐块拉取（offset = 已收字节数）；
+- 服务方：入站校验 from 是本机朋友且本地确有该 hash → 分块应答
+  `{hash, offset, data, totalBytes}`（data 为 base64，块长 3 的倍数可拼接）；
+  缺本体回 `{hash, offset, missing: true}`（请求方节流后重试）；
+- 接收方：按序追加，收齐做尺寸 + SHA-256 校验，通过提升为本体；
+- 单 hash 体积上限 32 MiB；
+- 幂等：以 `(from, hash, offset)` 幂等合块，乱序块不落；
+- 鉴权：hash 即能力（256 bit 内容寻址不可枚举）；请求方必须是本机朋友；
+- 限流：`feed-blob-req/resp` **豁免**入站按 peer 限流（多信封往返的数据
+  传输通道，避免被 1 s 桶误限流），逐 hash 节流在应用层：**仅对首块**
+  （`offset == 0`）限流——`BLOB_REQ_THROTTLE_MS` 窗口内同 hash 首块请求被
+  跳过；续拉块（`offset > 0`）是一次活跃拉取的连续往返，**不限流**
+  （防对端窗口内反复发起同 hash 首块拉取防洪）。请求方与服务方同口径。

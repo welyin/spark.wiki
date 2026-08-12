@@ -147,10 +147,13 @@ share 路径写入的 sync-state 其 `versions` 是外壳对象（[p2p-known-iss
 比较恒 false → `coversCurrent` 恒 true → 该成员**永久计入** everSynced（绕过 30 天窗口）。
 pull 路径写入的规范 versions 不受影响。
 
-### 12.4 管理员补副本（p2p-node.ts:507-568）
+### 12.4 管理员补副本（p2p-node.ts:507-568，M6 改事件驱动）
 
-keepalive 每 tick：遍历本机为 **admin** 的组织，`syncedPeers < K(=3)` 时，
-向 `!isSelf && !everSynced` 且有 nodeInfo 的成员推送 org-share，**每组织每 tick 最多 2 个**。
+原为 keepalive 每 tick 触发（连接策略 M6 收尾后改为**组织写入事件点**触发，见
+[connection-policy-implementation](p2p/connection-policy-implementation) §9.6）：本机为
+**admin** 的组织在写入推送路径检查副本，`syncedPeers < K(=3)` 时，向 `!isSelf &&
+!everSynced` 且有 nodeInfo 的成员推送 org-share，**每组织每次最多 2 个**；带每 org
+5min 节流防写入风暴。tick 内不再周期补副本。
 
 
 ## 8. org-sync-state 记账

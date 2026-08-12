@@ -76,12 +76,26 @@
 ## 12. keepalive 与拨号候选
 
 - 保活周期 60s（`ORG_KEEPALIVE_INTERVAL_MS`，bootstrap.ts:21），tick = `maintainOrganizationNetwork`（p2p-node.ts:379-445）：
-  1. 覆盖网维护（§10.1 拨号目标 + §7 peer-exchange + §5.4 周期通告）
+  1. 覆盖网维护（§7 peer-exchange + §5.4 周期通告，均为已连接集上的只读/交换动作）。
+     Rust 侧 tick **不发起任何拨号**（connection-policy M8）：孤岛自举改纯事件驱动——
+     节点启动 / 网络变更确认时若 0 连接，从邻居池按排序拨一轮 ≤2 个候选（目的只有
+     DHT 自举：0 连接时查询发不出去），失败即沉默到下个事件，**不做任何周期重试**。
+     候选排序：verified 优先 → 最近拨号非失败优先（失败沉底）→ lastSeenAt 降序，
+     且只取 `OVERLAY_DIAL_CANDIDATE_MAX_AGE_MS`（24h）内见过者（防 IPv6/DHCP 死快照）
   2. 组织候选拨号：按活跃度打分排序，每 tick 最多新拨 3 个
   3. 反熵拉取：从最多 2 个已连接候选执行 org-pull（捎带自签 nodeInfoClaim）
-  4. 管理员补副本（见 [org-sync](org-sync) §12）
-  5. org-recovery 触发判定（§8.4）
+  4. org-recovery 触发判定（§8.4）
+- 管理员补副本（见 [org-sync](org-sync) §12）在 Rust 实现（连接策略 M6 收尾）中已移出 tick，
+  改由组织写入事件点触发，tick 内零主动外联（见 [connection-policy-implementation](p2p/connection-policy-implementation) §9.6）。
 - 登录引导 `bootstrapOrganizationNetworkOnLogin`（p2p-node.ts:252-293，由解锁 IPC 触发 ipc/identity.ts:22）：
   先覆盖网维护，再按打分遍历全部组织候选：连接 → org-pull（捎带 nodeInfoClaim）
 - 拨号目标构造（peer-targets.ts:46-60）：原始地址 + （地址无 `/p2p/` 段且已知 peerId 时）自动补
   `<addr>/p2p/<peerId>` 候选；peerId 可从地址尾段 `/\/p2p\/([^/]+)$/` 反解（:23-37）
+- **网络变化重连（M9）**：两条路径——
+  1. **A 秒级感知**：前端监听 `window` `online`/`offline` 事件 → 调 `p2p-network-changed`
+     命令（command-map 已有映射；App.vue 挂载 `online`/`offline` 监听）。
+  2. **B 兜底（必做）**：Rust 侧 `run_keepalive_tick` 内纯本地对比 `listen_addr_strings()`
+     与上轮快照（`detect_local_network_change`），变化即武装 `pending_network_change` 防抖
+     ——等价收到 `Command::NetworkChanged`，零网络开销、不依赖壳层。
+  两者都汇聚到同一 debounce（`NETWORK_CHANGE_DEBOUNCE_MS`=5s），到期后若监听地址确已变化则
+  重发布 announce + DHT 记录、重建 relay 预约、主动重拨优先类目 peer。

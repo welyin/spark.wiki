@@ -50,7 +50,7 @@
 - **能力安全**：`message.reply` 的 bot 身份由会话权威 `peer_root_id` 推导（插件不可伪造），且强制会话归属校验（`bot:{pluginId}:` 前缀），等价于桥层的 `assertOwnsContact`；docs 能力的域恒为插件 id；
 - **宿主反向查询**：`plugin_host_query`（2s 超时）→ 插件 `spark.onQuery(kind, fn)`，用于删除联系人守卫等「问插件」场景。
 
-**后台 JS API**（`PRELUDE` 注入，`spark-example/background.ts` 与 `ai-chat/background.ts` 为参考）：`spark.onMessage` / `spark.onQuery` / `spark.reply` / `spark.ensureBot` / `spark.log` / `spark.docs.{get,put,delete,query,defineCollection}` / `spark.sys.{exec,fetch}`（Promise），`console.*` 映射宿主日志。
+**后台 JS API**（`PRELUDE` 注入，`spark-example/background.ts` 与 `ai-chat/background.ts` 为参考）：`spark.onMessage` / `spark.onQuery` / `spark.reply` / `spark.ensureBot` / `spark.log` / `spark.docs.{get,put,delete,query,defineCollection}` / `spark.sys.{exec,fetch}`（Promise）/ **`spark.feed.{deliver,pull,onReceive}`**（社交定向投递，与 iframe 侧 `sdk.feed` 同构；权限映射 `feed.deliver→feed:deliver`、出站 topic 前缀校验、onReceive 经 FeedReceived 按 topic 前缀过滤派发，见 [social-feed](social-feed) S9），`console.*` 映射宿主日志。
 
 **脚本约束**：宿主直接 eval 脚本，**无模块解析**——后台入口必须是零依赖纯脚本（vite lib 模式多入口会把共享代码切 chunk，后台入口不得 import 任何运行时模块；`import type` 可用）。
 
@@ -107,6 +107,8 @@ assets/icon.svg        ← 静态资源
 | 运行时模块 | 根身份状态、我的空间列表、主动同步 | ✅ `sdk.runtime`（listMineOrganizations 等；`sdk.space` 上下文已实现（type/id/orgId，见 [空间与插件](spaces-and-plugins) 9.2）） |
 | 事件模块 | 订阅/取消订阅系统事件 | ✅ `sdk.events`（subscribe/unsubscribe，桥事件通道已落地） |
 | 消息模块 | 应用会话读写、卡片交互回调 | ✅ `sdk.messages`（sendAppMessage/listAppMessages/markRead/onCardAction + 卡片侧 triggerCardAction/requestCardHeight；`message:app` 高级权限，内核限流 10 条/60s） |
+| 社交投递模块 | 定向投递、订阅收件、补读收件箱 | ✅ `sdk.feed`（deliver/onReceive/pull；`feed:deliver` 高级权限，内核限流 10 次/60s；接收侧 onReceive/pull 免权限）——权威设计见 [social-feed](social-feed) |
+| 通讯录只读模块 | 读通讯录（朋友/分组/标签） | ✅ `sdk.contacts`（listFriends/listGroups/listTags；映射 `contact:read` 高级权限，使用时询问）——为朋友圈「谁可以看」选择器等服务 |
 
 安全说明：`sign()` 使用域身份私钥，由内核从根种子即时派生，**永不离开内核**；插件与渲染层拿不到任何私钥。跨节点验签时把 `publicKey` 与 `signature` 随业务数据一起存储/同步，其他成员用 `verify()` 校验。
 
@@ -129,8 +131,9 @@ assets/icon.svg        ← 静态资源
 | `org:sync` | 高级 | 主动同步 |
 | `network:broadcast` | 高级 + 限流 | 广播 |
 | `message:app` | 高级 + 限流 | 应用会话读写、卡片回调 |
+| `feed:deliver` | 高级 + 限流 | 社交定向投递（sdk.feed.deliver / spark.feed.deliver），内核限流 10 次/60s |
 | `identity:sign` | 高级 + 使用时询问 | 域身份签名 |
-| `contact:read` | 高级 + 使用时询问 | 读通讯录 |
+| `contact:read` | 高级 + 使用时询问 | 读通讯录（sdk.contacts.listFriends/listGroups/listTags） |
 
 ## 分发与信任
 

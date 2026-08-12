@@ -8,6 +8,7 @@
 |---|---|
 | [plugin_system](plugin_system) | 插件体系整体设计（权限模型、核心抽象） |
 | [plugin-data-api](plugin-data-api) | 插件数据 API 与存储接口 |
+| [social-feed](social-feed) | 社交投递层（sdk.feed）与 DM 出站过滤（拉黑/仅聊天）：朋友圈等社交插件的前置架构 |
 | [plugin-interop](plugin-interop) | 插件互操作契约 |
 | [plugin_development](plugin_development) | **插件开发总入口**：最小开发清单与各子文档导航 |
 
