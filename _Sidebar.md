@@ -31,6 +31,9 @@
 - [个人数据同步（向量时钟）](personal-data-sync)
 - [设备信任与生物识别](device-trust-and-biometric)
 - [M1/M2 实施：新设备通知与设备撤销](m1-m2-implementation-plan)
+- [M3 实施：device epoch 选择性密钥轮换](m3-epoch-rotation-plan)
+- [改密传播评估：换锁三路径 + 单一口令（V/D′）](password-change-propagation)
+- [M4/M5 实施：生物识别解锁与延迟恢复](m4-m5-mobile-plan)
 - [节点重新寻址（DHT）](peer-rediscovery)
 - [Android 消息提醒与后台存活](android-notifications)
 

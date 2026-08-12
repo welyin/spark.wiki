@@ -1,6 +1,6 @@
 # 设备撤销与延迟恢复：内核契约设计
 
-> 状态：契约设计定稿（2026-08-11，架构师），待移动端专项落地实现。
+> 状态：契约设计定稿（2026-08-11，架构师），待移动端专项落地实现。§3.3 命令签名 2026-08-12 补注（team-lead 拍板）：initiate 增 `delayHours?`、confirm 增 `newPassword?`，实施设计见 [m4-m5-mobile-plan](m4-m5-mobile-plan)。
 > 主题：device-trust-and-biometric 落地路线 1/2/3 的内核与命令层契约——生物识别解锁、新设备通知、设备撤销 + 选择性密钥轮换、延迟恢复通道。
 > 关联：[device-trust-and-biometric](device-trust-and-biometric)（安全模型与决策依据）、[spaces-and-plugins §6.4](../plugins/spaces-and-plugins)（选择性密钥轮换定稿）。
 
@@ -75,7 +75,9 @@ root_revoke_device({ deviceId }) -> { success }
 
 ### 2.3 选择性密钥轮换（对齐 spaces-and-plugins §6.4）
 
-引入 **device epoch** 概念：每次撤销/改密使 epoch +1，身份级对称密钥按 epoch 派生（`key_epoch = KDF(identity_secret, epoch)`），新数据用新 epoch 密钥加密，设备快照携带当前 epoch。
+引入 **device epoch** 概念：每次撤销/改密使 epoch +1，身份级对称密钥按 epoch 轮换，新数据用新 epoch 密钥加密，pdsync-hello 携带当前 epoch。
+
+> **公式修正（2026-08-12 team-lead 拍板）**：本小节初稿的派生公式 `key_epoch = KDF(identity_secret, epoch)` 修正为「随机 32B epoch 密钥 + 设备级 DH（crypto_box）逐设备包裹分发」；「设备快照携带当前 epoch」修正为「pdsync-hello 宣告 epoch」（活协商）。原因：identity_secret 的现实载体是根 seed，全配对设备共享（含被撤销设备），KDF 确定性公开——被撤销设备可自派生任意 epoch 密钥，「收不到新密钥 ⇒ 解不开新数据」的语义只有分发模式成立。实施口径以 [m3-epoch-rotation-plan](m3-epoch-rotation-plan) 为准。
 
 - **必须轮换**：根身份加密密钥、身份凭证、设备授权令牌、关键系统数据 → epoch 递增即天然轮换。
 - **可选/延迟轮换**：个人插件数据按插件声明敏感度分类，非关键数据允许旧 epoch 可读（避免全量重加密）。
@@ -112,11 +114,15 @@ idle --bio_init--> pending(delay_deadline, op) --bio_confirm after deadline--> c
 ### 3.3 命令契约
 
 ```
-root_recovery_initiate({ op }) -> { success, requestId, deadline }   # 前置：生物识别已在壳层通过
-root_recovery_status() -> { state, requestId?, deadline?, op? }
-root_recovery_confirm({ requestId }) -> { success }                  # 前置：再次生物识别；内核校验 deadline 已过且无 veto
-root_recovery_veto({ requestId }) -> { success }                     # 任何已授权设备可调
+root_recovery_initiate({ op, delayHours? }) -> { success, requestId, deadline }   # 前置：生物识别已在壳层通过；delayHours 缺省 24h（补注 ①）
+root_recovery_status() -> { state, requestId?, deadline?, op?, vetoed?, readyToConfirm? }
+root_recovery_confirm({ requestId, newPassword? }) -> { success }                 # 前置：再次生物识别；内核校验 deadline 已过且无 veto；newPassword 仅 op=reset_password 必填（补注 ②）
+root_recovery_veto({ requestId }) -> { success }                                  # 任何已授权设备可调
 ```
+
+> 补注（2026-08-12 team-lead 拍板，实施设计见 [m4-m5-mobile-plan](m4-m5-mobile-plan) §4.5）：
+> ① `delayHours?`：延迟窗设置（`spark.settings.recoveryDelayHours`）是前端 localStorage，内核不读前端存储，由壳层/前端读设置后透传；缺省 24h；接受最小 0.001h（≈3.6s）供真机测试经调试入口注入，UI 只暴露 24h。
+> ② `newPassword?`：`reset_password` 生效需要新口令，confirm 时由 UI 一并收集（≥8 位，内核强度校验）；`pair_new_device` 时忽略。
 
 ### 3.4 安全留痕
 
