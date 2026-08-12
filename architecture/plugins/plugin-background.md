@@ -24,6 +24,9 @@
 | `spark.docs.{get,put,delete,query,defineCollection}` | 文档操作——与 iframe SDK 同接口，域解析自动兼容 `plugin:{pluginId}` |
 | `spark.sys.exec(cmd)` | 执行系统命令（返回 Promise，5s 超时，开关由 per-plugin 配置控制） |
 | `spark.sys.fetch(url, opts?)` | HTTP 请求（返回 Promise，10s 超时） |
+| `spark.identity.verify({payload, sig, pubKey})` | ed25519 分离签名验签（纯函数 → `boolean`；基础权限 `identity:verify` 免使用时询问） |
+| `spark.identity.sign(payload, domain?)` | 域身份签名（→ `{domain, domainId, publicKey, signature, payloadHash}`；域缺省 = `plugin:{pluginId}`；高级权限 `identity:sign` 使用时询问） |
+| `spark.messages.sendAppMessage({summary, card?})` | 互动通知写应用会话 `app:{pluginId}`（运行时绑定 plugin_id 不信 JS 自报；`summary` 必填 ≤200 字符、`card` 可选；高级权限 `message:app` + 内核限流 10 条/60s） |
 | `console.*` | 映射宿主日志输出 |
 
 ## 构建配置

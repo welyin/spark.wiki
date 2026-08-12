@@ -36,7 +36,7 @@
 
 - [开发计划](development_plan) —— 产品定位与北极星、六阶段计划、插件优先级、遗留决策点
 - [Agent 提示词](agent-prompts) —— 10 个 Agent 角色的职责定义与协作关系
-- 插件创意：[机器人 Bot](bot) / [AI 聊天机器人](ai-bot) / [业主自治业务插件](hoa-plugins) / [通知转发](notify-relay)
+- 插件创意：[机器人 Bot](bot) / [AI 聊天机器人](ai-bot) / [业主自治业务插件](hoa-plugins) / [朋友圈](moments) / [通知转发](notify-relay)
 
 ### 系统架构（系统架构师）
 

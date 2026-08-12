@@ -57,6 +57,7 @@
 | 会话元数据 | `msg:conv:{space}:*` | 记录级 | 取代 conv-sync；**`unread_count` 不同步**（每设备独立） |
 | 消息历史 | `msg:item:*` / `msg:byid:*` | append-only + 撤回标记 | **仅最近窗口**，见消息窗口同步 |
 | 组织数据 | `org:meta:*`、`org:inv:in:*`、`org:inv:out:*` | 记录级 | 自设备间通道并入个人域；org-pull 仍保留用于组织成员间 |
+| dm_e2e 会话密钥表 | `dm:e2e:key:{peerRootId}`（S2，social-feed §4.1） | 记录级（含历史密钥） | 同一 rootId 的多台设备经 pdsync 共享同一份 1:1 会话密钥（离线密文换钥后仍可解）；密钥永不进组织流量 |
 | 应用消息 | `msg:app:*` | append-only | 随消息窗口规则 |
 | 个人插件文档 | `doc:personal:*`（P6） | 声明式（见插件数据声明式 API） | 存储层统一后自然获得 |
 
