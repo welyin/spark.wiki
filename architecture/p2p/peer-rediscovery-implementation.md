@@ -45,7 +45,7 @@
 4. `swarm_events.rs`：`ConnectionClosed` 分支中检查 `is_priority_peer`，触发竞速
 5. `dht.rs`：`confirm_dht_node_record` 新增"未连接先拨号"分支；`pending_rediscovery_confirm` 暂存
 6. `event_loop.rs`：`rediscovery_states: HashMap<PeerId, RediscoveryState>` 状态管理
-7. `tick.rs`：Backoff 到期检查 → 重新竞速
+7. `tick.rs`：~~Backoff 到期检查 → 重新竞速~~（M10 已删 `poll_rediscovery_retries`，tick 内零主动拨号）
 8. `kernel/contact_ops.rs` / `kernel/inbound_dm/friend.rs`：好友确认/删除/拉黑钩子维护 `PriorityPeerStore`
 9. **DM 拨号目标合并邻居池地址**（关键接缝）：现有 DM 发送路径的 `PeerNodeInfo` 仅从 `FriendRecord.peer`（加好友时刻的静态地址）装配，`build_dial_targets` 不查邻居池——竞速写入 `OverlayPeerStore` 的新地址 DM 拨号看不到。已连接时 `dm_direct` 短路直发不受影响，但"断连时立即发消息"会用旧地址拨号失败。修补：新增统一的 `resolve_peer_node_info(peer_id)` 装配点——邻居池最新地址在前（已经过 IPv6 优先排序）、`FriendRecord.peer` 静态地址兜底去重，DM/自设备同步等所有 `dm_direct` 调用方改走此装配点
 
@@ -90,12 +90,6 @@ pub const NETWORK_CHANGE_DEBOUNCE_MS: i64 = 5_000;
 /// 移动端 DHT 周期重发间隔（keepalive tick 计数：120 tick ≈ 2h）。
 pub const DHT_MOBILE_REPUBLISH_TICKS: u64 = 120;
 
-/// 优先类目 DHT 竞速连续失败上限（标记 offline）。
-pub const REDISCOVERY_MAX_FAILURES: u32 = 5;
-
-/// 优先类目 DHT 竞速退避上限（10 min）。
-pub const REDISCOVERY_BACKOFF_MAX_MS: i64 = 10 * 60_000;
-
 /// relay 预约目标数（1 主 1 备）。
 pub const RELAY_RESERVATION_TARGET: usize = 2;
 
@@ -124,9 +118,9 @@ pub enable_relay_server: bool,
 | 网络切换 debounce | 5 s | 避免短时间多次切换导致的重复发布 |
 | 移动端 DHT 周期重发 | 2 h（120 tick） | 蜂窝地址池与 CGNAT 绑定回收更频繁 |
 | 桌面端 DHT 周期重发 | 4 h（240 tick） | 现有值不变 |
-| 优先类目断开触发竞速 | 立即（0 s） | 本地拨号与 DHT 查询并行发起 |
+| 优先类目触发竞速 | 发送时懒触发 / 网络恢复事件（connection-policy M4/M10） | 本地拨号与 DHT 查询并行发起；断线不再自动触发 |
 | 组织成员断开触发 DHT 查询 | 连接断开 + 30 s | 维持现有串行兜底口径 |
-| DHT 查询失败退避 | 1/2/4/8/10 min（指数，上限 10 min） | 连续 5 次标记 offline |
+| DHT 查询失败 | 静默回 Idle（M10 删退避） | 等下一个真实事件（网络恢复 / 发送懒触发 / 对端拨入）；删 `rediscovery_backoff_ms` / `REDISCOVERY_MAX_FAILURES` / `REDISCOVERY_BACKOFF_MAX_MS` |
 | relay 预约目标 | 2（1 主 1 备） | 移动端也应维护 |
 | relay 预约续期阈值 | 剩余 < 30 min | 自动续期 |
 | 移动端 DhtMode | `Client` | 只查询和发布自身记录，不参与路由 |
@@ -148,7 +142,7 @@ pub enable_relay_server: bool,
 |---|---|
 | `code/core/src/p2p/node/dht.rs` | `confirm_dht_node_record` 新增"未连接先拨号"分支；新增 `pending_rediscovery_confirm` 暂存 |
 | `code/core/src/p2p/node/swarm_events.rs` | `ExternalAddrConfirmed` 追加 DHT 重发；`ConnectionClosed` 新增优先类目竞速触发；新增 `RelayClient` 事件分支；`ConnectionEstablished` 新增 rediscovery 确认完成 |
-| `code/core/src/p2p/node/tick.rs` | 新增：debounce 到期检查、relay 预约过期检查、竞速 Backoff 到期检查 |
+| `code/core/src/p2p/node/tick.rs` | 新增：debounce 到期检查、relay 预约过期检查；竞速 Backoff 到期检查（M10 已删 `poll_rediscovery_retries`） |
 | `code/core/src/p2p/node/event_loop.rs` | 新增状态字段：`relay_reservations`、`rediscovery_states`、`pending_network_change`、`pending_rediscovery_confirm`；`listen_addr_strings` 追加电路地址 |
 | `code/core/src/p2p/node/api.rs` | `Command::NetworkChanged` 变体；`P2pNode::network_changed()` 公开方法 |
 | `code/core/src/p2p/node/mod.rs` | `P2pConfig` 新增 `dht_republish_ticks` 覆盖项 |
@@ -181,7 +175,7 @@ pub enable_relay_server: bool,
 | `relay_reservation_lifecycle` | `relay_manager.rs` | 候选选择 → 预约请求 → 事件处理 → 状态更新 |
 | `circuit_addr_in_announce` | `event_loop.rs` | `listen_addr_strings` 包含电路地址 |
 | `priority_peer_store_crud` | `priority_peers.rs` | add/remove/is_priority/list + sled 持久化往返 |
-| `rediscovery_backoff_schedule` | `tick.rs` | 退避间隔 1/2/4/8/10 正确递增 |
+| `rediscovery_failure_aborts_to_idle` | `rediscovery.rs` | 失败（DHT 未命中 / 确认失败 / 拨号失败）回 Idle 并清暂存，不卡 Racing（M10） |
 | `address_sort_ipv6_first` | `peer_targets.rs` | 排序为 IPv6 直连 → IPv4 直连 → 电路中继 |
 
 ### 4.2 集成测试（`code/core/tests/`）
@@ -191,7 +185,7 @@ pub enable_relay_server: bool,
 | `p2p_relay_reservation` | A 经 B 建立预约后，C 通过电路地址连通 A |
 | `p2p_dht_event_republish` | 地址变化后 5s 内 DHT 记录包含新地址（不等 4h 周期） |
 | `p2p_priority_rediscovery` | A/B 好友关系 → A 地址变化 → B 竞速恢复连接（≤60s） |
-| `p2p_priority_rediscovery_offline` | A 长期不在线 → B 连续 5 次未命中后标记 offline |
+| `p2p_priority_rediscovery_idle` | A 长期不在线 → B DHT 未命中后回 Idle 静默，不残留退避/offline 状态（M10） |
 | `p2p_non_priority_no_race` | 非优先类目 peer 断开不触发竞速 |
 
 ### 4.3 真机验证（阶段 A 验收）

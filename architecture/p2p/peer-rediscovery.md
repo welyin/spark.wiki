@@ -212,10 +212,12 @@ NetworkChanged {
 
 ### 4.3 优先类目的重新发现：并行竞速
 
-对端检测到优先类目 peer（自设备 / 好友）连接断开后，**不走串行兜底链，立即并行竞速**：
+对端检测到优先类目 peer（自设备 / 好友）连接断开后，**不走串行兜底链，在真实事件点（发送时懒触发 / 本机网络恢复）并行竞速**：
+
+> **触发时机修订（connection-policy §5.3 / §5.1）**：竞速机制保留，但触发从「断线即竞速」（ConnectionClosed 自动触发）改为**发送时懒触发 / 网络恢复事件**。断线只标记离线，不再自动重拨；下一次「向该 peer 发数据」或「本机切网恢复」时触发竞速。这是懒拨号哲学对 §4.3 原设计的修订，避免断线即骚扰。
 
 ```
-优先类目 peer 连接断开（ConnectionClosed 且 num_established == 0）
+真实事件触发（发送时懒拨号 / 网络恢复 redial_priority_peers）
   │
   ├→ 检查：该 peer 在 priority_peers 集合中？
   │     ├─ 否 → 走现有组织成员恢复路径（不竞速）
@@ -227,8 +229,7 @@ NetworkChanged {
   └→ 并行B：立即 DHT 查询 key = sha256("spark:node:" + targetPeerId)
             ├─ 命中 → 验签 → **拨号** → 连接建立后三层确认 → 入池
             │         （先直连地址，不可达则电路地址 → relay）
-            └─ 未命中 → 指数退避重试（1/2/4 min，上限 10 min）
-                        连续 5 次未命中 → 标记 offline
+            └─ 未命中 → 静默回 Idle，等下一个真实事件（网络恢复 / 发送懒触发 / 对端拨入）
 ```
 
 **与现有三层确认的衔接**：现有 `confirm_dht_node_record` 在 `!is_connected` 时直接丢弃记录。竞速场景 peer 恰好是断开的，因此需要新增分支：
@@ -444,7 +445,7 @@ DHT 与 relay 的可用性最终依赖"网络里有多少长期在线的 Server 
 
 ### 4.8 竞速状态机
 
-对端竞速过程需要跟踪状态，避免重复查询和无限重试：
+对端竞速过程需要跟踪状态，避免重复查询和无限重试。状态机收敛为 **Idle / Racing 两态**（M10 删除退避状态机，见 [退避删除评估](rediscovery-backoff-removal-assessment)）：
 
 ```rust
 /// 优先类目 peer 的重新发现状态
@@ -455,34 +456,29 @@ pub enum RediscoveryState {
     Racing {
         /// 竞速开始时间
         started_at: i64,
-        /// DHT 查询的 QueryId（用于匹配结果）
+        /// DHT 查询的 QueryId（结果经 `rediscovery_dht_queries` 映射匹配，
+        /// 字段保留以对齐设计文档状态定义）。
         dht_query_id: Option<kad::QueryId>,
     },
-    /// DHT 未命中，退避等待下一次重试
-    Backoff {
-        /// 下一次重试时间
-        next_retry_at: i64,
-        /// 已连续失败次数
-        failures: u32,
-    },
-    /// 已标记为 offline（连续失败超过上限）
-    Offline,
 }
 ```
 
 状态转换：
 
 ```
-ConnectionClosed(priority peer)
+真实事件触发（发送时懒拨号 / 网络恢复）
   → Idle → Racing { 并行A 拨号 + 并行B DHT 查询 }
     ├→ 并行A 成功（ConnectionEstablished）→ Idle
     ├→ 并行B 命中 → 拨号 → ConnectionEstablished → 三层确认 → Idle
-    ├→ 并行B 未命中 → Backoff { next_retry = now + backoff(failures) }
-    │    └→ tick 检查到期 → Racing（重新竞速）
-    └→ Backoff 连续 5 次 → Offline（停止重试，等待对方主动重连或用户手动操作）
+    ├→ 并行B 未命中 → Idle（失败即静默，等下一个真实事件）
+    └→ 竞速失败（确认失败 / 无地址可拨 / 拨号失败）→ Idle（回 Idle 静默）
 ```
 
-退避间隔：`backoff(failures) = min(2^failures, 10) minutes`，即 1/2/4/8/10/10... 分钟。
+**去重与收尾两条铁律**：
+1. **Racing 守卫去重**：`start_rediscovery` 仅在 peer 处于 `Idle` 时才允许进入 `Racing`（正在竞速的 peer 拒绝重复触发），避免并发事件造成重复竞速；
+2. **失败必须收尾回 Idle**：所有失败路径（DHT 未命中、命中但确认失败、无地址可拨、竞速拨号失败）都必须把状态从 `Racing` 迁回 `Idle` 并清理暂存 announce——绝不能卡在 Racing，否则后续事件被守卫永久拒绝，该 peer 再也无法重拨。
+
+**为何删除退避**（M10）：退避（`Backoff`/`Offline`/`poll_rediscovery_retries`）本质是「tick 到点自动重试」，违反懒拨号「失败即沉默、等下一个真实事件」哲学（connection-policy M8 同裁决）。且原退避「连续 5 次 → Offline 永久放弃」反而会造成「设备长时间离线后被永久拒绝重连」的隐患——删除后无周期触发即无重复，去重由 Racing 守卫承担，无需失败记忆。
 
 ---
 
@@ -501,7 +497,7 @@ ConnectionClosed(priority peer)
 | 考量 | 分析 |
 |---|---|
 | DHT 查询泄露"某 peer 在线" | 查询 `H("spark:node:" + peerId)` 可被 DHT 邻居观察到。但 PeerId 在 libp2p 握手阶段本就公开，此查询不泄露额外信息 |
-| 社交图谱元数据 | 优先类目扩展到好友后，长期查询模式理论上可被 DHT 邻居做相关性分析（"哪些 peerId 常被同一来源查询"）。缓解：查询仅在断开时触发、频次低；查询来源经 DHT 多跳转发、归因困难；但无法完全消除，诚实记录 |
+| 社交图谱元数据 | 优先类目扩展到好友后，长期查询模式理论上可被 DHT 邻居做相关性分析（"哪些 peerId 常被同一来源查询"）。缓解：查询仅在发送懒触发 / 网络恢复事件时触发、频次低；查询来源经 DHT 多跳转发、归因困难；但无法完全消除，诚实记录 |
 | 蜂窝地址暴露 | 新 multiaddr 写入 DHT 记录，任何查询者可见。与其他 P2P 网络 DHT 行为一致；运营商级 IP 归属粒度太粗，无法定位个人 |
 | 优先类目关系泄露 | 不泄露。DHT 查询不体现查询者与被查询者的关系；`priority_peers` 集合仅存本地 |
 | "完全私有"档位 | 开 `DhtMode::Off` 的好友/自设备不发布公共 DHT 记录，竞速自然失效，降级为现有路径（直连缓存 + relay + 手动重连）。这是用户主动的隐私选择，不做绕过 |

@@ -507,3 +507,32 @@ failure 沉底 / 成功记 success 队首）；`unit_p2p/keepalive.rs` 删退避
 **测试**：记分卡排序（成功>有效>零分；同级静态优先级 IPv6>IPv4、tcp>ws）、淘汰垫底、
 WrongPeerId 硬删、自过滤、地址去重、分批并发（批内竞速/全批失败开下批/连通即收手）、
 tick 本地地址对比武装防抖。全量 `cargo test` + src-tauri + 前端 vitest 全绿。
+
+## 12. M10 实施记录（删优先类目 rediscovery 退避状态机）
+
+> **裁决（2026-08）**：M6/M8 删 tick 内全部周期拨号后，p2p 层残留最后一处「tick 到点自动重试」——
+> 优先类目 rediscovery 的退避状态机（`RediscoveryState::Backoff/Offline`、`poll_rediscovery_retries`、
+> `rediscovery_backoff_ms`、`REDISCOVERY_MAX_FAILURES`、`REDISCOVERY_BACKOFF_MAX_MS`）。它本质是
+> 周期重试，与 M8 删除 `OverlayDialBackoff` 同裁决。删除后 `RediscoveryState` 收敛为 Idle/Racing
+> 两态，tick 内零主动拨号彻底闭环。评估见 [退避删除评估](rediscovery-backoff-removal-assessment)。
+
+**改动**：
+
+1. **删 tick 调用**（`p2p/node/tick.rs`）：`run_keepalive_tick` step 8 `poll_rediscovery_retries()` 删除。
+2. **删退避状态机**（`p2p/node/rediscovery.rs`）：删 `Backoff`/`Offline` 变体、`poll_rediscovery_retries`、
+   `rediscovery_backoff_ms`；`fail_rediscovery_attempt` 改写为 **`abort_rediscovery_attempt`**（失败即回
+   Idle 静默 + 清理 `pending_rediscovery_confirm` 暂存）；`rediscovery_failures` 连续失败计数字段随退避
+   一并删除（event_loop.rs / mod.rs / tests.rs 同步清理）。
+3. **守卫收敛**（`rediscovery.rs` `start_rediscovery` + `event_loop.rs` `redial_priority_peers`）：
+   仅保留 Racing 去重守卫（拒绝 Racing 时重复触发），删 Offline/Backoff 分支。
+4. **删常量**（`p2p/constants.rs`）：`REDISCOVERY_MAX_FAILURES` / `REDISCOVERY_BACKOFF_MAX_MS`。
+5. **测试**：删 `rediscovery_backoff_schedule` / `rediscovery_backoff_can_retry_after_deadline` /
+   `rediscovery_exhaustion_reaches_offline`；改写 `rediscovery_dial_failure_attribution`；新增
+   `rediscovery_failure_aborts_to_idle`（失败回 Idle 不卡 Racing）。
+
+**验证**：`run_keepalive_tick` 内零拨号路径（`bootstrap_overlay_dial`/`redial_priority_peers` 均事件驱动），
+rediscovery 只由事件（发送懒触发 / 网络恢复 / 对端拨入）驱动，失败即沉默到下个真实事件。
+全量 `cargo test` 全绿。
+
+**保留**：`Racing` 状态 + `start_rediscovery` 并行竞速本体（缓存拨号 ∥ DHT 查询，事件驱动核心）、
+`on_rediscovery_dht_hit/miss/dial_failed` 事件接线、`redial_priority_peers`（网络恢复补拨）。
