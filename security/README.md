@@ -27,6 +27,9 @@
 ### 当前已有
 
 - README.md —— 本页（分区入口与索引）
+- [password-unify-auto-trigger](password-unify-auto-trigger) —— 自动密码统一
+  触发的威胁面分析（2026-08-31，待评审；背景：recover_mnemonic/逃逸舱场景
+  的 D′ 门控常闭致加密兜底退化，方案 a 前置安全评审）
 
 ### 后续需要补充
 

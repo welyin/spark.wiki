@@ -321,6 +321,13 @@ D′（epoch 水位踢陈旧设备）：**ikey 包裹的授予门 = 目标设备
 | QR-F1 | `backup_payload_qr` 序列化时把当前 `pwv`（若有）编入紧凑载荷（顶层可选字段 `pwv`，serde 缺省兼容旧 QR）；尺寸断言 <3KB 不变（pwv <200B 增量，实测载荷 <1KB，预算充裕） | core/kernel（login.rs backup_payload_qr） |
 | QR-F2 | `recover_backup` 恢复时若载荷含 pwv → 经 apply 守卫（水位+未来 ts）写入 `pwv:self`，不推进 appliedVTs | core/kernel（login.rs recover_backup，复用 D2-F3 守卫函数） |
 | QR-F3 | 规格回写：identity.md「二维码备份载荷」裁剪规则补「携带 pwv（口令校验器，口令的公共属性，与助记词同通道转移）」+ identity.json 向量补「载荷含 pwv 往返」样例 | protocol-guard |
+
+> **QR-F3 补充（v2 紧凑格式，2026-08-13）**：QR 备份载荷压缩（`qr-backup-payload-compression.md`）
+> 引入顶层 `v` 1→2 与 `CompactBackupFile`（`i` 内部格式从 `IdentityFile` 升级为 base64 紧凑
+> 结构体）后，**pwv 注入链路不受影响**——`pwv` 是**顶层可选字段**（QR-F1 注入于信封
+> 顶层 `obj["pwv"]`，独立于 `i`），`i` 内部格式改变不触及它。QR-F1 的注入规则、QR-F2 的
+> apply 守卫（水位 + 未来 ts）、QR-F4 的收敛断言均保持不变，仅 `i` 内容升级为 v2 紧凑格式；
+> `v:1` 与 `v:2` 的 `backup_payload_qr` 顶层均按需携带 `pwv`。
 | QR-F4 | tester：同口令收敛用例的 B 侧前置断言改为「恢复后 pwv==A 的 V、无自建分叉 V」+ 分段断言链（§13.7 + reviewer 补强）照跑；新增「旧版无 pwv QR 恢复 → 懒发布兜底 → LWW 收敛」用例 | tester |
 
 ### 13.9 裁定：恢复时设备标识（peerId）时序（2026-08-12，tester 实测 ack 用 local-node 导致收敛卡死）

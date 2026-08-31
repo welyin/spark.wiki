@@ -10,3 +10,4 @@
 - [M3 实施方案：device epoch 选择性密钥轮换](m3-epoch-rotation-plan.md) —— 按契约 §2.3 落地的 epoch 密钥模型、设备 DH 分发、pdsync 加密面与分类标准
 - [改密传播评估：换锁三路径 + 单一口令（V/D′）](password-change-propagation.md) —— 口令信封/改密标记/近场 QR 对比裁决 + 第二轮方案 D（QR 强制恢复）与校验器 V、D′ 合成评估（推荐乙+V+D′ 三件套，待拍板）
 - [M4/M5 实施方案：生物识别解锁与延迟恢复通道](m4-m5-mobile-plan.md) —— 按契约 §1/§3 落地的移动端专项实施设计（含官方插件选型核实结论）
+- [备份二维码载荷压缩](qr-backup-payload-compression.md) —— 备份码 `i` 独立紧凑格式（去 publicKeyHex + hex→base64），磁盘 IdentityFile 不动

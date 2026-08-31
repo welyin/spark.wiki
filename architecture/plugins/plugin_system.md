@@ -232,12 +232,12 @@ iOS 受 App Store 2.5.2 限制，市场动态加载插件降级为"官方审核�
 
 | 维度 | 设计目标 | 现行为 | 差距与计划 |
 | --- | --- | --- | --- |
-| 视图加载 | iframe 沙箱运行时动态加载，跨 origin | ✅ 已落地（`plugin://` 源服务 + srcdoc 沙箱 iframe + postMessage 桥握手；spark-example 全面迁移，iframe 为唯一加载路径；内置 dist 兜底 + 市场安装 .spkg 经源服务动态加载） | 大规模第三方插件动态加载待信任模型完善 |
+| 视图加载 | iframe 沙箱运行时动态加载，跨 origin | ✅ 已落地（`plugin://` 源服务 + srcdoc 沙箱 iframe + postMessage 桥握手；spark-example 全面迁移，iframe 为唯一加载路径；市场安装 .spkg 经源服务动态加载） | 「内置 dist 兜底」为源码树耦合，已在 [彻底解耦](plugin_decoupling) 中移除，改为纯 `.spkg` 动态加载 |
 | 权限强制 | 内核中间件逐调用校验 + origin 身份三元组 | ✅ 已落地（桥分发器三重过滤：grantedPermissions ∩ view type 裁剪 ∩ 当前 space；桥绑定身份三元组，不信插件自报；identity:sign 使用时询问） | 权限变更事件（运行中回收即时生效、grantedPermissions 为桥建立时快照）待做 |
 | 业务数据同步 | 旧通道：`syncStrategy` + 带 orgId 自动同步（`sdk.docs`）；新设计：`declareCollection` 声明式同步（scope/accounts/devices/merge），设计定稿，实现中 | ✅ 旧通道已实现（含双 kernel 对跑验证）；新 API 随 orgsync 落地 | — |
 | 应用会话 | 插件即会话、消息带摘要、原生降级渲染 | ✅ 已落地（内核 message 模块应用消息 §20 + SDK messages 域 + 应用会话 UI 分组/未读/屏蔽/降级摘要 + 系统通知样板 app:system） | 用户→应用文本指令未实现（输入区禁用，双向指令待专项） |
 | 集成点 | app / message-card / 声明式摘要 | ✅ 已落地（app 主视图 iframe；message-card 轻量宿主 AppMessageCard + 卡片 action 路由 + viewId manifest 校验；声明式摘要 = sendAppMessage 强制 summary 的原生降级渲染） | settings 槽位等更多集成点后续开放 |
-| 分发与信任 | 开源仓库锚定 + 广播索引 + PoW/TTL | ✅ 已落地（仓库锚定安装 plugin-dist §1–7 + 广播索引 §8：PoW/TTL/relay 资历制/懒惰核查 corrected 校正 + 市场收录/探索分区 + .spkg 侧载；官方 Ed25519 签名链保留为增强层） | repo 插件更新通路（checkForUpdates/upgrade 只认内置目录）待做；聚合器 pull 模型为演进方向（第一版不做） |
+| 分发与信任 | 开源仓库锚定 + 广播索引 + PoW/TTL | ✅ 已落地（仓库锚定安装 plugin-dist §1–7 + 广播索引 §8：PoW/TTL/relay 资历制/懒惰核查 corrected 校正 + 市场收录/探索分区 + .spkg 侧载；官方 Ed25519 签名链保留为增强层） | repo 插件更新通路（checkForUpdates/upgrade 只认内置目录）在 [彻底解耦](plugin_decoupling) §4.5 改为基于已安装状态探测；聚合器 pull 模型为演进方向（第一版不做） |
 | 存证导出 | SDK 导出存证包 + 独立核验工具 | ❌ 未实现 | 验证里程碑随投票插件交付 |
 | 后台运行时 | 插件常驻逻辑跑在内核 QuickJS 沙箱线程，不依赖 UI | ✅ 已落地（ai-chat 已迁移；后台 iframe 视图/presence/长轮询中继已清理；能力面 log/ensureBot/reply/docs.*/sys.exec/sys.fetch/onQuery） | 待做：崩溃退避重启（supervisor 完善）、插件 JS 日志汇聚到前端日志面板 |
 

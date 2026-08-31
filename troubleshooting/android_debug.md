@@ -134,3 +134,23 @@ adb install src-tauri/gen/android/app/build/outputs/apk/arm64/debug/app-arm64-de
 | 移动端 UI | `code/app/src/components/MobileTabBar.vue` / `MobilePageTransition.vue` / `MobileBackBar.vue`、`stores/mobile-nav.ts` |
 | adb 日志 | `adb logcat`（应用 tag 常见 `com.spark.desktop` / chromium） |
 | 内核日志 | dev 下看终端输出（Rust `eprintln!` 会随 adb 转发或主进程 stdout） |
+
+## start_p2p 在锁屏/后台网络受限环境永久阻塞（2026-08-31 真机实证）
+
+现象：Android（MIUI，设备锁屏/keyguard 拉起、应用退后台）unlock 流程
+`ensure_p2p_after_login → start_p2p` 中第二次 `[P2P_IDENTITY] loaded persisted keypair`
+（即 `P2pNode::start` 内部）之后**永久无日志、无返回**——`start_p2p` 以
+`runtime.handle().block_on(P2pNode::start(...))` 同步驱动（p2p_ops.rs），
+`P2pNode::start` 内部的网络初始化步骤在网络受限（后台限制/captive portal
+未验证）时无超时阻塞，连带 unlock 永不返回。设备解锁、应用回前台后同一
+二进制正常（01:39 同 APK 解锁 + p2p + epoch 轮换全程 ~15s）。
+
+影响：Android 上「锁屏状态启动应用/登录」可表现为卡在登录态；亦可能是部分
+用户「登录后一直转圈」的成因之一。
+
+处置：**已修复（2026-08-31）**——`start_p2p` 以 `tokio::time::timeout(30s)`
+包裹 `P2pNode::start`（`kernel/p2p_ops.rs`），超时经 `p2p_start_error` 上报、
+unlock 正常继续，后续登录/网络事件可重试。注意 `Handle::block_on` 不提供
+reactor 上下文，timeout 计时器需先 `handle.enter()`（否则 panic
+"no reactor running"，kernel_network 测试可复现）。内部各初始化步骤的
+更细粒度超时仍可后续打磨。

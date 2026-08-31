@@ -64,6 +64,27 @@ npm run package:example      # 2) 打包签名
 - 步骤：checkout → 构建 dist（`build:example`）→ 打包签名（私钥来自仓库 secret `SPARK_PLUGIN_SIGNING_PRIVATE_KEY`）→ 重命名为 `spark-plugin-<id>-manifest.json/.sig/.pub.pem/-checksums.txt` → 上传 Release 资产；
 - 上传后远端清单地址即 `.../releases/latest/download/spark-plugin-spark-example-manifest.json`（已写入 manifest 的 `package.updateManifestUrl`，指向 `welyin/spark`）。
 
+## 官方插件发布（朋友圈 / AI 聊天，参数化 pipeline）
+
+正式发布链路见 [plugin_decoupling §8](plugin_decoupling)，覆盖 `spark-moments` / `ai-chat`（`spark-example` 保留为开发示例，不纳入）。
+
+- **workflow**：`code/.github/workflows/release-plugin.yml`，`pluginId` 参数化，复用打包/签名/上传逻辑；
+- **触发（主路径）**：推送版本 tag 即发版——`git tag spark-moments-v0.2.0 && git push origin spark-moments-v0.2.0`（tag 形如 `<pluginId>-v<version>`，插件 id 从 tag 前缀解析，monorepo 规范一致）；
+- **触发（备用）**：`workflow_dispatch` 手动输入 `pluginId`（choice：spark-moments / ai-chat）+ `tag` + 可选 `version`（tag 需已存在 Release）；
+- **防呆校验**：仅允许官方插件 id；tag 前缀必须等于 pluginId；tag 版本号与 `plugins/<id>/manifest.json` 的 `version` 不一致时直接失败；
+- **构建 dist**：按插件走 `build:moments` / `build:ai-chat`；
+- **打包签名脚本**：`code/plugins/scripts/build-plugin-package.mjs`（`build-example-package.mjs` 泛化，按 `--pluginId` 读对应目录与 manifest，清单为 id/domain/version 兜底）：
+  ```bash
+  cd code/plugins
+  node scripts/build-plugin-package.mjs --pluginId spark-moments \
+    --version 0.2.0 --repository welyin/spark \
+    --releaseTag spark-moments-v0.2.0
+  # 或 npm run package:moments / package:ai-chat（本机联调；--version 缺省取 manifest）
+  ```
+- **仓库锚定声明**：`plugins/spark-moments/spark-plugin.json` 与 `plugins/ai-chat/spark-plugin.json`，`id` = monorepo 子路径仓库地址（`github.com/welyin/spark/plugins/<id>`），字段对齐 plugin-dist §2。
+
+> 🔴 **发布前阻塞项（§8.3 遗留决策点）**：市场内置公钥与本机 `.secrets` 签名私钥**当前不对应**——官方插件发布资产由本机私钥签名，客户端若以内置公钥验签会失败。正式发布前须**统一项目方签名密钥对并更新内置公钥**（见 [plugin_system「市场信任链」](plugin_system) ⚠️ 已知待办）。本地联调可经 `SPARK_PLUGIN_UPDATE_PUBLIC_KEY_PEM` 注入 `update-manifest.pub.pem` 内容临时验证。此决策点不阻塞 workflow 编写，但阻塞正式发版。
+
 ## 安装 / 升级 / 启停
 
 前端 AppsPage → `window.electronAPI.pluginMarket.*` → Tauri 命令 `plugin_market_{list, check_updates, install, upgrade, set_enabled}` → Rust 市场服务：

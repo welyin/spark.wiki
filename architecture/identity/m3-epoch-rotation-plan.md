@@ -1,6 +1,6 @@
 # M3 实施方案：device epoch 选择性密钥轮换
 
-> 状态：设计定稿（2026-08-12，决策点已拍板：契约公式修正采分发模式 / G0 即时补发默认、G1 延迟开关待接入 / 自设备 DM 快照本期缓做 / 首次 unlock 初始化 epoch1 / sensitivity 默认 Normal）。
+> 状态：设计定稿（2026-08-12 决策点拍板；2026-08-13 §5.10 补定方案 X；**2026-08-14 定稿方案 Y（主从收敛）取代方案 X 为最终收敛方案**——方案 X 的 `rotated_by` 收敛在真机「两端各自 `rotate(Init)` 且 epoch:state 未互灌前各自提前短路、都不采用对方密钥」而永不收敛，改用主从：单主导设备 init，恢复加入方被动获取。零 wire 变更（恢复标记为本地键）。方案 X 的代码改动按其形态回退/保留，见 §5.11.6）。
 > 契约：[device-revocation-and-recovery-contracts](device-revocation-and-recovery-contracts) §2.3（选择性密钥轮换）。
 > 关联：[m1-m2-implementation-plan](m1-m2-implementation-plan)（M2 授权集+断连，本文机制的前置）、[spaces-and-plugins §6.4](../plugins/spaces-and-plugins)（敏感度分类定稿来源）、[personal-data-sync](../sync/personal-data-sync)（pdsync 反熵管道）、[device-trust-and-biometric](device-trust-and-biometric)、org-orgsync §20.6（orgkey-deliver/crypto_box 机械层先例）、[coding-standards](../../review/coding-standards)。
 
@@ -138,9 +138,11 @@ rotate(storage, node_id, my_peer_id, my_device_sk, reason, now_ms):
 
 **并发递增收敛**：A 撤销 B（N+1, rotatedBy=A）与 C 改密（N+1, rotatedBy=C）并发 → 两条 epoch:state 写入经 pdsync vv 并发裁决留一值（复用 `apply_personal_remote` 既有 tiebreak）→ 全账号收敛到同一 rotatedBy 源。包裹键带 writer 维度天然不竞争；败者源包裹成孤儿。败者已发出的旧 epoch 密文：接收方无对应密钥 → 不推进 → 重发时按新状态加密——**无数据丢失，有重发开销**，极端同毫秒并发才触发，接受。
 
+**收敛确定性与采用过滤**：epoch:state 是单记录、单元素 vv 的 LWW——任意两设备各自独立写（current 相同、rotatedBy/rotated_at 不同）在 vv 上必为 Concurrent，LWW 按「ts 大者胜、ts 相等按 node_id 字典序兜底」是**全序裁决**，两侧对称应用同一比较函数 → 必收敛到**单一 rotatedBy**（§5.10 逐情形论证）。接收侧 `try_refresh_keys` **只采用 writer == rotatedBy（收敛赢家）的 ikey**，败者 init 包裹被忽略成孤儿——这把「败者包裹成孤儿」从被动残留升级为主动过滤，杜绝「无差别 unbox + 覆盖 → 两端互换密钥而非收敛」的设计不自洽（§5.10）。
+
 ### 5.5 密钥分发、消费与新设备补发
 
-- **接收方生效**（`handle_pdsync_data` 批处理尾段，`profile_applied` 同型钩子）：本批合入 `epoch:`/`ikey:` 记录后 → 读 epoch:state（current=N）→ 若 effective < N：扫 `ikey:N:*:{myPeer}`（storage scan 前缀 `ikey:{N}:`，后缀匹配本机 peerId）→ 逐 writer 试 unbox（writer 公钥查 DeviceRecord；DeviceRecord 缺 devicePubKey 的老设备写的包裹不存在——老设备不是 writer，无碍）→ 成功即写密钥表、effective=N、安全日志 `epoch_key_activated {epoch, writerPeer}`；全失败不报错（包裹可能在途），下轮反熵重试。
+- **接收方生效**（`handle_pdsync_data` 批处理尾段，`profile_applied` 同型钩子）：本批合入 `epoch:`/`ikey:` 记录后 → 读 epoch:state（current=N, rotated_by=R）→ 扫 `ikey:N:*:{myPeer}`（storage scan 前缀 `ikey:{N}:`，后缀匹配本机 peerId）→ **只对 `writer == R`（收敛赢家）的包裹试 unbox**（writer 公钥查 DeviceRecord；DeviceRecord 缺 devicePubKey 的老设备写的包裹不存在——老设备不是 writer，无碍）→ 成功即写密钥表、effective=N、安全日志 `epoch_key_activated {epoch, writerPeer}`；全失败不报错（包裹可能在途），下轮反熵重试。**本机若即收敛赢家（myPeer == R），保留自己已生成的密钥，不 unbox 任何对端包裹**（对端包裹是败者源，§5.10 收敛后败者包裹成孤儿）。收敛在 ≤2 轮反熵内达成（§5.10 论证）。
 - **新设备补发**：新设备记录落库的三条通道（`handle_device_sync` apply_remote、pdsync device: 粘性分支、`upsert_self` 漂移替换）之后，统一钩子：`effective>0` 且该设备未 revoked 且 devicePubKey 非空且 `ikey:{effective}:*:{newPeer}` 扫描为空 → 以本机为 writer 补写一条包裹。任一在线持钥设备都可补（DH 是它与新设备的设备级通道，包裹的是同一 ikey）；多设备并发补写键不同不竞争。
 - **被撤销设备的排除是双保险**：①写包裹的目标集合显式排除 revoked；②传输层黑名单拦 DM/pdsync。即使①②皆被绕过（不知情设备 D 把包裹值反熵转发给它），包裹是**目标设备公钥的 DH 密文**，它用自己的设备私钥解不开——第三重密码学保险。它换 keypair 重配对后 = 新设备走补发流程（G0 语义，冲突 B）。
 
@@ -204,6 +206,317 @@ pub enum Sensitivity { #[default] Normal, Sensitive }  // serde: "normal" | "sen
 
 读取口沿用既有 `security_log_list`（壳层/前端收敛点已就绪，M3 零改动）。
 
+### 5.10 多设备并发 init 收敛（方案 X 定稿）
+
+> 状态：定稿（2026-08-13）。解决 §5.4 决策点 4「允许两端各自 init 生成不同密钥」与
+> §5.5「假设所有 writer 的 ikey 是同一把密钥」的**设计不自洽**——该假设只在单主导
+> 设备场景成立，并发 init 下两端各生成不同密钥，`try_refresh_keys` 无差别 unbox + 覆盖
+> 导致**互换而非收敛**（测试 `divergent_init_converges_via_ikey_refresh` 暴露）。
+> 采用**方案 X**：`try_refresh_keys` 按 `epoch:state` 收敛后的 `rotated_by` 过滤，只采用
+> 收敛赢家源的 ikey，败者 init 包裹成孤儿。
+
+**根因链回顾**：每台设备首次启动都 `rotate(Init)` 到 epoch 1 并各自 `generate_ikey()`
+生成不同密钥（keyW/keyK）；`epoch:state` current 同为 1、rotated_by 不同。两端各自
+`put_effective` 推进到 1，随后互灌 ikey 后 `try_refresh_keys` 若**无差别 unbox 全部
+writer** → 各拿对端密钥覆盖自己 → W 得 keyK、K 得 keyW（互换）→ 仍互解不开 →
+`unwrap-value-failed` → 风暴（根因链见文档头）。
+
+#### 5.10.1 epoch:state 收敛的确定性论证
+
+`epoch:state` 是**单记录、单元素 vv** 的 pdsync LWW 记录（`apply_personal_remote` →
+`resolve_personal`）。两设备 W、K 各自独立 init 到同一 epoch，各写一次：
+
+| 设备 | epoch:state | pmeta vv | ts |
+|---|---|---|---|
+| W | {current:1, rotatedBy:peerW} | {nodeW:1} | tW |
+| K | {current:1, rotatedBy:peerK} | {nodeK:1} | tK |
+
+`compare_version_vectors`：W 有 nodeW:1（K 无）、K 有 nodeK:1（W 无）→ `local_greater`
+与 `remote_greater` 同时为真 → **Concurrent**。LWW 裁决（`resolve_personal` 的
+Concurrent 分支）：
+
+- **tW > tK**：W 值胜。W 保留 {rotatedBy:peerW}；K 收到后 **Applied** → 采纳
+  {rotatedBy:peerW}，vv={nodeW:1}。再次互同步 vv 相等 → Equal。**收敛到 peerW**。
+- **tK > tW**：对称，收敛到 **peerK**。
+- **tW == tK**：node_id 字典序兜底（`remote_nid > local_nid` 胜）。W 收 K 与 K 收 W
+  做**同一比较**（互补对称）→ 两者收敛到**同一** rotatedBy（字典序大者的源）。
+
+**结论：任意 tW/tK 取值，LWW 必收敛到单一 rotatedBy**。peerId 必然互异，tiebreak
+确定性成立。因此 §5.5 的「全账号收敛到同一 rotatedBy」前提**成立**。
+
+**收敛时延**：两端各自 refresh 时若尚未互灌 `epoch:state`，各自视自己为 rotatedBy、
+保留自己密钥——此时密钥仍不同；待 `epoch:state` 收敛（第 1 轮反熵）后，败者侧下一轮
+refresh（`handle_pdsync_data` 批处理尾段钩子，`epoch:` 记录合入即触发）才按赢家源
+unbox → 采用赢家密钥。**收敛在 ≤2 轮反熵内达成**，无风暴（第 2 轮即幂等收敛）。
+
+#### 5.10.2 密钥采用逻辑（`try_refresh_keys` 修改设计）
+
+在 `epoch/mod.rs::try_refresh_keys` 的扫描循环内加**源过滤**：
+
+```
+读 epoch:state → (current=N, rotated_by=R)
+若缺省/损坏 → 直接返回（无可采用源，下轮重试）
+若 my_peer == R：本机即收敛赢家 → 保留自己已生成的 p2p:epoch:key:N，不 unbox 任何对端包裹
+    （对端包裹 writer != R，皆为败者源孤儿），直接返回
+否则：扫 ikey:N:*:{myPeer}，逐条仅当 parse_ikey_key 得 writer == R 时 unbox
+    （writer 公钥查 DeviceRecord；unbox 成功 → put_local_key + effective + epoch_key_activated）
+```
+
+`try_activate_key` **不改**（`put_local_key` 无条件覆盖是正确行为——被 unbox 的
+已是收敛赢家的密钥，覆盖本机败者密钥正是收敛动作）；源过滤全部收敛到
+`try_refresh_keys` 一处。`maybe_grant_epoch_key` 补发路径不涉及采用，亦不改。
+
+**不引入重复密钥竞争**：所有设备的 `epoch:state` 收敛到同一 R 后，`ikey:N:R:*` 的
+writer 恒为 R——所有持钥设备看到的 `ikey:N:R:{self}` 都是**同一把密钥的 R 包裹**
+（key 带 recipient 维度，值各自独立，但解出的明文密钥相同）。故各方 `put_local_key`
+覆盖到的是同一把，不冲突。
+
+#### 5.10.3 安全影响
+
+- **rotated_by 可信**：`epoch:state` 走 pdsync 数据信封，`from` 为根签名 + 白名单
+  校验（`handle_pdsync_data` L285）——攻击者无根私钥不能伪造来自其他授权设备的
+  `epoch:state` 篡改 rotated_by。**rotated_by 与信封 from 绑定可信**。
+- **已授权设备伪装 rotated_by 的风险不新增**：已授权（持根私钥）设备本就可写错误
+  `epoch:state` + 错误 ikey 包裹 → 其他设备解不开 → **仅拒绝服务**（接收方跳过），
+  无保密性收益——与 §6「同身份设备互害」既有威胁模型一致，**不放大**。
+- **败者包裹成孤儿是否安全**：败者（非 rotated_by）的 init 密钥包裹被忽略，其密文
+  数据（败者用自己密钥加密、已发出的记录）接收方无密钥 → 不推进 → 下轮按赢家密钥
+  重发。**无数据丢失、有重发开销**，与 §5.4 既有语义一致；败者密钥仅存在于其自身
+  密钥表，不扩散为账号级事实。**安全不降级**。
+
+#### 5.10.4 方案 X vs 方案 Y
+
+| 维度 | 方案 X（按 rotated_by 过滤） | 方案 Y（单主导设备 init） |
+|---|---|---|
+| 改动范围 | `try_refresh_keys` 一处局部过滤；`epoch/mod.rs` | 推翻决策点 4；需设计主导设备判定（协议无 created_by 标记），新增协议线形/标记 |
+| wire/线形 | **零变更**（rotated_by 与 ikey 键已携带所需信息） | **需变更**（主导设备标记，动协议规格） |
+| 风险 | 低；收敛确定性已证明（§5.10.1） | 高；引入排序/选择语义、主导设备离线/撤销时的降级路径 |
+| 是否符设计意图 | 符合决策点 4「允许并发 init」+ §5.4「败者包裹成孤儿」；修复了 §5.5 假设 | 违背已拍板决策点 4，回退到用户最初方案 A |
+| 安全 | 不降级（rotated_by 信封可信；DoS 已在威胁模型） | 不降级，但复杂度引入新边界 |
+| 失败模式 | 极端并发下 ≤2 轮反熵收敛，幂等 | 主导设备缺失时可能阻塞 init/等待 |
+
+**推荐方案 X**：改动最小、零线形变更、符合既有设计文档意图、收敛确定性可证、
+安全不降级。
+
+#### 5.10.5 实施落点清单
+
+| 项 | 内容 | 层级 |
+|---|---|---|
+| 修改 | `core/src/epoch/mod.rs::try_refresh_keys`：读 epoch:state 取 rotated_by；my_peer==R 直接返回；扫描仅 unbox writer==R 的包裹 | 纯逻辑 |
+| 不动 | `try_activate_key`（覆盖即收敛，保留）；`rotate`；`maybe_grant_epoch_key`；pdsync 收发面 | — |
+| wire | **零变更**（无协议/存储键/线形修改） | — |
+| 测试 | 见 §7 新增用例 16–20 | — |
+
+### 5.11 方案 Y（主从收敛）定稿——取代方案 X 为最终收敛方案
+
+> 状态：定稿（2026-08-14，架构师；用户决策从方案 X 转方案 Y）。
+> 解决的问题：方案 X 的「并发 init + 按 rotated_by 过滤收敛」在真机时序下不收敛（见下「根因」），
+> 导致 pdsync 风暴持续。方案 Y 改为主从：单主导设备 init，恢复加入方被动获取。算法简单，
+> 符合用户直觉（「扫描二维码加入的是被动的，主导是推送数据的」）。零 wire 变更。
+
+#### 5.11.1 根因：方案 X 真机为何不收敛
+
+`try_refresh_keys`（§5.10.2）的关键短路是 `if rotated_by == my_peer { return Ok(()) }`——本机认为
+自己是收敛赢家时保留自己密钥、不 unbox 对端包裹。问题在于：
+
+- 两设备 A、B 各自首次启动都 `rotate(Init)`，各自写入 `epoch:state{current:1, rotatedBy:自己}`。
+- **在 epoch:state 尚未经 pdsync 互灌收敛到单一 rotated_by 之前**，A 看到 `rotatedBy==peerA`（自己），
+  B 看到 `rotatedBy==peerB`（自己）——**两端都命中 `rotated_by == my_peer` 短路、都不 unbox 对方 ikey**。
+- 于是两端各持自己生成的 epoch 密钥（keyA/keyB）→ 互相加密后对方解不开（`unwrap-value-failed`）
+  → 数据静默丢弃 → vv 永不收敛 → 反复推 data → 风暴。
+
+方案 X 的「收敛在 ≤2 轮反熵内达成」依赖 epoch:state 先于 ikey 处理且互灌成功，但真机下两端的
+`rotated_by` 各自自指、互不采纳，收敛条件永不满足。方案 X 的「并发 init + LWW 收敛」算法复杂、
+真机时序问题多，**弃用**。
+
+#### 5.11.2 方案总览
+
+```
+┌─ 主导设备 A（正常创建账号 / unlock）─────────────┐
+│  init_identity / unlock → start_p2p →            │
+│  maybe_init_epoch_state：本地无 recovered 标记    │
+│    → rotate(Init) epoch1，生成 keyA             │
+│  B 配对后：maybe_grant_epoch_key →               │
+│    box keyA 给 B（ikey:1:A:B）                  │
+└──────────────────────────────────────────────────┘
+┌─ 恢复加入方 B（扫描备份二维码恢复）──────────────┐
+│  recover_backup → 落本地标记 p2p:epoch:recovered │
+│    → start_p2p → maybe_init_epoch_state 读到标记 │
+│    → 不 init（effective 保持 0 = 明文）          │
+│  等主导 A 的 epoch:state + ikey:1:A:B 到达        │
+│  try_refresh_keys → unbox → 激活 keyA           │
+└──────────────────────────────────────────────────┘
+```
+
+- **主导判定** = 「本机是否通过 `recover_backup` 恢复加入」。正常创建账号（`init_identity`）与
+  `unlock` 解锁的设备 = 主导，应 init；恢复加入方 = 被动，不 init、等主导 ikey。
+- **恢复标记是本地键**（`p2p:` 前缀不进 pdsync），零 wire 变更。
+- **主导侧补发 ikey 钩子已存在**（`maybe_grant_epoch_key`，§5.5/§5.7），在 device-sync、
+  pdsync `device:`、`start_p2p`、ack 锚定 4 处已挂钩——B 配对后 A 自然补发，无需新增网络原语。
+- **被动侧激活路径已存在**（`try_refresh_keys` + `try_activate_key`，§5.5）——B 收到
+  `epoch:` + `ikey:` 批（category=epoch）即触发 refresh，unbox 成功即写密钥表 + 推进 effective。
+- **方案 Y 的净改动集中在**：① `recover_backup` 落恢复标记；② `maybe_init_epoch_state` 读标记
+  决定是否 init；③ `try_refresh_keys` 去掉方案 X 的 `rotated_by == my_peer` 短路（主从下本机
+  非主导，无「自己 init 赢家」分支）；④ 双恢复加入方兜底超时。
+
+#### 5.11.3 恢复加入方标记（核心新增）
+
+**存储键**：`p2p:epoch:recovered`（本地键，`p2p:` 前缀不进 pdsync，与 `p2p:epoch:effective`
+同域；值 = 十进制时间戳 ms 或空串，语义只需「存在」）。
+
+**写入时机**：`recover_backup`（`kernel/identity/login.rs`）流程内，**在 `ensure_p2p_after_login`
+（L537）之前**写。时序关键：`ensure_p2p_after_login` → `start_p2p` → `maybe_init_epoch_state`
+（L248）——若恢复标记在 `start_p2p` 之后才落，`maybe_init_epoch_state` 读不到、仍会 init。
+故必须在 `recover_backup` 的 `set_unlocked` 后、`ensure_p2p_after_login` 前落键
+（`require_storage_mut().raw().put("p2p:epoch:recovered", ...)`）。
+
+**生命周期**：账号内常驻（恢复加入方永远是恢复加入方）。不做「首次激活后清除」——一旦清除，
+本机下次 unlock 走 `maybe_init_epoch_state` 会误判为「主导缺失」而 init，破坏主从。
+**不随 pdsync 扩散**（本地键），不影响他端。
+
+**读取**：`maybe_init_epoch_state`（`kernel/epoch_ops.rs`）在 `state_missing && effective_missing`
+判断前，先读 `p2p:epoch:recovered`：
+- 存在 → **跳过 init**（本机是被动加入方，等主导 ikey）；
+- 不存在 → 维持现状（`state_missing && effective_missing` 时 init）。
+
+**可靠性的诚实标注**：恢复标记是「本机行为记录」而非「密码学自证」。它是本地键、由
+`recover_backup` 这一条受口令+rootId 双重校验的入口写入，无法被远端伪造。它的语义是
+「本机是被动加入方，不应自 init」——**不构成安全信任边界**（安全边界仍是 epoch 密钥本身，
+见 §5.11.7）。主导/被动分工只影响「谁先产生 epoch」，不影响「谁有权限读明文」——被动方在
+拿到 ikey 前读不到主导方的加密数据，这是**更保守**的方向，不降级保密性。
+
+#### 5.11.4 被动方（B）不 init 后的行为：明文降级窗口
+
+B 不 init → B 的 `effective` 保持 0 → B 的 `classify_for_push` 走 `effective==0 → Plain`，
+B 只能明文推送自己的本地数据（profile/conv 等），读不到 A 的加密数据（无 keyA）。
+
+**明文降级窗口** = B 从恢复完成到拿到 A 的 `ikey:1:A:B` 之间的时间。该窗口内：
+
+- **B → A 方向**：B 明文推自己的数据，A 有明文读能力（A effective=1 且持 keyA，A 本地数据加密，
+  但 A 读明文无碍——接收侧 A 对 B 的明文值按明文分支处理）。**方向安全**：A 能收 B 的明文，不丢数据。
+- **A → B 方向**：A 用 keyA 加密 profile:self/device/msg 等 → B 无 keyA 解不开 → `unwrap-value-failed`
+  → 该条跳过、vv 不推进 → 下轮反熵重发。**不产生风暴**（风暴根因是「两端各持不同密钥互解不开、
+  反复推」，B 是单侧无密钥、A 的加密数据 B 暂时收不到，但 A 不会因 B 收不到而反复重推同一批——
+  反熵按 vv 去重，B 的 vv 不推进导致 A 认为 B 落后而持续推，但这是**等待密钥**的正常收敛窗口，
+  不是风暴级的反复重推；一旦 ikey 到达即一次性自愈）。
+
+**等待期的 UX 策略**（建议，不阻塞内核）：
+- **主导在线**：B 通常在配对后的第 1 轮反熵内（秒级）拿到 ikey，窗口极短，用户无感。
+- **主导离线**：B 一直拿不到 ikey，B 数据停留明文态，B 读不到 A 的历史加密数据。此时：
+  - **降级明文可用**：B 自己新产生的数据明文存在本机、A 上线后可读——不丢用户操作；
+  - **提示**：UI 在 B 端显示「等待主设备同步数据密钥」（`effective==0 && recovered` 时内核
+    已可经 `epoch:state` 缺失 + `p2p:epoch:recovered` 存在推出此状态，前端可选消费）。
+
+**兜底（超时本地 init）**：B 恢复后持续 N 秒（建议 30s，可调）未收到任何 `epoch:state`/`ikey`，
+判定「主导不可达/主导不存在」（双恢复加入方场景），B 允许本地 `rotate(Init)` 自升为主导。见 §5.11.5。
+
+#### 5.11.5 边界情形
+
+**① 双恢复加入方（C1、C2 都从第三台设备备份恢复，第三台不在线）**：
+
+- 两者都不 init → 都 `effective=0` → 都明文 → **无风暴**（风暴根因是「各持不同密钥互解不开」，
+  现在无密钥、明文互解，功能可用、安全降级为明文）。
+- **「死锁」不在风暴上，而在「无人加密」上**：双方永等对方的 epoch:state/ikey，epoch 永为 0。
+- **兜底**：超时（§5.11.4，30s）后任一方可本地 init 自升为主导，另一方经既有 `maybe_grant_epoch_key`
+  补发拿到 key → 收敛到该主导的密钥。超时竞态下两边都可能自升 init → 退化为方案 X 的并发 init
+  情形 → 由 §5.10.1 的 LWW 收敛兜底（rare，但收敛确定性已证明）。**方案 Y 不新增该兜底之外的
+  并发处理**——把并发 init 从「常态」降级为「兜底极端态」，其收敛靠既有 LWW 即可，不引入新的
+  算法复杂度。
+
+**② 主导设备改密/撤销轮换（epoch+1）**：主导 A 轮换到 epoch2，`maybe_grant_epoch_key` /
+`rotate` 的逐授权设备包裹循环（§5.4）会给 B 写 `ikey:2:A:B`；B 侧 `try_refresh_keys` 在收到
+`epoch:state{current:2, rotatedBy:A}` + `ikey:2:A:B` 后 unbox 激活 → 推进 effective=2。
+**与现状完全一致，方案 Y 零新增**（B 是恢复加入方=已授权设备，走既有补发/轮换路径）。
+
+**③ 老设备升级**：存量已 init 过 epoch 的恢复加入方（历史数据，已用自己密钥加密、已持有自己
+的 `epoch:state`+effective）：升级后本机无 `p2p:epoch:recovered` 标记（老版本从未写过），
+`maybe_init_epoch_state` 读到 `state_missing=false`（已有 state）→ 不重复 init，维持现状密钥。
+**需显式迁移**：升级时若检测「本机曾 init 过 epoch 且现在恢复加入」，应**补写 `p2p:epoch:recovered`
+标记**，使本机后续转入被动态（等主导 A 的 ikey 重收敛）——否则该老恢复设备会继续自持密钥，
+与主导 A 不同 key → 复现方案 X 风暴。**迁移触发**：`recover_backup` 对该 rootId 已存在
+`epoch:state`（老数据）时写标记；或升级迁移脚本扫存量恢复设备补标记。见 §5.11.8 实施拆分。
+
+**④ 主导设备本身通过 unlock 而非 init_identity 恢复在线**：主导设备 A 重启后走 `unlock`，
+`maybe_init_epoch_state` 读到 `state` 已存在 → 不重复 init，`maybe_grant_epoch_key` 照常补发。
+恢复标记对主导不设（主导是「未恢复」方），与被动 B 的标记互斥。**主导判定不依赖启动路径的
+init_identity/unlock 区分**——判定只看「是否写了 recovered 标记」。
+
+#### 5.11.6 方案 Y 下 `try_refresh_keys` 最终形态 + 方案 X 改动处置
+
+**方案 X 的两处改动处置**：
+
+1. `try_refresh_keys` 的 `if rotated_by == my_peer { return }` 短路：**移除**。主从下本机非主导
+   （被动方），不存在「自己 init 赢家保留密钥」分支；被动方收到合法 ikey 包裹就应 unbox 采用。
+   主导 A 侧若自身 `try_refresh_keys` 被触发（收到自己 epoch 的 ikey 批），无本机为 recipient 的
+   包裹（rotate 不写自包裹），扫描为空即自然返回——短路移除无害。
+2. `if writer != rotated_by { continue }` 源过滤（§5.10.2）：**保留**（但语义重定义）。主从下
+   writer 恒为主导 A（唯一 init 者），`rotated_by` 恒为 A，该过滤在常态下是恒真通过；其真正价值
+   在**兜底态**（双恢复加入方竞态自升 init、或老恢复设备未迁移）时，防止多 writer 包裹被无差别
+   采用而互换。保留成本极低，是方案 Y 对方案 X 的唯一代码继承。
+
+**方案 Y 下 `try_refresh_keys` 最终形态**（`epoch/mod.rs`）：
+
+```
+try_refresh_keys(storage, root_id, my_peer, now_ms):
+  state = get_epoch_state(storage)?
+  # ——移除：if rotated_by == my_peer { return Ok(()) }（方案 X 短路，主从下删）
+  self_x25519_priv = load_x25519_private_key(storage)?
+  target = state.current
+  prefix = "ikey:{target}:"
+  for (k, v) in scan(prefix):
+    if !k.ends_with(":{my_peer}"): continue
+    (epoch, writer, recipient) = parse_ikey_key(k) or continue
+    if epoch != target: continue
+    if writer != state.rotated_by: continue   # 保留源过滤（兜底防互换）
+    record = parse(IkeyRecord, v) or continue
+    writer_ed_pk = DeviceService::get(storage, writer).device_pub_key or continue
+    writer_x25519_pub = ed_pk_to_x25519(writer_ed_pk) or continue
+    try_activate_key(storage, root_id, now_ms, writer, recipient, epoch, record,
+                     writer_x25519_pub, self_x25519_priv)
+```
+
+**主从下无重复密钥竞争**：唯一 init 者是 A，`ikey:1:A:{B/C}` 都是 keyA 的包裹，各方 unbox 到
+同一 keyA → `put_local_key` 覆盖到同一把，不冲突（同 §5.10.2「不引入重复密钥竞争」）。
+
+**与方案 X 的关系小结**：
+- 回退：`try_refresh_keys` 的 `rotated_by == my_peer` 短路（删）；
+- 保留：`writer != rotated_by` 源过滤（语义重定义为「兜底防互换」）；
+- 保留：`maybe_init_epoch_state`、`maybe_grant_epoch_key`、`try_activate_key`、`rotate`、
+  pdsync 收发面——全部不动；
+- 新增：`p2p:epoch:recovered` 本地标记 + `maybe_init_epoch_state` 读标记 + 超时兜底。
+
+#### 5.11.7 安全分析（主从是否引入恶意恢复加入方风险）
+
+- **恢复标记不可伪造**：本地键，`p2p:` 前缀不进 pdsync，远端无法注入；只由 `recover_backup`
+  这一条受「口令 scrypt 解密 + rootId 校验」双因子校验的入口写入。伪造「我是恢复加入方」的唯一
+  路径是直接操作本机存储（物理访问边界，契约 §2.2 已声明）。
+- **被动方不 init 不降级保密性**：B 不 init → effective=0 → B 只能明文，**读不到 A 的加密数据**
+  （无 keyA）——这是比方案 X「两端各自加密互解不开」更保守的方向。攻击者若想用「恢复加入方」
+  身份获得明文，它只能拿到**自己明文数据**，A 的密文它照样解不开（须 keyA）。**不放大攻击面**。
+- **rotated_by / 主导的可信**：`epoch:state` 走 pdsync 数据信封，`from` 为根签名 + 白名单校验
+  （§5.10.3）——攻击者无根私钥不能伪造来自主导 A 的 `epoch:state` 篡改 rotated_by。已授权设备
+  （持根私钥）伪装主导写错误包裹 → 其他设备解不开 → **仅拒绝服务**（接收方跳过），无保密性收益，
+  与 §6「同身份设备互害」既有威胁模型一致，**不放大**。
+- **兜底超时自升 init 的安全**：兜底允许被动方超时后本地 init——若此时真实主导 A 仍在线，
+  B 自升 init 生成 keyB、A 也持有 keyA → 并发 init 退化为方案 X 情形 → LWW 收敛 + 源过滤兜底
+  （§5.11.5 ①）。仅极端竞态，且收敛确定性已证明，无保密性降级。
+
+#### 5.11.8 实施落点清单（方案 Y 相对方案 X 的增量/回退）
+
+| 项 | 内容 | 层级 |
+|---|---|---|
+| 新增 | `recover_backup`（`kernel/identity/login.rs`）在 `ensure_p2p_after_login` **前**写本地键 `p2p:epoch:recovered`（常驻） | kernel 门面（login） |
+| 修改 | `kernel/epoch_ops.rs::maybe_init_epoch_state`：读 `p2p:epoch:recovered`，存在则跳过 init | kernel 门面（epoch_ops） |
+| 修改 | `epoch/mod.rs::try_refresh_keys`：删 `rotated_by == my_peer` 短路；保留 `writer != rotated_by` 过滤（§5.11.6） | 纯逻辑 |
+| 新增 | 兜底超时：被动方恢复后 N 秒（建议 30s）未收 epoch:state/ikey → 允许 `rotate(Init)` 自升主导。挂点：`handle_pdsync_data` 批尾 / start_p2p 后的周期检查（纯逻辑 + kernel 编排） | 纯逻辑 + kernel 门面 |
+| 新增 | 老设备迁移：升级时检测「已有 epoch:state + 无 recovered 标记 + 实际为恢复加入方」→ 补写标记（或 recover_backup 对已有 state 的 rootId 写标记） | kernel 门面 |
+| 不动 | `maybe_grant_epoch_key`、`try_activate_key`、`rotate`、pdsync 收发面、hello 线形、DeviceRecord | — |
+| wire | **零变更**（恢复标记为本地键；无协议/线形/存储键修改） | — |
+| 测试 | 见 §7 新增用例 21–25 | — |
+
+**回归 §5.10 相关测试**：方案 X 的用例 16–20（并发 init 收敛）在方案 Y 下语义变化——
+主从下正常路径不再并发 init，但兜底态（双恢复加入方超时自升）仍可触发，故 **16–20 保留**
+（作为兜底态回归），另新增 21–25 覆盖方案 Y 主从路径。
 
 ## 6. 边界与取舍（做不到/不做，如实清单）
 
@@ -215,7 +528,7 @@ pub enum Sensitivity { #[default] Normal, Sensitive }  // serde: "normal" | "sen
 | 物理提取 | sled 数据本体 + 密钥表 + 身份文件均在本地；密钥表明文落盘（§5.2 理由）。物理安全边界同契约 §2.2。 |
 | 传播窗口泄露 | 不知情设备（未学到新 epoch）以旧密钥/明文与被撤销设备同步——与 M2 撤销传播窗口同构；「min 协商」放大此窗口（对端宣告低即降档），接受。 |
 | 老版本盲区 | 老版本无 epoch 能力（明文回退）、收不到 `epoch:`/`ikey:` 类别；其与被撤销设备同步照旧。 |
-| 并发递增 | epoch:state LWW 收敛；败者已发密文不可读 → 不推进 → 按新状态重发。无丢失，有重发开销。 |
+| 并发递增 | **常态采方案 Y 主从**（§5.11）：单主导 init、被动方不 init，无双 writer 竞争。并发 init 仅存于兜底态（双恢复加入方超时自升 / 老恢复设备未迁移），由 epoch:state LWW 收敛到单一 rotatedBy（§5.10.1 确定性证明）+ `try_refresh_keys` 的 writer==rotated_by 源过滤（§5.11.6 保留）兜底防互换；败者已发密文不可读 → 不推进 → 按新状态重发。无丢失，有重发开销。 |
 | 跨身份聊天加密 | 不做（E2EE 独立课题）。 |
 | 自设备 DM 快照通道 | 本期明文（决策点 3）；device-sync 必须明文（devicePubKey 自举）。 |
 | blob 附件 | 本期明文（后续增强）。 |
@@ -233,7 +546,7 @@ pub enum Sensitivity { #[default] Normal, Sensitive }  // serde: "normal" | "sen
 **epoch 状态机**：
 4. rotate 正常流：epoch:state 写入、密钥表写入、effective 推进、包裹逐授权设备（排除 revoked/无 devicePubKey/本机）、安全日志字段完整。
 5. 触发挂点：`revoke_device` 后 epoch+1；`change_password` 后 epoch+1；start_p2p 初始化（缺失时 epoch1，幂等——已有 state 不再 init）。
-6. 并发递增收敛：两存储各 rotate 到同 epoch（不同 rotatedBy）→ 互灌 epoch:state → 收敛同一值；双源包裹并存互不覆盖。
+6. 并发递增收敛（epoch:state）：两存储各 rotate 到同 epoch（不同 rotatedBy、ts 不同）→ 互灌 epoch:state → LWW 收敛到单一 rotatedBy；双源包裹并存互不覆盖。细分 ts 大者胜 / ts 相等 nodeId 兜底两情形，断言收敛到同一 rotatedBy。
 7. 接收方生效：合入 epoch:state + 本机包裹 → unbox → 密钥表/effective 推进 + `epoch_key_activated`；包裹未到/解不开 → effective 不动、下轮重试。
 8. 新设备补发：新 DeviceRecord（带 devicePubKey）落库 → 任一持钥设备补写包裹 → 新设备解出当前 ikey；revoked 设备不补。
 
@@ -247,6 +560,29 @@ pub enum Sensitivity { #[default] Normal, Sensitive }  // serde: "normal" | "sen
 
 **壳层**：15. `root_change_password` 成功后安全日志含 `epoch_rotated{reason:"password_change"}`（经既有 `security_log_list` 断言）。
 
+**多设备并发 init 收敛（§5.10，方案 X）**：
+16. **两端并发 init 收敛（ts 不同）**：W、K 各自 init 到 epoch 1（keyW≠keyK，rotated_at 不同）→ 互灌 epoch:state（LWW 收敛到某源 R）→ 各调 `try_refresh_keys` → 采用 writer==R 的 ikey → 断言两密钥表收敛为同一把，且该把 == R 的 init 密钥；败者密钥被覆盖。
+17. **两端并发 init 收敛（ts 相同，nodeId 兜底）**：同 16 但 rotated_at 相等 → 断言按 node_id 字典序收敛到同一 R；两存储最终 key 一致。
+18. **赢家保留自己密钥**：收敛后 R == W（W 胜）→ W `try_refresh_keys` 不 unbox 任何对端包裹、`p2p:epoch:key:1` 仍为 keyW；K 采用 R 包裹解出 keyW。断言 W 密钥未被对端败者覆盖（防互换）。
+19. **败者包裹成孤儿**：收敛后 R == W → 败者 K 的 `ikey:1:peerK:peerW` 存在于 W 存储但被忽略（writer≠R），W 密钥不变；K 的 `ikey:1:peerW:peerK` 被采用。断言无密钥互换。
+20. **收敛后重触发幂等**：收敛后再次互灌相同 epoch:state + 同 writer 包裹 → `try_refresh_keys` 幂等，密钥不变、不重复 `epoch_key_activated`（或仅一次）。
+
+**方案 Y 主从收敛（§5.11）**：
+21. **恢复加入方不 init（核心用例）**：B 存储预写 `p2p:epoch:recovered` → 调 `maybe_init_epoch_state`
+    状态（state/effective 均缺失）→ **不 init**，`epoch:state` 仍缺失、effective 仍 0；无标记的 A
+    同条件 → init 到 epoch1。断言恢复标记是跳过 init 的唯一判据。
+22. **被动方采用主导 ikey 收敛**：A（主导）init epoch1 keyA → box `ikey:1:A:B` 给 B；B（有恢复标记、
+    未 init）合入 A 的 epoch:state + ikey:1:A:B → `try_refresh_keys` → unbox 成功 → B 密钥表 = keyA、
+    effective=1；A 数据 B 可解（风暴消除）。断言 B 不产生自己的密钥、收敛到 A 的 keyA。
+23. **主导离线明文降级窗口**：A 离线、B（恢复标记、未 init）本地产生新数据 → B effective=0 →
+    明文推送不失败；B 读不到 A 的加密数据（无 keyA，解不开跳过）；A 上线补发 ikey 后 B 一次性自愈。
+24. **双恢复加入方兜底**：C1、C2 都有恢复标记、都不 init → 都 effective=0 明文互解（无风暴）；
+    超时后 C1 本地 `rotate(Init)` 自升主导 → 给 C2 补发 ikey → C2 采用 C1 密钥 → 收敛到单一 key。
+    竞态（双方都超时自升）→ 退化为用例 16–20 的 LWW 收敛，断言最终单一。
+25. **改密后主从重收敛**：A 主导 epoch1、B 被动采用 keyA → A `change_password` 轮换 epoch2 →
+    rotate 给 B 写 `ikey:2:A:B` → B `try_refresh_keys` 解出 keyB2 → effective=2，新数据互解。
+    断言改密后 B 不重复 init、跟随主导轮换。
+
 ## 8. 实施拆分（可独立提交/立项）
 
 | 步 | 内容 | 层级 | 依赖 |
@@ -258,8 +594,10 @@ pub enum Sensitivity { #[default] Normal, Sensitive }  // serde: "normal" | "sen
 | S5 | pdsync 收发面：hello epoch 宣告（build/parse/持久化）、push_category_data 加密出口、handle_pdsync_data 解密入口（不解不推进）、epoch/ikey category 注册、密钥表刷新钩子、新设备补发钩子 | core/kernel(inbound_dm/pdsync) + core/sync(pdsync) | S2、S4 |
 | S6 | 插件声明 sensitivity 轴（plugindata 声明模型 + should_encrypt 消费 + SDK/文档透传） | core/plugindata + 插件 SDK 文档 | S2、S5 |
 | S7 | 测试落地（§7 全单） | code/core/tests + app 壳层测试 | S2–S6 |
+| S8 | **方案 X 收敛过滤（§5.10，2026-08-14 已转向方案 Y，本步**回退**)**:`try_refresh_keys` 的 `rotated_by == my_peer` 短路**删除**（主从下无「自己 init 赢家」分支）；`writer != rotated_by` 源过滤**保留**（语义重定义为兜底防互换，§5.11.6）；用例 16–20 保留为兜底态回归 | core/epoch（纯逻辑） | S2 |
+| S9 | **方案 Y 主从改造（§5.11）**：①`recover_backup` 在 `ensure_p2p_after_login` 前写 `p2p:epoch:recovered`；②`maybe_init_epoch_state` 读标记跳过 init；③兜底超时（被动方 N 秒未收 epoch 自升主导）；④老设备升级补标记迁移；⑤新增用例 21–25 | core/kernel 门面 + core/epoch | S2、S4、S8 |
 
-S3 与 S2 可并行；S6 与 S5 可并行。**p2p 层零改动**（黑名单四拦截点 M2 已就位）；**壳层/前端零改动**（改密/撤销命令与 `security_log_list` 既有；UI 文案「数据密钥已轮换」提示列为 ui-dev 可选跟进，不阻塞内核交付）。
+S3 与 S2 可并行；S6 与 S5 可并行；S8 与 S4/S5 可并行（只动纯逻辑 `try_refresh_keys`，不涉 pdsync 收发面，故零线形变更）。**S9 依赖 S8（先删短路再落标记）**——恢复标记语义依赖「被动方不 init」，若 `try_refresh_keys` 仍带方案 X 短路，B 即使拿到 ikey 也会在 rotated_by==自己时短路。**p2p 层零改动**（黑名单四拦截点 M2 已就位）；**壳层/前端零改动**（改密/撤销命令与 `security_log_list` 既有；等待主导同步的 UI 提示列为 ui-dev 可选跟进，不阻塞内核交付）。
 
 ## 9. 决策点（已定，2026-08-12 team-lead 拍板）
 

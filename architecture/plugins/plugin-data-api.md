@@ -58,6 +58,11 @@ readBlob(hash);
    完全信任，无需这两个轴）；
 2. `encrypted` 必须搭配 `accounts: "data-accounts"`（全员驻留与限制可见冲突）；
 3. `scope: "local"` 忽略 accounts/devices/confidentiality（不驻留他端，无意义）；
+   > **local 的精确语义 = 数据不离开本机**；声明记录（`pdecl:`）本身仍经
+   > pdsync 在自设备间同步（2026-08-31 裁决：同账号设备互可见「装了哪些
+   > 插件/声明了哪些集合」**不是秘密**——对端本就只能运行同账号插件，
+   > 声明可见同时是「声明先行」语义的必要部分）。介意此元数据可见的
+   > 敏感场景不应依赖 local 隐藏存在性，而应不安装该插件。
 4. 同 `name` 同 `version` 但策略不同 → `ImmutableDeclaration`（代际内不可变更）；
    同 `name` 新 `version` 字符串 → 合法，创建独立命名空间（§6）。
 

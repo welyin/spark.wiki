@@ -271,7 +271,12 @@ personal scope 的 residency 即 devices 轴）：
 >   acl 组；orgkey pending 的 hello 触发重投 host 接线（resend 原语已备）；
 >   replica.rs overview 记账切 orgsync 平面；已退出成员 wm 键清理；
 >   QuickJS 后台运行时内同步在线查询（当前经桥承担）；host_env.rs/
->   inbound_dm/orgsync.rs 两既有超限文件待拆；晋升管理员提示文案。
+>   inbound_dm/orgsync.rs 两既有超限文件待拆；晋升管理员提示文案；
+>   **联调前置（2026-08-31 记）**：org 域 vv 计数仍是 per-key
+>   （`sync/meta.rs::generate_updated_meta`、`inbound_dm/orgq.rs` 墓碑
+>   bump）——个人域同构的「折叠失明」缺陷（同集合第二条记录对已持首条的
+>   成员不可见，见 sync-storm-fix §Z.4）在 orgsync 平面未修；须按个人域
+>   范式改 per-node 序号并补双端收敛用例，作为联调前置一并验收。
 
 ### O1 概念账号化（前置：不动同步协议，先改模型与记账）
 

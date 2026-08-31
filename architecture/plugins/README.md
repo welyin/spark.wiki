@@ -7,6 +7,7 @@
 | 文档 | 说明 |
 |---|---|
 | [plugin_system](plugin_system) | 插件体系整体设计（权限模型、核心抽象） |
+| [plugin_decoupling](plugin_decoupling) | **插件彻底解耦 + 动态加载 + 官方插件发布**（生产壳层零内置插件知识 + 纯前端 dev 链路 + Android 修复） |
 | [plugin-data-api](plugin-data-api) | 插件数据 API 与存储接口 |
 | [social-feed](social-feed) | 社交投递层（sdk.feed）与 DM 出站过滤（拉黑/仅聊天）：朋友圈等社交插件的前置架构 |
 | [plugin-interop](plugin-interop) | 插件互操作契约 |
