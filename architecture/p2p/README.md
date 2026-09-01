@@ -12,3 +12,4 @@
 - [P2P WrongPeerId 跨机地址污染修复](wrong-peer-id-address-pollution) —— observe/AutoNAT 私网 external 广播污染 + M9 收敛 + 黑名单防回灌的设计裁决
 - [DHT 记录重发：让 libp2p 全管 vs 保留手动周期重发](dht-republish-libp2p) —— 节点存在记录必须保留手动重发（内容需刷新）的架构裁决
 - [应用层连接确认事件（PeerAppReady）](peer-app-ready-event) —— transport 层 ConnectionEstablished 误当应用层就绪导致 P2P 循环拨号的根因修复：新增应用层就绪事件驱动业务投递
+- [移动端叶子模式实施设计](mobile-leaf-mode) —— 手机只消费不服务：自设备多连接、组织单连接；kad client 化、gossipsub/announce/peer-exchange 全砍（上游产品设计 product/mobile-leaf-mode，决策已拍板）
