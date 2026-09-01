@@ -60,3 +60,19 @@ PLUGIN_ANNOUNCE_TOPIC 全砍，`mkt:ann:` 注册为 pdsync 类目经数据同步
 - 推送加密豁免 Plain（公告自含签名+PoW，公开数据）；leaf 三 topic 全不订阅；
 - 验证：lib 473 全绿（+3 新增：类目注册可见性、灰度双向、受管写 pmeta）；
 - 遗留：org 域覆盖二期（org 集合 + 协议守护评审）、LRU 裸删除的墓碑化打磨（随存量迁移一起）。
+
+## 七、真机验收记录（2026-09-01，PC×Android 真机双端）
+
+环境：Android 16 手机（leaf，同账号恢复登录）× PC 调试实例（全节点，同网段）。
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 叶子禁发项 | **全零** | logcat 计数：node-presence publish / kad seed / announce / peer-exchange / overlay bootstrap = 0 |
+| 监听保留 | ✅ | tcp+tcp6 15002 LISTEN（叶子仍保留监听/relay/mDNS/client 查询） |
+| 与 PC 建连 | ✅ | ESTABLISHED 到 PC:15002；pair_peer 一键配对 |
+| 同步 | ✅ | 手机收 pdsync-data（ct:req/device/dm:pending 批次），PC 侧 12+ 批；dm 流量双向 |
+| 拨号纪律 | ✅ | 66 次失败全部为配对/登录期一次性陈旧地址尝试；随后 45s/2min 窗口零新增 |
+| CPU | **0.0%** | 稳态累计时间不增长（对照：修复前连接态 103% 持续） |
+
+备注：手机同时承载了用户自用账号（active=d428…）——harness unlock 需显式
+root_id 指定测试账号，否则默认活动身份（会报 Invalid password，属预期行为）。
