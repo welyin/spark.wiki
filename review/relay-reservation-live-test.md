@@ -73,12 +73,53 @@ Info 级），server 拒绝原因只能经 RelayServer 事件观测。
   （完整地址构造 + 双 /p2p 剥除 + 无地址跳过三断言）。
 - 回归：lib 484 passed / 0 failed；全量回归见本节末尾补充。
 
-## 四、遗留观察（未阻断，登记）
+## 四、手机蜂窝端到端终验（2026-09-02，追加）
+
+拓扑：PC 双实例 A（relay）/B（同机模拟 NAT 后节点）+ 手机（E2E 账号，
+纯蜂窝 LTE）。为模拟「B 直连不可达」，Windows 防火墙拦 TCP 15002
+（B 端口；15003/A 放行）。
+
+- 手机 → A 直连（IPv6 蜂窝）✓；手机向 A、B 各完成 relay 预约
+  （Android relay client 路径同步验证）✓
+- **手机经 `/ip6/.../tcp/15003/p2p/A/p2p-circuit/p2p/B` 拨通 B**
+  （direction=dialer，双电路连接），B 的直连 15002 全部 Timeout ✓
+- 电路上同步流量确认：`handle_dm pdsync-data remote_peer=B` ✓
+
+终验再抓出两个根因并当场修复：
+
+### 根因 3：电路基地址误选（双电路段）
+
+`build_circuit_address` 选基地址时不排除已含 `/p2p-circuit` 的地址——
+relay 自己的电路地址被误作基地址再拼，产生
+`.../p2p-circuit/p2p/<relay>/p2p-circuit` 双重电路段，对端拨号
+`MultipleCircuitRelayProtocolsUnsupported`。修复：跳过电路段基地址、
+ws 基地址降权垫底（Android 无 ws 传输）。`220a5cf`
+
+### 根因 4：电路地址拨号缺目的段（MissingDstPeerId）
+
+DHT/announce 分发的电路地址（`<relay-addr>/p2p/<relay>/p2p-circuit`）
+在**全部拨号路径**被原样使用——libp2p relay client 拨号要求地址带
+`/p2p/<dstPeer>` 尾段（`DialOpts::peer_id().addresses()` 也不会自动
+追加）。修复：`peer_targets::ensure_circuit_dst_peer` 统一补全，6 处
+拨号构造点接入（rediscovery×2、overlay tick、pending-connect 批次、
+org-direct 批次）。`a3057f9`
+
+### 测试环境备忘
+
+- **Android 后台冻结假死**：MIUI/Android cached-app freezer 会把退到
+  后台的 App 整机冻结（所有线程 `do_freezer_trap`，0% CPU、日志静默），
+  症状酷似代码挂死。真机测试前：
+  `device_config put activity_manager_native_boot use_freezer false` +
+  `settings put global stay_on_while_plugged_in 7`。
+- **VPN（TUN 模式）会劫持入站连接的回包路由**：表现为 ping 通、TCP
+  入站全 Timeout。联调 p2p 入站前确认 VPN/TUN 已关。
+- dev_harness 指令经 run-as 写文件时 shell 转义易碎，用 base64 投递。
+
+## 五、遗留观察（未阻断，登记）
 
 - relay 响应回带的地址集 = 已登记 external 地址（公网段监听地址）；
   本机发布对外电路地址走 `build_circuit_address`（overlay 已知 relay
   地址），两者口径独立，均已验证可用。
 - `spark:relay` 共享池 provide 仍需 AutoNAT Public 才触发（R1 设计）；
   测试网内 poolSize=0 属预期，真实网络由公网节点补足。
-- 手机蜂窝 → 经 A 电路地址拨 B 的端到端验证待真机窗口（adb 在线时
-  补测，步骤见交接笔记）。
+- overlay/announce 中修复前发布的双电路脏地址自然过期；新发布已干净。
