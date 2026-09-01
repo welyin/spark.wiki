@@ -536,3 +536,18 @@ rediscovery 只由事件（发送懒触发 / 网络恢复 / 对端拨入）驱�
 
 **保留**：`Racing` 状态 + `start_rediscovery` 并行竞速本体（缓存拨号 ∥ DHT 查询，事件驱动核心）、
 `on_rediscovery_dht_hit/miss/dial_failed` 事件接线、`redial_priority_peers`（网络恢复补拨）。
+
+
+## M11 追加（2026-09-01）：M9 快照假抖动根治
+
+真机实测定性：懒连接改造后残余的「拨号突发」非 tick 周期驱动，而是 M9
+本地地址快照**假变化**——Windows 上 IPv6 临时隐私地址轮换 + VPN/虚拟网卡
+把环回地址带进快照，每数分钟抖动一次 → 武装 NetworkChangeFired →
+redial_priority_peers + 孤岛自举突发重拨（实测 75→96→118 conn_id 阶梯）。
+证据：`[NETCHG] snapshot changed` 打点（event_loop.rs，保留为诊断日志）。
+
+修复：`network_snapshot()` 可达性归一——环回地址剔除（与远端可达性无关）、
+IPv6 仅保留 /64 前缀（同前缀临时地址轮换不算网络变化）。修复后实测：
+启动一次性拨号后，任意 2 分钟窗口零新增拨号错误。
+
+注：本项与 M1–M10 同属「彻底懒连接」的落地收尾，未改设计语义。
