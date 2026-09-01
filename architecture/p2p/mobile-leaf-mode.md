@@ -118,3 +118,14 @@ false 保桌面行为；`leaf_mode` 不进协议、不进存储键（节点形�
 2. 自 PC 在线：全量同步；无自 PC：经任一成员 PC 完成组织写入/查询/收消息；
 3. 自 PC 离线：L4 覆盖后个人域离线可同步（否则排队收敛，零丢失）；
 4. 手机待机 CPU/流量不高于叶子前基线（真机实测对比，CPU 已归零基线则以流量/功耗为主指标）。
+
+## 附：市场索引通道替换（2026-09-01 追加，产品已拍板）
+
+插件市场索引不再依赖 gossipsub 订阅到达叶子，改走**数据同步分发**：
+
+- **`mkt:ann:` 注册为 pdsync 类目**（pdsync.rs CATEGORIES；计数键 `mkt:ann-count` 等连字符键不匹配前缀、天然排除；
+- 公告自含签名+PoW 为公开数据，推送走明文豁免（`classify_for_push` Plain，plugin-dist §8）；
+- **灰度**：推送侧按对端 hello 声明门控——未声明 `mkt:ann` 的对端不推该类目（防老端白名单拒收整批）；
+- 公告持久化改受管写（带 pmeta，pdsync 折叠/增量可见）；存量裸写记录由后续公告自然补齐；
+- leaf 三 topic 全不订阅（PLUGIN_ANNOUNCE 一并移出）；PC 桥 = 订阅+校验+受管落 mkt:ann+同步，叶子侧读取链路（list_plugin_announces + 核查 worker）不变。
+- 遗留：org 域覆盖（无自 PC 用户）列二期，需 org 集合或 all-members 复用 + 协议守护评审。
