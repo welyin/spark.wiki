@@ -102,7 +102,7 @@ Rust 命令（commands/system.rs 薄壳）
 | 通道 | 做法 | 手机端是否需 Spark 活着 | 代价 |
 |---|---|---|---|
 | **邮件**（SMTP/IMAP） | PC 收到新消息 → 发一封邮件到你的邮箱 | 否（系统邮件 App 弹通知） | 延迟高（分钟级）；内容经邮件服务商；只适合「有消息」的提示，不适合正文 |
-| **Telegram Bot** | PC 调 Telegram Bot API 发消息给你 | 否（Telegram 自己的推送通道） | 消息经 Telegram 服务器；需要 Telegram 账号与科学上网环境 |
+| **Telegram Bot** | PC 调 Telegram Bot API 发消息给你 | 否（Telegram 自己的推送通道） | 消息经 Telegram 服务器；需要 Telegram 账号与可访问 Telegram 的网络环境 |
 | **钉钉/企业微信/飞书 机器人 webhook** | PC 调机器人 webhook 推到群/应用消息 | 否（对应 IM 的推送通道） | 见 §3.5.1：均为**官方开放接口**，无逆向、不违协议；消息经对应厂商 |
 | **微信（个人号）** | 无官方 Bot/推送 API；网页版/第三方库（如 wechaty）均属逆向 | 否 | **违反微信用户协议**，账号有封禁风险；稳定性无保障 |
 
