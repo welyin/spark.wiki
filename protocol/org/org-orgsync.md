@@ -49,26 +49,40 @@
 - 远端墓碑合入接力补登 **org 域** dlog（`dlog:org:` 作用域）——A→B→C 拓扑中
   中继不断链；个人域 dlog 不含 `orgd:`/`org:coll:` 条目，**但存量组织键例外**
   （见 §20.2.3 双面规则）；
-- `org:coll:` 声明记录**随所属集合的同步数据一同版本化与传播**（不独立成
-  hello `collections` 条目），满足"声明先行"——对端合入数据前必已收讫声明；
+- `org:coll:` 声明记录**并入 org:structure@v1 键域全员同步**（F2-P1，2026-09
+  修订；此前随所属集合流量携带，data-accounts 集合的声明普通成员收不到——
+  实现漂移）——声明是全员可见的组织元数据，传播范围与数据面 accounts 轴
+  解耦，不经 hello 的复制组裁剪，声明先行对成员侧同样成立；
 
 #### 20.2.3 内建 all-members 集合与存量键域（O2b 定稿）
 
-存量组织数据**键不搬家**，以三个内建集合身份纳入 orgsync（内核在组织创建时
+存量组织数据**键不搬家**，以内建集合身份纳入 orgsync（内核在组织创建时
 显式声明 `accounts: all-members`，存量组织经 hello 惰性补齐声明）：
 
 | 内建集合 | merge | 键域（存量前缀，原样纳管） |
 | --- | --- | --- |
-| `org:structure@v1` | `whole` | `org:meta:{orgId}`（单记录组织结构） |
+| `org:structure@v1` | `whole` | `org:meta:{orgId}`（单记录组织结构）、`org:acl:{orgId}:`（§20.7 授权名单）、`org:coll:{orgId}:`（§20.2.1 集合声明，F2-P1 并入） |
 | `org:contacts@v1` | `lww-record` | `ct:org:{orgId}:*`（组织通讯录） |
-| `org:invites@v1` | `lww-record` | `org:inv:in:{orgId}:*`、`org:inv:out:{orgId}:*` |
 
-- 三族存量键同时仍是 **pdsync category**（自设备同步不动）；内建集合的 vv
-  折叠/增量采集/墓碑采集/入站白名单均按上表键域作用；
-- **删除日志双面规则**：存量键**本地删除**同时落 org 域 dlog 与个人域 dlog；
-  **远端 orgsync 合入的存量键墓碑**同样双登（2026-08-10 架构裁决）——
-  成员间反熵走 org dlog，自设备 pdsync 删除传播不断（含旧版本自设备）；
-  双登幂等（同一条目不重登）；`orgd:`/`org:coll:` 键两路均只登 org 域；
+- **邀请记录例外化**（F7，2026-09）：`org:inv:in:/out:` 是 per-account 一对一
+  关系状态（入站 = invitee 私有应答状态、出站 = inviter 记账），**不进
+  orgsync 流量**（键碰撞 + 传播面错位实证，org-invite-scope-fix §1）——仅经
+  pdsync `org:inv` category 在自设备间同步（换设备应答/对账），键形状不变；
+
+- `whole` 语义补充（F1，2026-09）：`org:meta` 并发合入（vv 判 Concurrent）做
+  **成员级结构化合并**（members 按 rootId 并集、分字段组按记录秩选取、
+  accessKey 写一次保留、落库连带合并 vv），非整值 LWW——规则与收敛证明见
+  [org-meta-lww-fix](../../architecture/sync/org-meta-lww-fix)；
+
+- 存量键（`org:meta`/`ct:org`/`org:inv`）同时仍是 **pdsync category**
+  （自设备同步不动）；内建集合的 vv 折叠/增量采集/墓碑采集/入站白名单
+  均按上表键域作用；
+- **删除日志双面规则**：内建集合存量键（`org:meta`/`ct:org`）**本地删除**
+  同时落 org 域 dlog 与个人域 dlog；**远端 orgsync 合入的存量键墓碑**同样
+  双登（2026-08-10 架构裁决）——成员间反熵走 org dlog，自设备 pdsync 删除
+  传播不断（含旧版本自设备）；双登幂等（同一条目不重登）；`orgd:`/
+  `org:coll:` 键两路均只登 org 域；`org:inv:*` 自 F7 退出 orgsync 后只登
+  个人域 dlog；
 - 成员表端点线形见 §20.8。
 
 | `org:acl:{orgId}:{name}@v{version}` | 授权名单（§20.7），仅 encrypted 集合 | `all-members` 系统数据（全员可见的审计面） |
@@ -96,8 +110,13 @@
   代际新旧排序依据，`ts` 对齐声明时间）；
 
 - **代际内不可变更**：同 name 同 version 的声明创建后冻结；升级 = 同名新 version
-  的独立声明（插件数据 API §6）；合入时若本地已有同 name@version 声明且内容不同 →
-  保留先见者，记冲突日志；
+  的独立声明（插件数据 API §6）；合入冲突规则（F2-P2，2026-09 修订，替代旧
+  「保留先见者」）：**策略一致**（scope/accounts/devices/merge/confidentiality/
+  space 相同）而 declaredBy/declaredAt 不同 → 按 `(declaredAt, declaredBy)`
+  字典序**小者胜**，败方原位替换（值 + 远端 pmeta 落库，不 bump 本机分量，
+  全端收敛到同一声明）；**策略真实分歧** → 维持保留先见者 + 冲突日志
+  （部署错误，不自动调和）。收敛后的 declaredBy 是 §20.7 创世 acl 锚的
+  判定基准；
 - **线上集合标识 = `{name}@v{version}`**：声明记录键、数据键、各信封的
   `collection` 字段一律携带代际后缀（不同代际的复制组/删除日志/授权名单完全隔离）；
   `version` 为字符串标签（字符集 `[0-9A-Za-z.-]`，禁 `:`/`@`；建议 semver，
@@ -138,14 +157,17 @@
 ```
 
 - `collections` 键一律携带 `@v{version}` 代际后缀（§20.2.1 线上集合标识）；
-- `collections`：本机持有的该组织各集合**折叠 vv**（逐 nodeId 取 max，同 pdsync §5.1）
+- `collections`：本机持有的该组织各集合**折叠 vv**（逐 nodeId 取 max，同 pdsync §5.1；
+  vv 分量为该节点 **per-node 单调序号**——节点全局分配器 `p2p:vvseq:{nodeId}` 逐次
+  +1，跨个人域/组织域共享一条单调序列，非 per-key 计数，与个人域同口径）
   + 每集合 `dlogAck`（已收讫**收件人**该集合删除日志最大序号，作用域
   (orgId, collection)）——hello **按收件人逐成员生成**，dlogAck 取
   `seen:{收件人rootId}:{收件人peerId}`，不可一份 body 克隆群发（水位只增不减，
   虚高会腐蚀 GC）；
 - **发送面裁剪**：hello 只发向复制组成员，且 `collections` 按"收件人 ∈ 该集合
   复制组"逐集合过滤（非复制组成员收不到 data-accounts/encrypted 集合的任何
-  摘要元数据）；
+  摘要元数据）；声明（`org:coll:`）不受此裁剪影响——已并入 org:structure
+  键域，随 all-members 集合全员可达（§20.2）；
 - `roles`：本机账号当前履职状态（`data` = 数据账号在线可服务、`gateway` = 网关活跃
   自荐）；用于数据账号在线发现、orgq 路由与 K 记账；
 - collections 条目可携带 **`degraded: true`**（O3）：数据账号对无插件运行时支撑
@@ -165,7 +187,7 @@
 { "orgId": "org_...", "collection": "finance:ledger@v1.0.0",
   "records": [
     { "key": "orgd:org_...:finance:ledger@v1.0.0:2026-08", "value": {...},
-      "meta": { "vv": {...}, "ts": 1, "nodeId": "...", "tombstone": false } },
+      "meta": { "vv": {...}, "ts": 1, "nodeId": "..." } },
     { "key": "orgd:org_...:finance:ledger@v1.0.0:2026-07", "value": null,
       "meta": { "vv": {...}, "ts": 2, "nodeId": "...", "tombstone": true }, "dseq": 8 }
   ],
@@ -173,6 +195,9 @@
 ```
 
 - 信封 `collection` 字段与记录键一律携带 `@v{version}` 代际后缀；
+- 记录 `meta` 即 DocMeta 线形（`{vv, ts, nodeId?}`）：`tombstone` 仅墓碑携带
+  且恒为 `true`，普通记录**省略该键**（serde `skip_serializing_if`）；`dseq`
+  仅墓碑携带（golden vectors `spec/vectors/orgsync.json` 已钉住两形态）；
 - `batchSeq` **0 基**（与 pdsync 一致，示例值即首批）；
 
 - 增量采集、分批、墓碑 + dseq、ACK 重发（5s/15s 水位）、严格 GC（等待集合 = 该集合
@@ -276,9 +301,17 @@
 - **grant**：owner 侧对新读者逐 epoch（1..current）各发一条——新读者可解密历史；
   **revoke**：acl epoch+1、生成新密钥、向剩余 readers 逐一投递；历史数据不追溯
   重加密（设计文档 §5）；
-- **离线补投**：投递失败落持久化 pending 键
-  `orgkey:pending:{orgId}:{collection}:{recipientRootId}:{epoch}`，对端上线
-  （hello 到达）时扫描重投；本 kind 入 dm 限流豁免（同步类同档）；
+- **离线补投**：投递失败（收件人离线/无 accessKey）落持久化 pending 键
+  `orgkey-pending:{orgId}:{collection}:{recipientRootId}:{epoch}`（连字符前缀：
+  本地键迁出 `orgkey:` 同步命名空间，2026-09 裁决），对端上线（hello 到达）
+  时扫描重投；本 kind 入 dm 限流豁免（同步类同档）；
+- **收端暂存**（F3 残余裁决，2026-09）：投递到达但「同步未到」（本地 acl
+  缺失/陈旧致 owners 校验失败，或 sender accessKey 未同步）→ 收端暂存原始
+  body 到本地键 `orgkey-deliver-stash:{orgId}:{collection}:{senderRootId}:{epoch}`
+  （同键 ts 新者覆盖）；acl 或 org:meta（成员表 accessKey 段）合入后重放
+  校验链（跳过信封新鲜度窗口），够格解包落库并清暂存。签名错误/已有
+  ≥ epoch/recipient 不符等真拒绝与幂等丢弃**不暂存**——暂存不绕过密码学
+  把关。零协议变化、零新增信封（纯本地机制）；
 - **跨成员公钥分发**：成员的 org-access 公钥经成员表 `accessKey` 字段发布
   （§20.8.1 成员身份字段、仅本人可改：`{publicKey: base64, bindSig: base64}`，
   bindSig = 域身份私钥对 `org-access:{orgId}:{publicKeyB64}` 的自签；快照合入
@@ -325,8 +358,9 @@
 
 ### 20.8 与旧链路的灰度关系
 
-- org:meta / ct:org / org:inv 等存量组织数据迁移为内建 `all-members` 集合
-  （键域映射见 §20.2.3，**键不搬家**）；org-pull / org-share 旧链路
+- org:meta / ct:org 等存量组织数据迁移为内建 `all-members` 集合
+  （键域映射见 §20.2.3，**键不搬家**；`org:inv` 邀请记录例外，F7 退出
+  orgsync 回归 personal 域，§20.2.3）；org-pull / org-share 旧链路
   **入站保留、出站按能力探测回退**（同 pdsync §7.1 口径：对端回应 orgsync
   即只走新链路）；
 - **能力探测口径**：按连接层 peerId（设备粒度）标记——收到验签通过的

@@ -11,6 +11,7 @@
 | 双端互通 | [rust-ts-interop](rust-ts-interop.md) | Rust↔TS 双端互通实验记录（阶段②收官，PASS） |
 | 前端单测 | [renderer-vitest](renderer-vitest.md) | vitest：invoke 适配层、插件桥/沙箱、市场探索、消息/通讯录 mock 接入层 |
 | 市场 e2e | [market-e2e](market-e2e.md) | 插件市场端到端（file:// 链路）：安装/更新/校验/侧载/卸载 |
+| 组织 O2 联调 | [org-o2-acceptance](org-o2-acceptance.md) | 双端/三端真实联调验收（orgsync 折叠/墓碑/orgq 受理，2026-09-02 PASS） |
 | GUI 人工验证 | [gui-verification-checklist](gui-verification-checklist.md) | 阶段③收尾清单：身份/组织/消息/通讯录/市场/插件沙箱/设置/数据治理 |
 | 真实网络 | [real-network-verification](real-network-verification.md) | UPnP/DCUtR/AutoNAT/IPv6 真机验证（试点前一次） |
 

@@ -112,7 +112,7 @@ pmeta:{recordKey}  →  DocMeta { vv, ts, nodeId, tombstone? }
 
 ### 4.3 nodeId 计数器
 
-- 每设备对自身 nodeId 的计数器单调递增（可在 meta 内现取现加，无需单独持久化——`vv[self] + 1` 即可，因为本设备写的记录 meta 里已含最新值）。
+- 每设备对自身 nodeId 的计数器单调递增，由节点全局分配器 `p2p:vvseq:{nodeId}` 逐次 +1 持久化分配（个人域/组织域共享一条单调序列，跨进程重启不回退；初始种子为存量 pmeta 扫描）。早期版本的「meta 内现取现加 `vv[self] + 1`」是 per-key 计数口径，已随 Z.4 修复废弃（2026-09 协议守护会签时回写；org 域同口径修复见 [org-vv-fix](org-vv-fix)）。
 
 ## 5. 同步协议（pdsync）
 

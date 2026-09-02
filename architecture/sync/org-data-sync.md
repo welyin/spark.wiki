@@ -41,8 +41,11 @@
   某管理员不担数据职责）；显式配置作为组织结构的一部分（`all-members`
   集合，全员同步）；
 - "零配置"的含义分两层：**配置层**，管理员无需理解任何角色概念，创建即用；
-  **数据层**，已有的组织元数据（全部是 `accounts: all-members` 集合）分布与
-  旧模型逐字节一致、依然全员全量；插件业务数据是新增能力，声明
+  **数据层**，已有的组织元数据（`org:meta`/`ct:org` 等 `accounts: all-members`
+  集合）分布与旧模型逐字节一致、依然全员全量；**例外**：邀请记录
+  （`org:inv:in/out:`）是 per-account 关系状态且含邀请码凭据，已退出
+  all-members 回归 personal 域（仅 pdsync 自设备同步，F7 裁决，见
+  [邀请记录键碰撞修复设计](org-invite-scope-fix)）；插件业务数据是新增能力，声明
   `all-members` 即等价于旧模型的全员复制，声明 `data-accounts` 才是新的
   分布行为；
 - 网关暂存的信封一律密文（noise 通道加密），网关作恶只能丢信、不能读信。
@@ -267,16 +270,46 @@ personal scope 的 residency 即 devices 轴）：
 >   双通路（权限+前缀归属+orgId 绑定）；安全评审 R/O 系发版门槛项全闭合；
 > - **测试基线**：core lib 340、kernel_orgsync_inbound 35（多轮稳定）、
 >   unit_org 162、org_vectors 10、src-tauri 166 全绿，cargo check 零 warning；
-> - **挂账**：双端/三端真实联调（O2 验收）；golden vectors 缺 orgsync/orgkey/
->   acl 组；orgkey pending 的 hello 触发重投 host 接线（resend 原语已备）；
+> - **挂账**：~~双端/三端真实联调（O2 验收）~~ **已收口（2026-09-02，PASS）**——
+>   见 [testing/org-o2-acceptance](../../testing/org-o2-acceptance)；联调新发现两项
+>   **已实施（2026-09 落地，1173 测试全绿，评审待收尾）**：F1 成员表
+>   whole-record LWW 丢更新 → [org:meta 结构化合并设计](org-meta-lww-fix)
+>   （实施后 §4 字段组并发期望矛盾经裁决按方案 A 收口为已知残余，见该文
+>   §4 裁决注记）；F2 成员侧声明 declaredBy 与 acl 创世锚冲突 →
+>   [声明全员同步与确定性收敛设计](org-acl-genesis-fix)；
+>   **F1/F2/F3 e2e 终验通过（2026-09-02 晚，规避编排移除后直验）**；
+>   **F7（已收口，2026-09-03 联调复跑确认）**：入站邀请记录键碰撞 + 无 pmeta
+>   覆盖（多被邀请人 join 间歇失败 ~5/8，详见验收记录 §3 F7）——邀请记录
+>   （in/out）退出 org:invites 全员集合回归 personal 域 + 入站写显式记账 +
+>   unlock 存量迁移，不 rekey、零键迁移，见
+>   [邀请记录键碰撞修复设计](org-invite-scope-fix)；评审通过
+>   （review/org-f7-review），协议会签通过
+>   （protocol/org/f7-invite-scope-cosign），§2 口径已同步修订；
+>   **收口条件达成：org_orgq 复跑 10 轮 F7 签名零复现（9 绿 + 1 次 F6 worker
+>   停滞抖动）+ 7 场景全量 7/7**；
+>   ~~**F6 worker 出站停滞**~~ / ~~**F8 成员表丢新成员**~~ **均已收口
+>   （2026-09-03 深夜联调复跑确认）**——F6 修复（[org-sync-stall-fix](org-sync-stall-fix)，
+>   评审 org-f6-review）：tick 注入合并 + 四阶段超时 + 心跳日志 + 故障注入，
+>   复跑确认停滞签名消除；F8 修复（[org-meta-rmw-fix](org-meta-rmw-fix)，评审
+>   org-f8-review）：`update_record_atomic` 原子段 + 写入口全收敛 + 收侧 WARN。
+>   **收口复跑：org_orgq 连跑 15 轮全绿、收侧「members 减少」WARN 归零、
+>   8 场景全量 8/8**（验收记录 §3 F8/§5）；
+>   golden vectors 缺 orgsync/orgkey/
+>   acl 组；orgkey pending 重投：**hello 触发重投接线已落地（2026-09，
+>   测试全绿）**；两项残余（收端暂存重评估 + `orgkey:pending:` 键迁出
+>   同步命名空间）按裁决实施完毕，见
+>   [org-acl-genesis-fix §7](org-acl-genesis-fix)；
 >   replica.rs overview 记账切 orgsync 平面；已退出成员 wm 键清理；
 >   QuickJS 后台运行时内同步在线查询（当前经桥承担）；host_env.rs/
 >   inbound_dm/orgsync.rs 两既有超限文件待拆；晋升管理员提示文案；
->   **联调前置（2026-08-31 记）**：org 域 vv 计数仍是 per-key
->   （`sync/meta.rs::generate_updated_meta`、`inbound_dm/orgq.rs` 墓碑
->   bump）——个人域同构的「折叠失明」缺陷（同集合第二条记录对已持首条的
->   成员不可见，见 sync-storm-fix §Z.4）在 orgsync 平面未修；须按个人域
->   范式改 per-node 序号并补双端收敛用例，作为联调前置一并验收。
+>   **联调前置（2026-08-31 记；2026-09 已修复）**：org 域 vv
+>   计数仍是 per-key（`sync/meta.rs::generate_updated_meta`、
+>   `inbound_dm/orgq.rs` 墓碑 bump）——个人域同构的「折叠失明」缺陷
+>   （同集合第二条记录对已持首条的成员不可见，见 sync-storm-fix §Z.4）
+>   在 orgsync 平面未修；已按 [org 域 vv 折叠失明修复设计](org-vv-fix)
+>   修复（`org_tombstone_local` 原语 + 共享序号分配器收口），复现回归
+>   与双端收敛用例已绿（repro_org_fold 4、kernel_orgsync_inbound 36），
+>   评审通过（见 review/org-vv-fix-review）。
 
 ### O1 概念账号化（前置：不动同步协议，先改模型与记账）
 

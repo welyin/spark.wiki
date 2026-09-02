@@ -14,4 +14,6 @@
 | [org-address](org-address) | 密钥、网关、自认证地址 |
 | [org-node-card](org-node-card) | 节点名片 |
 | [org-orgsync](org-orgsync) | 新 orgsync 协议 |
+| [org-vv-fix-cosign](org-vv-fix-cosign) | org 域 vv 折叠失明修复的协议守护会签记录（§20.3 注记 + orgsync golden vectors 核对） |
+| [f7-invite-scope-cosign](f7-invite-scope-cosign) | F7 邀请记录作用域修复的协议守护会签记录（§20.2.3 org:invites 退出 orgsync） |
 | [org-known-issues](org-known-issues) | 常量速查与已知不一致 |
