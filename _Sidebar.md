@@ -14,10 +14,13 @@
 - [通知转发](notify-relay)
 - [P2P 中继（Relay）插件](p2p-relay)
 - [业主自治业务插件](hoa-plugins)
+- [公共议题平台](public-topics)
+- [共同体模型](community-model)
 
 ### 系统架构（系统架构师）
 
 - [整体架构](architecture)
+- [共同体与公共事务总体方案](community-affairs)
 - [空间与插件模型](spaces-and-plugins)
 - [插件体系](plugin_system)
 - [插件彻底解耦与动态加载](plugin_decoupling)

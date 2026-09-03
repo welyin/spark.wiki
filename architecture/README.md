@@ -20,3 +20,4 @@
 ## 平铺文档
 
 - [整体架构](architecture.md)
+- [共同体与公共事务总体方案](community-affairs.md)：共同体域（组织加入组织）、事务容器、公共议题平台的技术可行性与总体方案（对应 product/community-model 与 product/public-topics）
