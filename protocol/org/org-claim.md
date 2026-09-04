@@ -61,3 +61,13 @@
 > claim 落库时按 deviceUid 聚合进成员端点集，同 uid 陈旧 peerId 墓碑化替换；
 > 签名载荷维持 peerId 维度不变（deviceUid 不入签名：声明者仅能伪造自身 uid，
 > 属自伤）。聚合规则见 [org-orgsync](org-orgsync) §20.8.1。
+
+> **已退役（阶段四A P2，2026-09，协议守护已会签——见
+> [p2-org-join-claim-cosign](p2-org-join-claim-cosign)）**：nodeInfoClaim 的
+> **应用面**整体退役——pull-list/pull-org 不再捎带 claim，收端不再验签落库
+> （§5.4 停用）。端点扩散的取代通道 = 成员自写 `org:member:{orgId}:{self}`
+> 条目（orgsync org:structure@v1 键域全员流动，见 [org-orgsync](org-orgsync)
+> §20.2.3）。claim 线形与验签规则保留在案：legacy join 回退开关
+> （`set_join_via_orgsync(false)`）与自设备 pull 请求验明
+> （`is_authenticated_self_request`，读验签不落库）仍引用；P4 入站清除时
+> 随 legacy 平面一并删除。

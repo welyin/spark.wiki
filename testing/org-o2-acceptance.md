@@ -35,6 +35,22 @@
 > 日志中**归零**（脱节残留观测指标，修复前连跑 12/15 命中）；8 场景全量一轮
 > 8/8。**F8 收口，F6 随之一并收口**——O2 联调暴露的 F1–F8 缺陷链至此全部
 > 闭合。连跑驱动日志存 `temp/o2-acceptance/f8-closure-runs/`。
+>
+> **阶段四A P2 联调追记（2026-09-04，commit e3200df）**：per-member 分拆 +
+> 通道迁移（join 走 stub 自举 + orgsync 收敛、claim 退役改成员自写条目、
+> org-member-removed 通知）联调**全绿**，P3 门禁的「P2 联调全绿」半条达成
+> （另半条「双写稳定观察一轮发版周期」按设计挂观察期）——见 §2.4。
+>
+> **阶段四A P3 联调追记（2026-09-04 晚，P3 工作区）**：legacy 出站停发
+> （org-share/org-pull/能力探测删除）后联调**全绿**（9 场景两轮 9/9 +
+> org_orgq 连跑 10/10）——见 §2.5。两处配套处置：join 编排的 e2e 口径
+> 更新为「应答优先」（P3 后无预录快照投递通道，预等快照是 legacy 假设）；
+> scenario_org_sync_stall 退役改写为 scenario_org_sync_soak（注入目标 S2
+> reconcile 已不存在，无注入改锚点稳态观测，保留 F6 签名探测价值）。
+>
+> **最终全量回归追记（2026-09-05，commit 42a6206，阶段一至四全部落地）**：
+> 9 场景两轮 9/9 + org_orgq 连跑 10/10 + 两个存量 flake 目标各 3 轮
+> cargo test 零复发——见 §2.6。
 
 ## 1. 环境与基建
 
@@ -87,6 +103,77 @@ encrypted 写恒受理、删除要求 from ∈ acl readers）。
    - B 再写 k3（orgq 受理）→ A/C 收讫 ✅；B 经 orgq 查询读回 k2 并本地解密
      明文一致 ✅；
 4. A/C 折叠 vv 收敛一致 ✅。
+
+### 2.4 阶段四A P2 联调（2026-09-04，commit e3200df，全绿）
+
+P2 通道迁移（join 走 stub 自举 + orgsync 收敛、claim 退役改成员自写条目、
+org-member-removed dm 通知 + org 域 pending 补投）的联调验证：
+
+- **L1/L2 join 新通道**（scenario_org 扩充，成员 E 用例）：E 不预录寻址
+  （org-add-member 不带 nodeInfo，邀请经显式 targetPeerId/addresses 直达）→
+  E 直接应答（接受编排内部 stub 自举 + connect + 有界等收敛，**不预等快照**）→
+  E 接受后 org-list 经 orgsync 收敛出现该组织 ✅ → E 自写成员条目（含自身
+  端点）→ A 的装配视图看到 E 的端点回填 ✅——claim 通道全程未参与；
+- **L3 成员移除通知**（新场景 scenario_org_remove）：在线移除 B → B 收
+  `OrgRemoved` 事件 + 本地擦除（org-list 不含该组织）✅、A 侧成员墓碑收敛
+  至 2 ✅；**离线移除 C**（C stop-p2p → A 移除 → C 上线）→ 通知经 org 域
+  pending 队列补投到达（on_peer_app_ready flush）→ C 收事件 + 本地擦除 ✅；
+- **回归**：9 场景全量一轮 9/9（org 27.7s / org_data 19.5s / org_orgq 33.0s /
+  org_remove 28.6s / org_sync_stall 64.0s / 其余照旧）；org_orgq 连跑 10 轮
+  全绿（9.6–10.5s/轮），F6/F7/F8 签名零复现，30 个节点日志零异常签名
+  （无 shrinks-members WARN / 无「组织邀请不存在」/ 无 budget exceeded /
+  无 panic）。连跑驱动日志存 `temp/o2-acceptance/p2-reruns/`。
+- 结论：**P3 门禁「P2 联调全绿」达成**；另半条「分拆双写在联调环境稳定观察
+  一轮发版周期」按设计进入观察期。
+
+### 2.5 阶段四A P3 联调（2026-09-04 晚，legacy 出站停发，全绿）
+
+P3 删除 org-share 推送 / org-pull 反熵 / 能力探测回退（push.rs/pull.rs/
+recovery.rs/replica.rs/dial.rs 删除），join/移除/sync-now 全走 orgsync。
+
+- **e2e 口径配套修正（非内核回归）**：P3 落地后 join 段曾确定性失败于
+  「预等预录快照」——预录成员在应答前已无任何快照投递通道（推送已删、
+  hello 对未知组织拒收），该等待是 legacy 推送时代的假设。内核设计意图
+  （`org_join_ops.rs`）为应答驱动：stub 自举 + connect + 有界等 orgsync
+  收敛 + 成员自写条目。四个 org 族场景的 join 编排统一改为「收邀请 →
+  直接应答（幂等可重试）→ 应答后收敛确认」。修正后全绿。
+- **scenario_org_sync_stall 处置**：退役改写为 **scenario_org_sync_soak**
+  （故障注入目标 S2 reconcile/org-pull 已随 P3 删除；S1/S3 无现成注入点，
+  加注入需动内核，超测试侧范围）。soak 无注入、纯锚点观测（45s 窗：tick
+  心跳持续、queue_depth ≤3、hello 间隔 ≤55s）——保留对 F6 原始故障形态
+  （队列积压 + hello 中断）的回归探测能力。注入命令 fault-org-pull-blackhole
+  留存在 e2e_node（无害），如需 S1/S3 注入面请内核侧评估。
+- **回归**：9 场景全量两轮 9/9（两轮逐场景耗时一致：chat ~81.6s /
+  devices ~18.2s / friends ~48s / org ~28.1s / org_data ~20.4s /
+  org_orgq ~33.0s / org_remove ~29.3s / org_sync_soak ~63.4s /
+  profile ~19.4s）；org_orgq 连跑 10/10（10.4s/轮），F6/F7/F8 签名零复现。
+  连跑日志存 `temp/o2-acceptance/p3-reruns/`。
+- **join 稳定性（重点观察项）**：P3 后预录-only 无 bootstrap 通道，join 全靠
+  邀请流 + orgsync 收敛——两轮全量 + 10 连跑中 org 族 join 段零失败；
+  removed 通知离线补投（org_remove 的 C 分支）两轮均通过。
+
+### 2.6 最终全量回归（2026-09-05，commit 42a6206，阶段一至四收尾验收）
+
+- **全量 9 场景两轮 9/9**：
+  | 场景 | 轮 1 | 轮 2 |
+  | --- | --- | --- |
+  | chat | 84.0s | 106.5s |
+  | devices | 25.8s | 18.3s |
+  | friends | 54.0s | 48.1s |
+  | org | 28.3s | 28.4s |
+  | org_data | 20.4s | 20.3s |
+  | org_orgq | 33.1s | 32.5s |
+  | org_remove | 29.4s | 30.1s |
+  | org_sync_soak | 63.6s | 63.5s |
+  | profile | 19.5s | 19.4s |
+- **org_orgq 连跑 10/10**（10.4–10.6s/轮）；30 个节点日志扫描：F6（心跳
+  中断/budget exceeded）/ F7（「组织邀请不存在」）/ F8（shrinks members
+  WARN/panic）签名**全部零复现**。日志存 `temp/o2-acceptance/final-reruns/`。
+- **存量 flake 观察**（cargo test 各 3 轮，与 e2e 第 1 轮并发负载下）：
+  `kernel_orgsync_inbound::member_online_write_denied_maps_access_denied`
+  3/3 通过（~18s/轮）；`kernel_plugin_runtime` 3/3 通过（20 用例，
+  ~19s/轮）——**今日零复发**（仅记录，未修；历史上均为间歇闪烁，继续
+  观察，若复发率回升再立项）。
 
 ### 2.3 F1/F2/F3 修复终验（2026-09-02 晚，规避编排全移除后）
 

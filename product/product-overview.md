@@ -88,7 +88,7 @@ Spark 在这些场景下提供与主流协作工具同等的使用体验，但�
 
 当前在**阶段③收尾 + GUI 全量人工验收**阶段。`desktop/` 旧 TS 代码已冻结只读，验收通过后整体删除退役。
 
-移动端（阶段⑤）待启动，验证里程碑（阶段⑥ 业委会投票 + 街道办存证）排在其后。
+移动端（阶段⑤）待启动。其后为两个验证里程碑：**阶段⑥ Spark 自举**（Spark 自身的开发、发布、分发、反馈闭环全部在 Spark 上完成，见 [开发计划](development_plan)）、**阶段⑦ 业委会投票 + 街道办存证**。
 
 > 详细排期与验收标准见 [开发计划](development_plan)。
 
@@ -99,6 +99,7 @@ Spark 在这些场景下提供与主流协作工具同等的使用体验，但�
 | 想看什么 | 去看 |
 |---|---|
 | 开发计划与排期 | [development_plan](development_plan) |
+| 共同体模型与公共议题平台 | [community-model](community-model) / [public-topics](public-topics) / [community-affairs](community-affairs) |
 | 架构设计（分层/模块/同步/寻址等） | [architecture](architecture) |
 | UI 设计定稿 | [ui/](ui) |
 | 协议字节级规格 | [protocol](protocol) |

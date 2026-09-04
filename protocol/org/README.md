@@ -16,4 +16,9 @@
 | [org-orgsync](org-orgsync) | 新 orgsync 协议 |
 | [org-vv-fix-cosign](org-vv-fix-cosign) | org 域 vv 折叠失明修复的协议守护会签记录（§20.3 注记 + orgsync golden vectors 核对） |
 | [f7-invite-scope-cosign](f7-invite-scope-cosign) | F7 邀请记录作用域修复的协议守护会签记录（§20.2.3 org:invites 退出 orgsync） |
+| [org-invitations-cosign](org-invitations-cosign) | org:invitations@v1 管理面邀请投影的协议守护会签记录（§20.2.3 新增内建集合） |
+| [org-member-split-cosign](org-member-split-cosign) | 阶段四A·P1 per-member 成员记录分拆的协议守护会签记录（§20.2.3 org:member: 键域） |
+| [p2-org-join-claim-cosign](p2-org-join-claim-cosign) | 阶段四A·P2 的协议守护会签记录（join 改 orgsync 收敛等待、org-member-removed kind、claim 应用面退役） |
+| [p3-legacy-outbound-retirement-cosign](p3-legacy-outbound-retirement-cosign) | 阶段四A·P3 的协议守护会签记录（legacy 出站停发 + dm 限流豁免扩列核对） |
+| [evidence-anchor-cosign](evidence-anchor-cosign) | 阶段四F 存证锚定/导出实施的协议守护会签记录（验签材料内嵌偏差，sync-evidence §6–§10） |
 | [org-known-issues](org-known-issues) | 常量速查与已知不一致 |

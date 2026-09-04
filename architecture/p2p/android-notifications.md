@@ -1,8 +1,11 @@
 # Android 消息提醒与后台存活
 
-> 状态：设计草案（2026-08）
+> 状态：**已实施**（2026-09 阶段四C 落地：§5 前台服务、§2 通知（含系统事件口径）、§6 原生网络回调、设置页说明文案；编译级验证（§7 上半表）全过——Rust aarch64-linux-android check 绿、Kotlin 编译 + manifest 合并绿、core 全量 1222 绿、前端 vitest 470 + vue-tsc + build 绿；gradlew assembleDebug 全链被离线环境的 tauri-cli devtools WebSocket 依赖挡住（rustBuild 步），Kotlin/manifest 已单独验证。运行时验证留真机联调（§7 下半表清单不变）。
+> 历史：（2026-08 草案 → 2026-09 阶段四C 定稿：新增 §5 前台
+> 服务落地细化、§6 ConnectivityManager 原生网络回调、§7 验证方案与本机
+> 环境边界；§2.2 补 next.md 系统消息口径注记）。
 > 主题：移动端新消息的系统通知（提醒）与「进程被杀后还能不能收到消息」的边界。
-> 关联：[peer-rediscovery](peer-rediscovery)（断连恢复）、[personal-data-sync](../sync/personal-data-sync)（离线补同步）、[device-trust-and-biometric](../identity/device-trust-and-biometric)（移动端登录态）。
+> 关联：[peer-rediscovery](peer-rediscovery)（断连恢复）、[personal-data-sync](../sync/personal-data-sync)（离线补同步）、[device-trust-and-biometric](../identity/device-trust-and-biometric)（移动端登录态）、[mobile-leaf-mode](mobile-leaf-mode)（叶子模式）。
 
 ## 1. 问题定义
 
@@ -39,8 +42,15 @@ Rust 命令（commands/system.rs 薄壳）
 - **运行时权限**：Android 13+（API 33）需运行时申请 `POST_NOTIFICATIONS`。在 `AndroidManifest.xml` 声明 + `MainActivity` 首次启动时申请；用户拒绝则通知静默失败，前端降级为仅应用内角标。
 - **通知通道**（NotificationChannel，用户可在系统设置里单独关）：
   - `messages`：聊天消息，importance = default/high（可响铃/震动）；
-  - `system`：系统通知（插件安装/升级、组织邀请等），importance = low（静默）。
-- **通知内容**：标题 = 会话名（`conversation.title`），正文 = `message.content` 截断约 80 字符；`setGroup("messages")` + `setNumber(unreadCount)` 聚合成组，多条消息不刷屏。
+  - `system`：系统通知（插件安装/升级、组织邀请等），importance = low（静默）；
+  - `keepalive`：前台服务常驻通知专用（§5），importance = min（无声音震动、
+    可一键进设置关闭）；
+- **通知内容**：标题 = 会话名（`conversation.title`），正文 = `message.content` 截断约 80 字符；`setGroup("messages")` + `setNumber(unreadCount)` 聚合成组，多条消息不刷屏；
+- **系统事件口径（next.md 产品决策对齐，2026-09 补）**：「添加设备成功」
+  等需告知用户的事件**不做弹出 tips、落消息页系统会话**（`sys:notice`
+  系统会话，org-invite 卡片同通道已有先例）；系统事件的系统通知**只做
+  泛化提醒、不含具体内容**（标题「Spark」、正文「你有一条新的系统消息」），
+  内容以消息页系统会话内的记录为准——通知是铃铛，会话记录是留痕；
 - **点击跳转**：PendingIntent → `MainActivity`（`launchMode=singleTask` 已设，复用现有任务栈），extra 携带 `spaceKey`/`convId`；前端启动时读取后经 `requestOpenChat`（已有 pending-chat 收敛模式）定位到会话。
 - **稳定通知 id**：`convId` 的 hash 作为 `NotificationManager.notify(id, ...)` 的 id——同会话新消息覆盖旧通知而不是堆叠。
 - **防抖**：同会话 3 秒内的连续消息合并为一条通知（更新正文与计数），不逐条弹。
@@ -180,3 +190,109 @@ PC 上的 Spark（插件）
 3. **前端编排**：`src/stores/notify.ts`——前台/免打扰/3 秒防抖判断，点击通知经 `requestOpenChat` 进会话。
 4. **兜底**：WorkManager 周期任务（进程被杀后补拉 + 补通知），单独评估排期。
 5. **转发插件（可选，独立排期）**：`spark-plugin-notify-relay`——事件订阅 + 过滤规则 + 用户配置的转发目标，第三方分发。
+
+## 5. 前台服务保活落地细化（阶段四C 定稿）
+
+### 5.1 机制选型：沿用既有 hand-rolled JNI，不引入 Tauri 插件脚手架
+
+现状先例：`MainActivity.kt` 的 `nativeSetActivity` /
+`nativeSetBiometricHelper`（Kotlin helper + `nativeSet*` 注册 Rust 静态
+格，`src-tauri/src/android_activity.rs`/`biometric_android.rs`）。前台服务
+与网络回调同形态落地，不引入 Tauri v2 插件脚手架（功能面未超 JNI 边界，
+多一套插件机制是净复杂度）。
+
+### 5.2 服务形态与启停
+
+- `SparkKeepAliveService : Service`，`foregroundServiceType="dataSync"`
+  （API 34+ 强制声明类型；dataSync 是「保持数据同步连接」的正解类型，
+  Google Play 无需额外审核声明——区别于 media/location 类）；
+- Manifest 权限：`FOREGROUND_SERVICE` +
+  `FOREGROUND_SERVICE_DATA_SYNC`（API 34+）；
+- **启动时机**：内核 `start_p2p` 成功（事件泵存活）→ 命令层调原生
+  `startForegroundService` 挂常驻通知（`keepalive` 渠道，文案
+  「Spark 正在保持连接」，点击进设置页说明）；**停止时机**：用户登出 /
+  停止 P2P / 应用显式退出；
+- **与 leaf mode 的关系**：正交。leaf（`SPARK_LEAF`，lib.rs:167–172，
+  移动端默认开）决定「是否为他人提供数据/路由服务」；前台服务决定
+  「本进程活着收自己的消息」。leaf 下前台服务职责仅限自身收发，文档
+  与设置页文案不暗示「帮助网络」；
+- **与 moveTaskToBack 的关系**：前者防被杀、后者管返回键语义（既有
+  注释口径不变），叠加使用。
+
+### 5.3 国产 ROM 与电口政策
+
+- 前台服务是合规标准姿势；**不主动申请**
+  `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`（商店敏感权限）——设置页放
+  「后台运行说明 + 引导用户手动加白名单（自启动/省电无限制）」的说明
+  文案与系统设置跳转入口；
+- 国产 ROM（小米/华为/OPPO/vivo）的额外杀后台策略无法从代码侧根治：
+  如实写入设置页说明 + WorkManager 兜底（§3.3 既定，维持「可后续」
+  分级）收窄死透窗口。
+
+## 6. ConnectivityManager 原生网络回调（替代浏览器 online/offline）
+
+### 6.1 现状与问题
+
+- 现状：App.vue:633–641 的浏览器 `online`/`offline` 事件 →
+  `electronAPI.p2p.networkChanged()` → `commands/p2p.rs:289`
+  `p2p_network_changed` → 内核网络变更处理（防抖 + 地址快照比对 +
+  relay 重建 + 优先类目重拨，事件循环
+  `NETWORK_CHANGE_MIN_INTERVAL_MS` 防抖既有）；
+- 浏览器事件在 Android WebView 语义粗糙：只反映「有没有网」，**不反映
+  Wi-Fi↔蜂窝的默认网络切换**（切换时 online/offline 可能都不触发——
+  恰是移动场景最高频的网络变更）；后台/锁屏时 WebView 事件投递不可靠。
+
+### 6.2 裁决：原生回调为主，浏览器事件降为桌面通路
+
+- `NetworkHelper.kt`：Application 级
+  `ConnectivityManager.registerDefaultNetworkCallback`（随进程存活，
+  覆盖后台）；`onAvailable`/`onLost`/`onCapabilitiesChanged`（仅当
+  网络能力真实变化）→ **500ms 去抖**（切换瞬间三连发是常态）→
+  JNI 调 Rust；
+- Rust 侧通路：`nativeSet*` 同款注册 + 内核句柄槽（KernelState 的
+  Arc）→ 直接调 `kernel.p2p_network_changed()`——**不经前端 WebView
+  转发**（后台/锁屏时不可靠，被否）；
+- 内核侧零改动：`p2p_network_changed` 的防抖与快照比对天然幂等，
+  原生回调与浏览器事件双源上报无害（桌面继续走浏览器事件；Android
+  上浏览器事件成为冗余备份）；
+- Manifest 追加 `ACCESS_NETWORK_STATE` 权限（普通权限，安装即授）。
+
+## 7. 验证方案与本机环境边界（Windows 开发机）
+
+**环境探测结论**：本机具备 Android SDK（`D:\Android\sdk`）+ NDK
+26.1.10909125 + rustup 四个 android target（aarch64/armv7/i686/x86）
+→ **编译级验证可做**；无真机/模拟器 → **运行时验证留真机联调**。
+
+| 验证项 | 本机可做 | 方式 |
+| --- | --- | --- |
+| Rust 侧编译 | ✅ | `cargo check --target aarch64-linux-android`（src-tauri） |
+| Kotlin 编译 + Manifest 合并 | ✅ | `gradlew :app:assembleDebug`（SDK/NDK 在位；首次构建耗时） |
+| 权限/服务声明静态核对 | ✅ | 合并后 manifest 检查 |
+| 通知弹出/渠道行为/权限申请流 | ❌ | 真机联调（troubleshooting 角色的 Android 真机调试流程） |
+| 前台服务存活率（含 ROM 杀后台） | ❌ | 真机联调（灭屏/退后台/清理后台三态） |
+| 网络回调时序（Wi-Fi↔蜂窝切换） | ❌ | 真机联调（对比浏览器事件缺失场景） |
+
+**真机联调清单**（交付测试/排障角色）：通知三渠道行为与权限拒绝降级；
+前台服务灭屏 30min 存活 + 收消息弹通知；Wi-Fi↔蜂窝切换后 10s 内
+恢复收发（对照组：禁用原生回调时同场景不恢复）；清理后台后的
+WorkManager 兜底行为（若该批落地）。
+
+## 8. 改动文件清单（预估）
+
+| 文件 | 改动 |
+| --- | --- |
+| `gen/android/app/src/main/AndroidManifest.xml` | +`POST_NOTIFICATIONS` / `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_DATA_SYNC` / `ACCESS_NETWORK_STATE` 权限 + service 声明 |
+| `gen/android/.../MainActivity.kt` | 通知渠道创建 + 通知权限运行时申请 + 服务启停调用点 |
+| 新 `KeepAliveService.kt` / `NotificationHelper.kt` / `NetworkHelper.kt` | 前台服务 / 通知构造 / 网络回调（Application 级注册 + 500ms 去抖） |
+| `src-tauri/src/android_activity.rs`（或新 `android_native.rs`） | 新 nativeSet* 注册 + notify/keepalive/network 的 Rust 入口；网络回调直调内核 |
+| `src-tauri/src/commands/system.rs` | `system_notify_chat` / `system_notify_generic` 薄壳（桌面 no-op） |
+| 前端 `src/stores/notify.ts`（新）+ command-map/types/api 三层 | 判流（前台/免打扰/3s 防抖）+ 系统事件泛化提醒；App.vue 浏览器事件保留为桌面通路 |
+| `code/core` 内核 | **零改动**（`p2p_network_changed` 既有） |
+
+## 9. 分级
+
+**本期做**：§5 前台服务、§2 通知（含系统事件口径）、§6 原生网络回调、
+设置页说明文案；编译级验证（§7 上半表）。
+
+**可后续做**：WorkManager 兜底（§3.3 既定分级不变）；转发通知插件
+（§3.6，独立排期）；真机联调清单（随移动端批次）。

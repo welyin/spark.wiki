@@ -15,3 +15,5 @@
 | [p2p-dm](p2p-dm) | dm 直连协议（1:1 消息与好友） |
 | [p2p-app-messages](p2p-app-messages) | 应用消息（服务号模型） |
 | [p2p-known-issues](p2p-known-issues) | 常量速查与已知不一致 |
+| [p2p-org-mail](p2p-org-mail) | org-mail 直连协议（跨组织网关邮箱，§21，协议先行于实现） |
+| [dcutr-cosign](dcutr-cosign) | 阶段四D dcutr 打洞接入的协议守护会签记录（p2p-netstack §1.1） |

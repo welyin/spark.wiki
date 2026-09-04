@@ -23,7 +23,10 @@
   - 缺 requesterRootId → `ok:false, reason:"missing-requester-root"`
   - 仅列出通过成员校验的组织（见 [org-sync](org-sync) §9.2），`sync` 为该组织 `record.sync.versions`
 - **nodeInfoClaim 处理顺序**（org-pull-sync.ts:162-198）：先判定 requesterRootId 是否为本地任一组织成员，
-  是才处理 claim（claim 可能 bump 版本），处理后**重新读取全部组织记录**再生成响应列表
+  是才处理 claim（claim 可能 bump 版本），处理后**重新读取全部组织记录**再生成响应列表。
+  **阶段四A P2 起 claim 应用面退役**（见 [org-claim](../org/org-claim) 末注）：收端不再验签落库/
+  bump 版本，payload 的 claim 字段仅继续供自设备请求验明（`is_authenticated_self_request`，
+  读验签不落库）；请求侧默认不再捎带（legacy join 回退开关路径除外）
 
 ### 9.3 org-pull-org（拉取单个组织）
 

@@ -4,7 +4,9 @@
 ## 20. orgsync：组织数据同步协议（账号角色模型）
 
 > 状态：**设计定稿，实现中**（分期与验收见 [组织数据同步](org-data-sync) §8）。
-> 上线后与 §4–§12 的 org-share/org-pull 旧链路并存一个版本，按能力探测灰度（§20.8）。
+> 上线后与 §4–§12 的 org-share/org-pull 旧链路并存一个版本；**阶段四A P3
+> （2026-09）起旧链路出站已停发**（能力探测回退一并删除），仅入站面保留
+> 至 P4 统一清除（§20.8）。
 
 ### 20.1 总览
 
@@ -47,8 +49,8 @@
   按设备维护，同账号多设备的 ack 不可混用（pdsync 同款理由）；GC 等待集合 =
   复制组成员的**已知设备水位取 min**，无任何水位记录 → 阻塞不清；
 - 远端墓碑合入接力补登 **org 域** dlog（`dlog:org:` 作用域）——A→B→C 拓扑中
-  中继不断链；个人域 dlog 不含 `orgd:`/`org:coll:` 条目，**但存量组织键例外**
-  （见 §20.2.3 双面规则）；
+  中继不断链；个人域 dlog 不含 `orgd:`/`org:coll:` 条目，**但存量组织键与
+  `org:invpub:`/`org:member:`/`org:evi:anchor:` 例外**（见 §20.2.3 双面规则）；
 - `org:coll:` 声明记录**并入 org:structure@v1 键域全员同步**（F2-P1，2026-09
   修订；此前随所属集合流量携带，data-accounts 集合的声明普通成员收不到——
   实现漂移）——声明是全员可见的组织元数据，传播范围与数据面 accounts 轴
@@ -61,28 +63,65 @@
 
 | 内建集合 | merge | 键域（存量前缀，原样纳管） |
 | --- | --- | --- |
-| `org:structure@v1` | `whole` | `org:meta:{orgId}`（单记录组织结构）、`org:acl:{orgId}:`（§20.7 授权名单）、`org:coll:{orgId}:`（§20.2.1 集合声明，F2-P1 并入） |
+| `org:structure@v1` | `whole` | `org:meta:{orgId}`（单记录组织结构）、`org:acl:{orgId}:`（§20.7 授权名单）、`org:coll:{orgId}:`（§20.2.1 集合声明，F2-P1 并入）、`org:member:{orgId}:`（per-member 成员记录，阶段四A P1 并入，协议守护已会签——见 [org-member-split-cosign](org-member-split-cosign)）、`org:evi:anchor:{orgId}:`（存证节点锚记录，阶段四F 并入——已实施，线形见 [sync-evidence](../sync-evidence) §6–§8） |
 | `org:contacts@v1` | `lww-record` | `ct:org:{orgId}:*`（组织通讯录） |
+| `org:invitations@v1` | `lww-record` | `org:invpub:{orgId}:{inviterRoot}:{inviteeRoot}`（管理面邀请投影，batch3 §2——双维度定键、值不含 inviteCode，真源是 personal 域 `org:inv:out:` 记录，同 batch 双写） |
 
 - **邀请记录例外化**（F7，2026-09）：`org:inv:in:/out:` 是 per-account 一对一
   关系状态（入站 = invitee 私有应答状态、出站 = inviter 记账），**不进
   orgsync 流量**（键碰撞 + 传播面错位实证，org-invite-scope-fix §1）——仅经
   pdsync `org:inv` category 在自设备间同步（换设备应答/对账），键形状不变；
+- **管理面邀请投影**（batch3 §2，2026-09）：`org:invitations@v1` 的值线形 =
+  `{inviter, invitee, status, createdAt, updatedAt}`（公开元数据，**不含
+  inviteCode**——出站记录本就不存邀请码，投影维持此边界）；真源为 personal
+  域 `org:inv:out:` 记录，邀请发送/状态流转（回执受理、对账置 accepted）时
+  与原记录**同一 batch** 双写；仅 Outgoing 方向有投影（入站记录维持 F7 裁决
+  不进 orgsync）；`org:invpub:` **不是 pdsync category**（pdsync `org:inv`
+  category 前缀为 `org:inv:in:`/`org:inv:out:`，不覆盖 `org:invpub:`——自设备
+  面由真源记录承担）；与 F7 键域互不重叠；
 
 - `whole` 语义补充（F1，2026-09）：`org:meta` 并发合入（vv 判 Concurrent）做
   **成员级结构化合并**（members 按 rootId 并集、分字段组按记录秩选取、
   accessKey 写一次保留、落库连带合并 vv），非整值 LWW——规则与收敛证明见
   [org-meta-lww-fix](../../architecture/sync/org-meta-lww-fix)；
 
+- **per-member 成员记录**（阶段四A P1，2026-09，协议守护已会签）：
+  `org:member:{orgId}:{rootId}` 逐成员一条，merge = `lww-record`（vv + ts
+  既有规则）；并发合入（vv 判 Concurrent）做**条目级结构化合并**——字段组
+  按条目秩 `(pmeta.ts, canonical 字节)` 选取、accessKey 写一次守卫（本地
+  Some 且与 incoming 不同 → 保留本地 + WARN）、nodeInfo 端点集与 extra
+  并集（`merge_member_record`，F1 成员条目逻辑降级复用）；**成员移除 =
+  成员记录墓碑**（org 域 dlog 接力传播，复制组确认后 GC——GC 等待集合按
+  当前成员表动态计算，被踢者出表后不阻塞其墓碑 GC）。双写/混跑期
+  `org:meta` 的 members 段保留（旧端读它无感）：新端全部 org:meta 变更
+  双写 whole + 变更成员条目，读路径为装配视图（summary + `org:member:`
+  前缀扫描，条目逐 rootId 覆盖 whole 同名成员、墓碑排除）；收旧端 whole
+  流量在合入点**就地投影**出成员条目（远端语义不 bump 本机）。设计全文
+  见 [org-member-split-and-legacy-retirement](../../architecture/sync/org-member-split-and-legacy-retirement)；
+
 - 存量键（`org:meta`/`ct:org`/`org:inv`）同时仍是 **pdsync category**
   （自设备同步不动）；内建集合的 vv 折叠/增量采集/墓碑采集/入站白名单
   均按上表键域作用；
+- **存证节点锚记录**（阶段四F，协议先行）：`org:evi:anchor:{orgId}:{nodeId}`
+  逐节点一条 LWW 自覆盖记录（ts/vv 裁决，每节点只写自己的键），并入
+  org:structure@v1 全员流动；记录线形、签名载荷与分叉检测语义见
+  [sync-evidence](../sync-evidence) §6–§8。同步面不验签（密码学校验在
+  治理/导出/核验消费点执行）；本地删除路由与 `org:member:` 同型
+  （双登 org 域 dlog[org:structure@v1] + 个人域 dlog，见上双面规则）；
+  **实施注意**：`versioned.rs` 的 managed/is_org_key/org_scope_of 前缀
+  清单需随实施补 `org:evi:anchor:`（设计 §5 未列该文件，登记于此）；
 - **删除日志双面规则**：内建集合存量键（`org:meta`/`ct:org`）**本地删除**
   同时落 org 域 dlog 与个人域 dlog；**远端 orgsync 合入的存量键墓碑**同样
   双登（2026-08-10 架构裁决）——成员间反熵走 org dlog，自设备 pdsync 删除
   传播不断（含旧版本自设备）；双登幂等（同一条目不重登）；`orgd:`/
-  `org:coll:` 键两路均只登 org 域；`org:inv:*` 自 F7 退出 orgsync 后只登
-  个人域 dlog；
+  `org:coll:` 键两路均只登 org 域；`org:member:`（org:structure 键域，
+  阶段四A P1）与 `org:invpub:`（org:invitations 键域）**本地删除**与存量键
+  同路由**双登**（org 域 dlog 各按所属集合作用域 + 个人域 dlog——版本化
+  中间件通用路由；二者均非 pdsync category，个人域条目不参与折叠/增量，
+  墓碑经个人 dlog 到达自设备后与 orgsync 墓碑同义幂等；远端 orgsync 合入的
+  墓碑走 B4 no-dlog 变体 + 本机补登 org 域 dlog，不进个人域）；`org:evi:anchor:`
+  （阶段四F）删除同 `org:member:` 路由双登；`org:inv:*`
+  自 F7 退出 orgsync 后只登个人域 dlog；
 - 成员表端点线形见 §20.8。
 
 | `org:acl:{orgId}:{name}@v{version}` | 授权名单（§20.7），仅 encrypted 集合 | `all-members` 系统数据（全员可见的审计面） |
@@ -269,8 +308,9 @@
   最旧淘汰；成员被移除时按合入检测尽力擦除（缓存/队列/在线目录）；
 - 在线数据账号目录 `orgq:da:online:{orgId}:{rootId}`（hello roles 含 data 时
   更新），成员侧路由按「数据账号集 ∩ 目录 ∩ 连接在线」选择目标；
-- 限流沿用 dm 按 from 计数模式（orgq 两 kind **不在**同步类豁免名单——
-  成员级流量须受限流约束）。
+- 限流沿用 dm 按 from 计数模式：**orgq-req 不在**同步类豁免名单（成员级
+  流量须受限流约束）；**orgq-resp 自阶段四A P3 起豁免**——应答由请求方
+  主动拉起，洪泛面由 req 侧限流守住（p2p-dm §19 豁免清单同口径）。
 
 ### 20.6 `orgkey-deliver`（O4，密钥定向投递）
 
@@ -361,16 +401,18 @@
 - org:meta / ct:org 等存量组织数据迁移为内建 `all-members` 集合
   （键域映射见 §20.2.3，**键不搬家**；`org:inv` 邀请记录例外，F7 退出
   orgsync 回归 personal 域，§20.2.3）；org-pull / org-share 旧链路
-  **入站保留、出站按能力探测回退**（同 pdsync §7.1 口径：对端回应 orgsync
-  即只走新链路）；
-- **能力探测口径**：按连接层 peerId（设备粒度）标记——收到验签通过的
-  orgsync-hello/need/data 即置位，只增不减、进程重启清零（宁可双链路幂等
-  并行，不误停旧端回退）；出站 org-share 快照推送与 org-pull 反推对已置位
-  端停用，未置位端照旧；
+  **入站保留、出站已停发**（阶段四A P3，2026-09：主动发起全部删除——
+  keepalive 对账、org-share 推送、手动 sync-now、join 主通道，由 orgsync
+  反熵承接；legacy join 回退开关路径除外，见 [org-join](org-join) §6）；
+- **能力探测（P3 起已删除，留档）**：原口径为按连接层 peerId（设备粒度）
+  标记——收到验签通过的 orgsync-hello/need/data 即置位，只增不减、进程
+  重启清零；出站 org-share 快照推送与 org-pull 反推对已置位端停用。
+  P3 出站停发后探测失去消费方，随出站一并删除；
 - 插件 `doc:plugin:` 旧通道（§11 pluginDocs 随快照）由 declareCollection 取代，
   迁移映射见 [插件数据 API](plugin-data-api)；迁移幂等（已声明/已迁入跳过，
-  sync-disabled 不迁）；**旧通道停用按收件人能力**——未置位 orgsync 的旧端
-  仍随快照收到 pluginDocs；
+  sync-disabled 不迁）；~~旧通道停用按收件人能力~~——P3 起能力探测已删，
+  pull-org 响应的 pluginDocs **恒按旧端口径携带**（不裁剪），P4 入站清除时
+  随 legacy 平面一并退役；
 - 双线并存期间以 orgsync 的 vv 裁决为准——同一记录两路到达时 pmeta 时间戳/向量
   裁决天然幂等。
 

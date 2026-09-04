@@ -83,6 +83,12 @@ sync.ts:26-48）——`recoverySecret`、`orgSecret`
 
 ## 7. org-share 推送流程（org-share-sync.ts:384-484）
 
+> **出站已停发（阶段四A P3，2026-09，协议守护已会签——见
+> [p3-legacy-outbound-retirement-cosign](p3-legacy-outbound-retirement-cosign)）**：org-share 推送
+> （含能力探测回退与 pubsub 兜底）全部删除——组织更新传播由 orgsync
+> 反熵承接（写入事件即时 hello + tick 周期 hello，见 [org-orgsync](org-orgsync)）。
+> **入站接收保留**（旧端推送仍合入，P4 统一清除）。以下为历史线形留档。
+
 发送 `syncOrganizationToMember(nodeInfo, targetRootId, organization)`：
 
 1. `syncId = randomBytes(12).toString('hex')`（24 hex，:391）

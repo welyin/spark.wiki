@@ -299,9 +299,30 @@ personal scope 的 residency 即 devices 轴）：
 >   测试全绿）**；两项残余（收端暂存重评估 + `orgkey:pending:` 键迁出
 >   同步命名空间）按裁决实施完毕，见
 >   [org-acl-genesis-fix §7](org-acl-genesis-fix)；
->   replica.rs overview 记账切 orgsync 平面；已退出成员 wm 键清理；
->   QuickJS 后台运行时内同步在线查询（当前经桥承担）；host_env.rs/
->   inbound_dm/orgsync.rs 两既有超限文件待拆；晋升管理员提示文案；
+>   replica.rs overview 记账切 orgsync 平面：**前置已落地（阶段二，
+>   orgsync 反哺记账）；K 口径细分（all-members 无 K / data-accounts 按
+>   （数据账号×PC 设备）计 K=3）裁决已定、待实施，见
+>   [org-followups-batch2 §1](org-followups-batch2)**；
+>   ~~已退出成员 wm 键清理~~ **已收口（阶段二）**；
+>   ~~QuickJS 后台运行时内同步在线查询（当前经桥承担）~~ **方案已定、
+>   待实施**（[org-followups-batch3 §3](org-followups-batch3)）；
+>   ~~host_env.rs/inbound_dm/orgsync.rs 两既有超限文件待拆~~ **已收口
+>   （阶段二）**；晋升管理员提示文案；
+>   **两项普查已执行（阶段二）并裁决**：friend 系 7 个 raw 调用点 +
+>   `_pdsync` 函数 raw 句柄普查（F7 遗留）——真实朋友记录两点补本机
+>   记账、自记录/快照路径维持现状，见
+>   [org-followups-batch2 §2](org-followups-batch2)（待实施）；
+>   **阶段四A（per-member 分拆 + legacy 退役）**：P0–P2 已实施、评审
+>   通过（org-p1-split-review / org-p2-channel-review，1229 全绿）；
+>   P2 评审上报两疑点已裁决（stub 压低 pmeta.ts=0；对账触发收紧为
+>   「invitee 自写分量到达」），裁决实现经 org-p2-rulings-review 会签
+>   （1232 全绿），见
+>   [org-member-split-and-legacy-retirement §10](org-member-split-and-legacy-retirement)；
+>   **P3（legacy 出站停发）开发中**（未发版 flag-day 立场）；**P4 时机
+>   已裁决（§11）= 准备就绪（开关/删除清单冻结/休眠测试保绿）+ 首个
+>   发版后一个观察周期执行清除**；P2 遗留三挂账（多设备擦除账号级
+>   传播 / claim 残留函数 / pull 空壳 plumbing）分别归 P4 门禁检查项
+>   与 P4 删除清单；
 >   **联调前置（2026-08-31 记；2026-09 已修复）**：org 域 vv
 >   计数仍是 per-key（`sync/meta.rs::generate_updated_meta`、
 >   `inbound_dm/orgq.rs` 墓碑 bump）——个人域同构的「折叠失明」缺陷

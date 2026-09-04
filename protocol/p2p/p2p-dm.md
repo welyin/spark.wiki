@@ -3,22 +3,29 @@
 ## 19. 直连协议 `/spark/dm/1.0.0`（1:1 消息与好友请求）
 
 应用层 1:1 投递通道：聊天消息、已读回执、撤回通知、好友申请、申请通过与
-申请回复、资料同步、组织邀请与邀请应答。
+申请回复、资料同步、组织邀请与邀请应答、成员移除通知。
 request-response 模式，帧约定同 §4（写一帧 JSON、读一帧 JSON、无长度前缀），
 协议读超时 10 s（`DM_READ_TIMEOUT_MS`），命令侧外层超时 15 s（略大于一次完整
 逐地址尝试量级：协议 10 s + 拨号余量）。入站按 peer 间隔限流
 （`DM_MIN_INTERVAL_MS` = 1 s，命中回 `rate-limited`）：**控制类信封
 （read/recall/friend-accept）与同步/传输类信封豁免**，内容类
-（chat/friend-request/friend-reply/profile-sync/org-invite/org-invite-reply/
+（chat/friend-request/friend-reply/profile-sync/org-invite/
 feed）计入限流（避免「发消息+已读回执」连发被误伤）。完整豁免清单见下：控制类
-read/recall/friend-accept；自设备同步类 pdsync-hello/need/data/
+read/recall/friend-accept；组织控制类（阶段四A P2/P3 新增，低频控制面信封，
+friend-accept 同族先例）org-invite-reply/org-member-removed——join 编排
+（reply + orgsync-hello 连发）与紧随的 orgq-req 共享同一 1 s 桶会被确定性
+误限流；自设备同步类 pdsync-hello/need/data/
 attachment-req/attachment-resp/contact-sync/conv-sync/profile-sync/
 device-sync；组织同步类 orgsync-hello/need/data/orgkey-deliver；
+**orgq 应答 orgq-resp**（P3 起豁免——应答由请求方主动拉起，洪泛面由
+orgq-req 侧限流守住，orgq-req 不豁免口径不动）；
 **跨联系人 blob 分块传输类 feed-blob-req/feed-blob-resp**（多信封往返的
 数据传输通道，豁免避免被 1 s 桶确定性误限流）；限流器容量上限 1024 条
 （满时回收过期条目，仍满则整体清空，防内存无界）。
 > 修正：`pdsync-attachment-req/resp` 此前未在豁免清单内，属遗漏，本版补登；
 > `feed-blob-req/resp` 随 §19.7 新增并豁免。
+> 修正（阶段四A P2/P3）：`org-invite-reply`/`org-member-removed`/`orgq-resp`
+> 三 kind 新增入豁免清单（理由见上），此前按内容类计入限流。
 
 入站处理（验签/落库）spawn 出
 swarm 事件循环线程执行，应答经完成通道送回后再 send_response——存储 IO
@@ -34,7 +41,7 @@ swarm 事件循环线程执行，应答经完成通道送回后再 send_response
 ### 19.1 信封（应用层，透明承载于请求帧）
 
 ```json
-{ "kind": "chat|read|recall|friend-request|friend-accept|friend-reply|profile-sync|system/device-notice|org-invite|org-invite-reply|feed|feed-blob-req|feed-blob-resp",
+{ "kind": "chat|read|recall|friend-request|friend-accept|friend-reply|profile-sync|system/device-notice|org-invite|org-invite-reply|org-member-removed|feed|feed-blob-req|feed-blob-resp",
   "from": "<rootId>", "to": "<rootId>", "ts": 1720000000000,
   "body": { "...": "按 kind 定义；E2E 加密时见 19.1.1" },
   "pubKey": "<base64>", "sig": "<base64>" }
@@ -149,7 +156,8 @@ root 私钥 + 对端 root 公钥」的 root 直接转换 DH——此时**无前�
 | `friend-reply` | `{ requestId, text }` | 好友申请的来回回复（接收方询问/申请方回答同 kind；text trim 后为空或超 16 KiB 回 `invalid-body`）；拉黑回 `blocked`；接收侧按本端记录匹配方向：outbox 命中（`rootId == from` 且 pending/replied → thread 追加 + 置 replied + 事件 FriendRequestSent）或 inbox 复合 id `{from}:{requestId}` 命中（pending → thread 追加、status 不变 + 事件 FriendRequestReceived），皆不命中回 `invalid-body`；计入限流（内容型，与 friend-request 同档）。**已知边界**：① body 无消息 id，窗口内重放会产生重复 thread 条目（status 流转本身幂等）；② thread 条数上限 100 条（超出丢弃最旧——thread 是跨消息累积的对端可控存储面，按 peer 限流只能减速不能封顶）。**出站命令**：接收方主动发起询问 `contact_ask_request`（inbox 复合 id 查记录、要求 pending、thread 追加 from=me 后 status 保持 pending、信封 requestId 去 `{from}:` 前缀还原原始 id）、申请方答复 `contact_reply_request`（outbox、要求 replied、thread 追加 from=me 后 status 回 pending），投递均带退避重试（`DM_RETRY_DELAYS`） |
 | `profile-sync` | `{ nickname, avatar? }` | 资料变更广播：资料写路径触发向全部朋友广播 + 朋友建连时主动推送。接收侧：非朋友静默 `ok:true`；nickname 非空才覆盖、avatar 过 `validate_avatar` 才采纳；无变化静默不发事件；有变化 upsert 朋友记录 + 推送 FriendProfileUpdated（`{rootId, nickname, avatar?}`）；计入限流 |
 | `org-invite` | `{ inviteId, inviteCode, orgId, orgName, orgDescription?, orgAvatar?, inviterNickname, inviterAvatar? }` | 组织邀请（流程见 [org](org) §6）：自邀请（from==本机）回 `invalid-body`；拉黑回 `blocked`；inviteId/inviteCode/orgId/orgName/inviterNickname 任一缺失回 `invalid-body`；幂等 upsert 入站邀请记录 `org:inv:in:{orgId}:{peerRootId}`（终态不重置）→ personal 系统会话 `sys:notice` 追加链接卡片（url `spark-org-invite://{inviteId}`，按消息 id 去重）→ 未读+1 + ChatReceived + OrgInviteReceived 事件；展示字段均为对端自报，成员资格校验在 accept 拉取侧完成；计入限流 |
-| `org-invite-reply` | `{ inviteId, orgId, accept, nickname, avatar? }` | 邀请应答：拉黑回 `blocked`；orgId 缺失或 accept 非 bool 回 `invalid-body`；出站邀请记录存在且 pending → 置终态（accepted|declined，**终态不可逆**）→ OrgInviteUpdated（完整 `OrgInviteRecord`）事件；记录不存在或已终态静默 `ok:true`；计入限流 |
+| `org-invite-reply` | `{ inviteId, orgId, accept, nickname, avatar? }` | 邀请应答：拉黑回 `blocked`；orgId 缺失或 accept 非 bool 回 `invalid-body`；出站邀请记录存在且 pending → 置终态（accepted|declined，**终态不可逆**）→ OrgInviteUpdated（完整 `OrgInviteRecord`）事件；记录不存在或已终态静默 `ok:true`；**限流豁免**（P2/P3 起入组织控制类豁免，见 §19 首部清单） |
+| `org-member-removed` | `{ orgId, targetPeerIds }` | 成员移除定向通知（admin → 被移除成员，阶段四A P2 新增；完整线形与触发/兜底见 [org-join §7](../org/org-join)）：`targetPeerIds` 是**发送侧补投自用的寻址快照**（被移除者出成员表后 flush 反查用），收端不消费。拉黑回 `blocked`；orgId 缺失/非字符串回 `invalid-body`；本地仍持记录时发送方须为装配视图中的 **admin**，否则回 `rejected` 不擦除；本地已无记录幂等 `ok:true`；通过即本地擦除该组织（whole + 成员条目 + orgq 现场）+ OrgRemoved（`{"orgId"}`）事件；**限流豁免**（P2/P3 起入组织控制类豁免，见 §19 首部清单）。**老版本盲区**：未实现本 kind 的节点回 `unknown-kind`，移除传播由成员条目墓碑 + whole 双写经 orgsync 收敛兜底（P3 前另有 legacy org-pull `removed` 分支同口径擦除） |
 | `system/device-notice` | `{ kind: "device_joined", deviceId: string, deviceName: string, ts: number }` | 新设备加入通知（契约 [device-revocation-and-recovery §2.1](../../architecture/identity/device-revocation-and-recovery-contracts)）：新设备配对确认后向全部已知自设备广播（信封 `from == to == 本机 rootId`），另在「新设备窗口」（本地标记，24 h）内与自设备建连时定向补发；按 `deviceId` 幂等（前端 store 去重）。**接收侧零副作用**：不改任何授权/连接状态、不入消息库、不进 pdsync——仅校验 `from == 本机 rootId` 且 `body.kind == "device_joined"` 且 `deviceId` 非空后推送 `DeviceNoticeReceived` 事件（本地通知 + 设备页红点）。`deviceId` 为发送方 peerId。**best-effort**：通知不补投，离线设备收不到；设备清单本身经 device-sync/pdsync 反熵可达，通知只负责「提醒」。**老版本盲区**：未实现本 kind 的节点收到后回 `unknown-kind`，不展示红点/通知，无其他影响。**撤销语义不闭拢提示**：设备撤销（§19.5 `revokedAt` + 连接层黑名单）的语义在**全端升级前不闭拢**——未识别 `revokedAt` 的旧版本节点黑名单不生效，且其外发记录无粘性保护；撤销保障以全端升级为前提 |
 | `system/recovery` | 三态自设备延迟恢复信封（契约 [device-revocation-and-recovery §3](../../architecture/identity/device-revocation-and-recovery-contracts)，实施设计 [m4-m5-mobile-plan §4.2](../../architecture/identity/m4-m5-mobile-plan)）：<br>`initiated`：`{ kind:"initiated", op, requestId, deadline, fromDevice }`（`op ∈ {reset_password, pair_new_device}`，`deadline` 为发起方本地时钟毫秒）<br>`vetoed`：`{ kind:"vetoed", requestId, fromDevice }`<br>`committed`：`{ kind:"committed", op, requestId, fromDevice }` | M5 延迟恢复通道，信封 `from == to == 本身份 rootId`（自设备管道）；`fromDevice` 为发送方 peerId 标注，仅用于展示/日志。接收侧：**veto 采 fail-safe**——`vetoed` 只要 `requestId` 非空即无条件落墓碑（乱序兜底），幂等；**initiated/committed 采 fail-closed**——四字段齐 + `op` 合法 + `deadline` 正数才生效，未知 `requestId` 的 `committed` 静默 `ok:true`。`initiated` 接收方以本地到达时间 + `(deadline - 信封 ts)` 独立计算否决窗（clamp 到 (0, 7d]），不信发起方单一时钟。三条消息不加限流豁免（与 device-notice 同口径，全生命周期各发一次，1s 桶无冲突）。**best-effort**：发起/否决/生效广播均不补投，离线设备错过 veto 无妨——发起方 confirm 只信本机收到的 veto。**老版本盲区**：未实现本 kind 的节点收到后回 `unknown-kind`，无否决能力也无展示，全端升级前 M5 语义不闭拢（与 M1/M2 同型） |
 

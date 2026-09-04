@@ -15,6 +15,12 @@
 - services：`identify()`、`autoNAT()`、`uPnPNAT()`、`dcutr()`、
   `circuitRelayServer({ reservations: { maxReservations: 15, defaultDurationLimit: 2*60*60*1000, defaultDataLimit: 256*1024*1024 } })`、
   `gossipsub({ emitSelf: false, allowPublishToZeroTopicPeers: true, floodPublish: true })`
+  - 【Rust 内核 dcutr 接入 2026-09（dcutr-hole-punch 设计；协议守护已会签——
+    见 [dcutr-cosign](dcutr-cosign)）】
+    阶段四D 起 Rust 侧 `SparkBehaviour` 挂载 libp2p `/libp2p/dcutr`（官方标准协议，
+    零自定义线形）：电路连接建立后自动尝试打洞升级为直连，失败电路中继保底；
+    与 TS 侧既有 `dcutr()` 同协议协商，TS↔Rust 直通；旧端（不挂 dcutr）协议
+    协商缺失即不尝试，电路/直连现状不变——互通无破坏。
 
 ### 1.2 监听地址与端口（p2p-node.ts:631-702、listen-port.ts、constants.ts:20-25）
 
@@ -47,7 +53,8 @@
 
 ## 4. 直连协议通用约定（stream-utils.ts）
 
-- 六个直连协议（§6 version、§7 peer-exchange、§8 org-recovery、§9 org-share、§14 node-challenge、§19 dm）均为"写一帧 JSON → 读一帧 JSON"的 request-response：
+- 六个直连协议（§6 version、§7 peer-exchange、§8 org-recovery、§9 org-share、§14 node-challenge、§19 dm）均为"写一帧 JSON → 读一帧 JSON"的 request-response
+  （Rust 侧另有 §21 org-mail 跨组织网关邮箱，同一帧约定、协议先行于实现）：
   - 写：`writeStringToStream`（stream-utils.ts:101-132）——整段 UTF-8 JSON 作为**单帧**写入
     （sink 模式 yield 一次；send 模式 send 后按需 onDrain 并 close）
   - 读：`readStreamAsString`（stream-utils.ts:66-99）——**读第一个非空帧即返回**，不读到 EOF；
@@ -83,12 +90,14 @@
      候选排序：verified 优先 → 最近拨号非失败优先（失败沉底）→ lastSeenAt 降序，
      且只取 `OVERLAY_DIAL_CANDIDATE_MAX_AGE_MS`（24h）内见过者（防 IPv6/DHCP 死快照）
   2. 组织候选拨号：按活跃度打分排序，每 tick 最多新拨 3 个
-  3. 反熵拉取：从最多 2 个已连接候选执行 org-pull（捎带自签 nodeInfoClaim）
+  3. 反熵拉取：从最多 2 个已连接候选执行 org-pull（P2 起不再捎带
+     nodeInfoClaim——claim 应用面退役，见 [org-claim](../org/org-claim) 末注）
   4. org-recovery 触发判定（§8.4）
 - 管理员补副本（见 [org-sync](org-sync) §12）在 Rust 实现（连接策略 M6 收尾）中已移出 tick，
   改由组织写入事件点触发，tick 内零主动外联（见 [connection-policy-implementation](p2p/connection-policy-implementation) §9.6）。
 - 登录引导 `bootstrapOrganizationNetworkOnLogin`（p2p-node.ts:252-293，由解锁 IPC 触发 ipc/identity.ts:22）：
-  先覆盖网维护，再按打分遍历全部组织候选：连接 → org-pull（捎带 nodeInfoClaim）
+  先覆盖网维护，再按打分遍历全部组织候选：连接 → org-pull（P2 起不再捎带
+  nodeInfoClaim；仅 legacy join 回退路径携带）
 - 拨号目标构造（peer-targets.ts:46-60）：原始地址 + （地址无 `/p2p/` 段且已知 peerId 时）自动补
   `<addr>/p2p/<peerId>` 候选；peerId 可从地址尾段 `/\/p2p\/([^/]+)$/` 反解（:23-37）
 - **网络变化重连（M9）**：两条路径——

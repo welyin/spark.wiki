@@ -27,6 +27,7 @@
 | `spark.identity.verify({payload, sig, pubKey})` | ed25519 分离签名验签（纯函数 → `boolean`；基础权限 `identity:verify` 免使用时询问） |
 | `spark.identity.sign(payload, domain?)` | 域身份签名（→ `{domain, domainId, publicKey, signature, payloadHash}`；域缺省 = `plugin:{pluginId}`；高级权限 `identity:sign` 使用时询问） |
 | `spark.messages.sendAppMessage({summary, card?})` | 互动通知写应用会话 `app:{pluginId}`（运行时绑定 plugin_id 不信 JS 自报；`summary` 必填 ≤200 字符、`card` 可选；高级权限 `message:app` + 内核限流 10 条/60s） |
+| `spark.data.online{Get,Query,Save,Delete}` | org data-accounts 集合的**在线** orgq 查询/写入（batch3 §3，返回 Promise：投递在线数据账号并等待应答；超时/全离线回退缓存语义/`{queued:true}` 入队确认——与 Tauri 通路口径一致；权限沿用 `storage:read`/`storage:write`） |
 | `console.*` | 映射宿主日志输出 |
 
 ## 构建配置

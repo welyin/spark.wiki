@@ -55,7 +55,8 @@ OrganizationSyncState（types.ts:27-36）：
 - 添加成员：`rootId` 规范化后查重；重复添加视为"更新 nodeInfo"（未提供 nodeInfo 时保留原值，
   service.ts:223-266）；新成员 role 固定 `member`（service.ts:268-274）
 - nodeInfo 归一化：peerId trim 后 < 8 字符拒绝；peerId 与 addresses 至少其一；
-  全空视为未提供（可后续经 nodeInfoClaim 回填，service.ts:46-77）
+  全空视为未提供（可后续回填——P2 起经成员自写 `org:member:` 条目 orgsync 扩散，
+  见 [org-claim](org-claim) 末注；P2 前为 nodeInfoClaim 通道，service.ts:46-77）
 - UI 展示排序：admin 优先，其余按 joinedAt 升序（sortMembers，service.ts:79-86）
 
 ### 3.3 事务记录（transaction-store.ts，与记录分离存储）
