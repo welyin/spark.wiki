@@ -62,7 +62,7 @@ Spark 现有底座是"个人空间 + 强组织子网"双轨：组织成员只能
 
 ### 4.1 结论
 
-**可行，属参数化扩展 + 一个身份方案决策（§6 方案 C），依赖一个未实现前置：跨组织投递（网关邮箱）。**
+**可行，属参数化扩展 + 一个身份方案决策（§6 方案 C）。跨组织投递前置已解除：网关邮箱已落地（/spark/org-mail/1.0.0）。**
 
 ### 4.2 名册扩展
 
@@ -82,7 +82,7 @@ Spark 现有底座是"个人空间 + 强组织子网"双轨：组织成员只能
 
 ### 4.5 前置依赖
 
-组织加入共同体的邀请/接受是**跨组织异步交互**，依赖 [自认证组织寻址](p2p/self-certifying-addressing) 的网关邮箱（跨组织加密信封代收/拉取）——该设计已定稿但**未实现**（第一步"组织地址记录 + 公共 DHT"已排入 development_plan，邮箱为第二步）。共同体落地必须先把网关邮箱排到实施拆分前置位（见 §9）。
+组织加入共同体的邀请/接受是**跨组织异步交互**，依赖 [自认证组织寻址](p2p/self-certifying-addressing) 的网关邮箱（跨组织加密信封代收/拉取）——**已实现**：新直连协议 `/spark/org-mail/1.0.0`（deliver/fetch 两 op，fetch 走网关 nonce 两轮挑战、取信即删），规格 [p2p-org-mail](../protocol/p2p/p2p-org-mail.md) §21，设计 [org-gateway-mailbox](p2p/org-gateway-mailbox.md)，含 golden vectors（`spec/vectors/org-mail.json`）与三节点 loopback e2e。跨组织异步邀请链路已通，C8 销项。
 
 ## 5. 优先评估项三：orgkey 集合加密轴（`encrypted`）退役影响面
 
@@ -94,14 +94,14 @@ Spark 现有底座是"个人空间 + 强组织子网"双轨：组织成员只能
 
 | 面 | 内容 | 处置 |
 | --- | --- | --- |
-| `core/src/sync/orgsync/access.rs` | Ed25519↔X25519 转换、crypto_box（box/unbox epoch key） | **保留**——M3 身份级 epoch（ikey 包裹）复用同一机械层（[m3](identity/m3-epoch-rotation-plan) §2/§5.2），只删除 org 集合级调用方 |
-| org:acl 记录与合并规则（O4，[org-orgsync](../protocol/org/org-orgsync) §20.7） | AclRecord.epoch、owner 签名合并、重置接管 | 退役（协议章节标注废弃） |
-| orgkey-deliver 信封（§20.6）与 `orgkey:` 密钥表、pending 重投 | grant 逐 epoch 投递 / revoke 轮换 | 退役；`orgkey:` 表删除（M3 的 `p2p:epoch:key:` 表不受影响——两者正交） |
-| 内核 readers 名单过滤（§20.5 encrypted 分流） | orgq 查询的 encrypted 分支 | 退役，filtered 钩子分支保留 |
-| 声明模型 | `confidentiality: filtered \| encrypted` 轴（[org-data-sync](sync/org-data-sync) §3） | 收缩为单值 `filtered`（轴可整体删除，encrypted+all-members 冲突校验随之消失） |
-| SDK/命令 | `grantAccess`/`revokeAccess`/`listAccess` 双通路 | 下线 |
-| 测试 | O4 验收组（非 readers 查询、伪造写入、revoke、重置接管、流量审计） | 随退役删除/改写 |
-| 文档 | org-data-sync §5/§7 红线、m3 §5.3 表中 `orgkey:` 行、protocol/org-orgsync §20.2.2/§20.5/§20.6/§20.7 | 同步回写 |
+| `core/src/sync/orgsync/access.rs` | Ed25519↔X25519 转换、crypto_box（box/unbox epoch key） | **保留（已落地）**——M3 身份级 epoch（ikey 包裹）复用同一机械层（[m3](identity/m3-epoch-rotation-plan) §2/§5.2），org 集合级调用方已删 |
+| org:acl 记录与合并规则（O4，[org-orgsync](../protocol/org/org-orgsync) §20.7） | AclRecord.epoch、owner 签名合并、重置接管 | **已退役（C7）**（协议章节标注废弃） |
+| orgkey-deliver 信封（§20.6）与 `orgkey:` 密钥表、pending 重投 | grant 逐 epoch 投递 / revoke 轮换 | **已退役（C7）**；`orgkey:` 表已删除（M3 的 `p2p:epoch:key:` 表不受影响——两者正交） |
+| 内核 readers 名单过滤（§20.5 encrypted 分流） | orgq 查询的 encrypted 分支 | **已退役（C7）**，filtered 钩子分支保留 |
+| 声明模型 | `confidentiality: filtered \| encrypted` 轴（[org-data-sync](sync/org-data-sync) §3） | **已收缩（C7）**为单值 `filtered`（轴整体删除，encrypted+all-members 冲突校验随之消失） |
+| SDK/命令 | `grantAccess`/`revokeAccess`/`listAccess` 双通路 | **已下线（C7）**：tauri 命令、桥 dispatcher、plugin-sdk 接口三处均已移除 |
+| 测试 | O4 验收组（非 readers 查询、伪造写入、revoke、重置接管、流量审计） | **已删除/改写（C7）**：`orgkey_acl_vectors.rs`、e2e `scenario_org_orgq.py`（encrypted 验收拓扑）随面删除；orgq/声明轴测试按 filtered 口径改写 |
+| 文档 | org-data-sync §5/§7 红线、m3 §5.3 表中 `orgkey:` 行、protocol/org-orgsync §20.2.2/§20.5/§20.6/§20.7 | m3 §5.3 与本文已回写；protocol/org-data-sync 回写随协议批次另行跟进 |
 
 ### 5.3 迁移与兼容
 
@@ -160,14 +160,20 @@ Spark 现有底座是"个人空间 + 强组织子网"双轨：组织成员只能
 
 ### 7.2 SDK（`code/packages/plugin-sdk`）
 
-桥协议新增模块（protocol.ts 的 `module` 字段枚举扩展，权限表同步加位）：
+桥协议新增模块（protocol.ts 的 `module` 字段面扩展，信封 v:1 不变；权限表同步加位）。
+C9 已落地的最小命令层（内核 affair/credential/policy 门面薄壳 + 桥 dispatcher 路由）：
 
-| 模块 | 接口面 | 权限 |
+| 模块 | 接口面（已落地） | 权限 |
 | --- | --- | --- |
-| `sdk.affairs` | 创建/关注/取关/追加操作/订阅变更/查询推导状态（阶梯、账龄、决议） | `affair:write`（高级+限流）、`affair:read`（基础） |
-| `sdk.credentials` | 出示凭证、验证凭证、查询注销状态；**无签发接口**（签发走验证插件的人机流程 + identity:sign） | `credential:verify`（基础）、`credential:present`（高级） |
-| `sdk.policy` | 读写策略文档、请求静态分析报告 | `policy:write`（高级，管理员授权） |
+| `sdk.affairs` | 关注/取关/列出已关注/提交操作/读日志/读决议/阶梯账龄状态 | `affairs:write`（关注/取关/提交操作，高级）、`affairs:read`（只读，高级） |
+| `sdk.credentials` | 读持有凭证/呈现 holderProof（域身份签名，插件不自报）/查询验证人；**无签发接口**（签发走验证插件的人机流程） | `credentials:read`（高级） |
+| `sdk.policy` | 读本地策略草稿/提交草稿（结构+引擎校验 + §5 静态分析 findings） | `policy:write`（高级）、`policy:read`（高级） |
 | 既有模块 | docs/identity/evidence/p2p/runtime/messages 不变；`sdk.identity.sign` 承担一切签名（含组织签名集合的个人签名分量） | 现状 |
+
+> 权限名以本表为准（`affairs:*`/`credentials:read`/`policy:*`）；五个读/写位均为高级
+> 权限（manifest 声明 + 安装授权，src-tauri `market/permissions.rs` 与桥 dispatcher
+> `CALL_PERMISSIONS` 逐字对齐）。未落地项（创建事务内嵌 UI 流、订阅变更事件、
+> 凭证验证/注销查询、策略发布合入）归后续波次。
 
 ### 7.3 插件
 
@@ -182,15 +188,15 @@ Spark 现有底座是"个人空间 + 强组织子网"双轨：组织成员只能
 | pdsync 个人域 | 零改动 | — |
 | orgsync 托管域集合 | **参数化扩展** | declareCollection 增托管域选择与"公开发布"开关；accounts 轴扩展"共同体域数据账号 = 成员组织的节点池"（递归口径） |
 | K=3 递归副本 | 参数化扩展 | 数据账号定义不变，担当者从"本域管理员"泛化为"成员组织的数据账号"；不达标仍只提醒（见做不到 3） |
-| 链式存证 + 默克尔锚定 | 直接复用 | 事务日志逐条锚定；导出包/独立核验工具**尚未实现**（sync-and-evidence 已列计划）——是现实缺口，随首批治理插件交付 |
+| 链式存证 + 默克尔锚定 | 直接复用 | 事务日志逐条锚定——存证锚定已上线（`org:evi:anchor:` 键域入 org:structure，节点锚记录 + 组织默克尔根 + 分叉检测，法定人数/逐条锚定直接复用）；导出包 + 核验 CLI 已落地（4F，见下） |
 | 事务容器 | 复用 + 小量新增 | §3；时间语义修正（§3.4） |
-| 组织作为成员 | 参数化扩展 + 前置依赖 | §4；依赖网关邮箱（未实现） |
+| 组织作为成员 | 参数化扩展 | §4；网关邮箱已落地。注意：成员表已 per-member 分拆（`org:member:{orgId}:{rootId}` 独立记录 + whole 仅 summary）——member kind 扩展基于新条目结构（org/types/member.rs），不回 whole 记录塞字段 |
 | 事务复制面 | **全新机制** | 方案 A1；最大工作量所在 |
 | 账龄/阶梯 | 全新内核原语 | 可行（日志 + 存证推导），体量中等 |
 | 策略引擎 | 全新内核组件 | 方案 B1，自研最小集，可控 |
 | 凭证体系 | 全新 | 内核格式 + 插件签发，边界清晰 |
 | 插件沙箱 / QuickJS / 桥 | 直接复用 | SDK 模块与权限扩展（§7.2） |
-| 跨组织寻址/投递 | 已设计未实现 | 网关邮箱为硬前置 |
+| 跨组织寻址/投递 | **已实现** | 网关邮箱 `/spark/org-mail/1.0.0` 已上线（C8 销项）；join 通道已换骨：accept_invite 走 orgsync 收敛（stub 自举 + 即时 hello），legacy org-share/org-pull 平面已退役（引用按退役口径理解） |
 | indexer | 全新内核角色 | 协议面只有两条约定；内核节点角色，匹配/聚合确定性化（§10 决策 4） |
 | 防水军体系 | 组合可行 | 账龄（内核）+ 凭证/担保/成本（插件）= 成本门槛 |
 
@@ -202,7 +208,7 @@ Spark 现有底座是"个人空间 + 强组织子网"双轨：组织成员只能
 4. **已扩散内容收回**：删除 = 不再提供；履历与公共事务内容已扩散即不可收回（产品已接受）。
 5. **门限签名（m/n 密钥分片合成单一公钥）**：v1 不做，签名集合接口预留（产品已定）。
 6. **类型级保密（秘密投票/密封投标）**：平台层不做，由插件端到端自实现，平台只见密文 blob（产品已定）。
-7. **机构系统级对接**：线下人为 + 存证导出包（导出包本身尚待实现）。
+7. **机构系统级对接**：线下人为 + 存证导出包（导出包与核验 CLI 已落地，见 §10 决策 6 的形态对齐项）。
 8. **indexer 全网级覆盖**：需服务器级资源，轻客户端依赖公共 indexer 供给；如实告知用户（产品已写预期管理）。
 
 ## 9. 实施拆分（可独立立项/提交）
@@ -215,20 +221,20 @@ Spark 现有底座是"个人空间 + 强组织子网"双轨：组织成员只能
 | C3 | 组织作为成员：member kind、域类型、新 orgId、组织签名验证、DAG 环检查 | core/org 纯逻辑 + kernel 门面 | C0；跨组织交互链路依赖 C8 |
 | C4 | affair 复制面：动态复制组（关注者）hello/need/data、membership 发现（indexer 目录 + 覆盖网） | core/sync + core/p2p | C1 |
 | C5 | 策略引擎 B1 + 名册三档/字段级掩码/向上开放矩阵求值与静态分析 | core/policy 纯逻辑 | C0 |
-| C6 | 内核账龄/阶梯推导 + 决议组织效力钩子（事先声明 + 应用） | core 纯逻辑 + kernel 门面 | C1、C3 |
-| C7 | orgkey encrypted 轴退役：声明轴收缩、acl/orgkey/orgkey-deliver/readers 过滤下线、文档回写（§5.2 表） | core + 协议 + SDK | 无（独立可先做） |
-| C8 | 网关邮箱（self-certifying-addressing 第 2 步）：跨组织加密信封代收/拉取 | core/p2p | 组织地址记录（已排期） |
+| C6 | ✅ **已完成**：内核账龄/阶梯推导（`affair/ladder.rs`：采纳口径、在级天数、90 天衰减、初始投票者冷启动，参数读 rules.participation.ladderParams）+ 决议组织效力钩子（`affair/effect.rs` 三线判定 + kernel 门面 `affair_org_effects` 产出待应用事件）+ ladderDerive golden vectors 回填 + 规格回写（affair §12/§13、org-genesis §6 scope 编码） | core 纯逻辑 + kernel 门面 | C1、C3 |
+| C7 | ✅ **已完成**：orgkey encrypted 轴退役——声明轴收缩（confidentiality 单值 filtered）、acl/orgkey/orgkey-deliver/readers 过滤下线（内核 + tauri 命令 + 桥 + SDK 四处）、文档回写（§5.2 表 + m3 §5.3） | core + 协议 + SDK | 无（独立可先做） |
+| C8 | ~~网关邮箱~~ ✅ **已完成（外部线交付）**：`/spark/org-mail/1.0.0` 跨组织加密信封代收/拉取，规格 p2p-org-mail §21 + vectors + 三节点 loopback e2e | core/p2p | — |
 | C9 | SDK 模块与权限扩展（affairs/credentials/policy）+ 桥协议模块枚举 | plugin-sdk + 壳层命令层 | C1/C2/C5 |
-| C10 | 公共元数据面 gossip + indexer 查询约定；indexer 内核角色实现（匹配/聚合确定性函数） | core/p2p + core/index | C4 |
+| C10 | ✅ **已完成**：公共元数据面 gossip 发布（`indexer_publish_meta` 新代际公告）；indexer 内核角色（`core/src/index/`：暂存区裁决/体积卫生、本地索引、确定性匹配、健康信号、查询信封 §8、`/spark/affairmeta/1.0.0` rr 协议、loopback 直查） | core/p2p + core/index | C4 |
 | C11 | 参考插件：议题客户端（论坛形态）、验证插件（L1）、门槛插件示例 | code/plugins | C9 |
 
-C7 完全独立可立即立项；C1/C2 规格后即可并行；C3 的全部内核逻辑不依赖 C8（仅真实跨组织联调依赖）。
+C7 完全独立可立即立项；C1/C2 规格后即可并行；C8 已落地，C3 的内核逻辑与跨组织联调均已无外部阻塞。C3 实施注意：成员表已 per-member 分拆（`org:member:{orgId}:{rootId}`），member kind（person/org）基于新条目结构扩展，不回 whole 记录塞字段。
 
 ## 10. 决策点（需拍板）
 
 1. **orgId 方案**：**已定——C1**（创世哈希 orgId + legacy 并存，orgAddress 互绑）；C2 合一留远期。
 2. **策略引擎**：**已定——B1** 自研最小集起步、schema 预留 engine 字段；Cedar 留作升级路径（两段式）。
-3. **encrypted 轴退役节奏**：**已定——立即直接移除**（存量面近零、vectors 未覆盖）。
+3. **encrypted 轴退役节奏**：**已定——立即直接移除**（存量面近零、vectors 未覆盖）；**已落地（C7）**。
 4. **indexer 形态**：**已定——进内核，作为内核支持、节点自选启用的角色**（形态对齐 Rust 市场服务）。匹配与聚合函数（模糊匹配、健康信号、履历聚合）内核确定性化：同一查询任何节点返回同一结果，可全网复算，排序操纵在原理上不存在；推荐与呈现留客户端/插件层竞争。轻客户端依赖公共 indexer 供给的可用性注脚不变。
 5. **副本义务口径确认**：**已定——接受降级**：产品"不允许拒绝"在协议层落成"可检测 + UI 呈现 + 组织治理处置"（K=3 现状口径即"只提醒不自动处置"的延续）。
-6. **存证导出与独立核验**：**已定——存证导出包的实现归插件**（经 SDK 收拢数据按规格打包）；**导出包字节级格式进 protocol 区规格化**；**独立核验工具做独立极简参考实现**（单页网页工具或小型 CLI：校验哈希链完整、验签、重放计票规则），不依赖 Spark 安装——独立性即其证据价值。
+6. **存证导出与独立核验**：**已定——存证导出包的实现归插件**（经 SDK 收拢数据按规格打包）；**导出包字节级格式进 protocol 区规格化**；**独立核验工具做独立极简参考实现**（单页网页工具或小型 CLI：校验哈希链完整、验签、重放计票规则），不依赖 Spark 安装——独立性即其证据价值。**形态对齐项（已定）**：外部线已先行落地导出包 + `evidence-verify` CLI（4F，core crate 内 bin target：五步核验、退出码 0/1/2、篡改包实测拦截，规格 protocol/sync-evidence.md §6–§10）——**接受 core bin 形态**：二进制可独立分发、不依赖 Spark 安装、复用 canonical 保证与主实现不错位，独立性精神已满足；网页版作为远期可达性增强，不排期。

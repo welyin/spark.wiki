@@ -67,7 +67,9 @@
 > **应用面**整体退役——pull-list/pull-org 不再捎带 claim，收端不再验签落库
 > （§5.4 停用）。端点扩散的取代通道 = 成员自写 `org:member:{orgId}:{self}`
 > 条目（orgsync org:structure@v1 键域全员流动，见 [org-orgsync](org-orgsync)
-> §20.2.3）。claim 线形与验签规则保留在案：legacy join 回退开关
+> §20.2.3）。claim 线形与验签规则保留在案：~~legacy join 回退开关
 > （`set_join_via_orgsync(false)`）与自设备 pull 请求验明
 > （`is_authenticated_self_request`，读验签不落库）仍引用；P4 入站清除时
-> 随 legacy 平面一并删除。
+> 随 legacy 平面一并删除~~——**已删除（C8/P4）**：回退开关与自设备验明
+> 路径已随 legacy 平面入站统一清除一并删除（org/claim.rs 等已删），
+> 本文 claim 线形与验签规则为历史协议档案。

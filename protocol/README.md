@@ -11,6 +11,7 @@
 - [org](org) —— 邀请码编码与校验、组织记录与合并、nodeInfoClaim 签发/校验（应用面 P2 已退役，规格在案）、K 副本统计（11 篇）
 - [data-mgmt](data-mgmt) —— 数据分级常量、用量统计、L1 过期清理、L2 手动 purge、全库导出
 - [plugin-dist](plugin-dist/plugin-dist) —— 插件分发：仓库地址 id 语法、spark-plugin.json 声明文件字段、URL 模板与镜像展开、双源交叉验证、安装流程（3 篇）
+- [community](community) —— 共同体与公共事务（C0 协议先行，尚无实现）：affair 事务容器线形、创世策略记录与新 orgId、组织签名包、凭证/注销/信任声明、读授权门禁、议题元数据面（6 篇）
 
 ## 使用说明
 

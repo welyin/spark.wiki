@@ -24,13 +24,13 @@
 - **身份根秘密**：BIP39 seed（`[u8; 64]`），解锁态存 `kernel/mod.rs::UnlockedIdentity.seed`，`lock` 时随 `unlocked` 整体清除（无 zeroize，与 password 同生命周期口径）。落盘形态仅身份文件 payload（scrypt(N=32768,r=8,p=1) + AES-256-GCM，`identity/crypto.rs`、`identity/file.rs`）。
 - **改密触发点**：`kernel/identity/profile.rs::Kernel::change_password`（~L37）——验旧口令 → `identity::change_password` 重封（新 salt/iv）→ `set_unlocked` 刷新会话。壳层命令 `root_change_password` 已存在（`commands/identity.rs`），**M3 壳层零改动**。
 - **撤销触发点**：`kernel/device_ops.rs::Kernel::revoke_device`（L107）——io_lock 串行化、本机双重保护、`mark_revoked`、FriendRecord heal、PriorityPeerStore 移除、安全日志两条、快照广播、即时断连。
-- **设备级密钥材料**：每台设备独立 libp2p Ed25519 keypair（`p2p/identity_store.rs`，`p2p:identity:privateKey`，与根身份无关）。**这是设备级 DH 的支点**：`sync/orgsync/access.rs` 已有 Ed25519↔X25519 转换（`ed_pk_to_x25519`/`ed_sk_to_x25519`）与 crypto_box 机械层（`box_epoch_key`/`unbox_epoch_key`，X25519 DH + H1a 低阶点拒绝 + H1b 域分隔 `sha256(shared‖domain)` 派生 box 密钥 + AES-256-GCM），orgsync 组织集合 epoch 密钥（`AclRecord.epoch` + `orgkey:` 表）即此套机制——**M3 复用同一机械层，零新依赖**（aes-gcm/sha2/curve25519-dalek/rand 均在 Cargo.toml）。
+- **设备级密钥材料**：每台设备独立 libp2p Ed25519 keypair（`p2p/identity_store.rs`，`p2p:identity:privateKey`，与根身份无关）。**这是设备级 DH 的支点**：`sync/orgsync/access.rs` 保留 Ed25519↔X25519 转换（`ed_pk_to_x25519`/`ed_sk_to_x25519`）——原 orgsync 组织集合 crypto_box 机械层（X25519 DH + H1a 低阶点拒绝 + H1b 域分隔 `sha256(shared‖domain)` 派生 box 密钥 + AES-256-GCM）已内化到 epoch/邮箱两个消费方（C7：org 集合级 `AclRecord.epoch` + `orgkey:` 表面已退役）——**M3 复用同一转换原语，零新依赖**（aes-gcm/sha2/curve25519-dalek/rand 均在 Cargo.toml）。
 - **pdsync 管道**：category 注册表 `sync/pdsync.rs::CATEGORIES`（13 类；`ldoc:`/`p2p:*` 不同步）；hello body 已携带 `deviceClass` 并经 `pdsync:devclass:{peer}` 持久化（`build_hello` L320 / `parse_device_class` L353）——epoch 宣告同型扩展。data 发送统一出口 `kernel/inbound_dm/pdsync.rs::push_category_data`（hello 的 LocalAhead/Concurrent 与 need 响应共用）；接收入口 `handle_pdsync_data`（L285）：白名单校验 → 逐条分支（msg:conv 合并、device: 撤销粘性、msg:item/msg:app 窗口 append、通用 `apply_personal_remote`）。值现状 = 明文 JSON，`PdsyncRecord{key,value,meta,dseq}`。
-- **插件声明模型**：`plugindata/mod.rs::CollectionDeclaration`——`confidentiality`（filtered/encrypted）**仅 org scope**（personal scope 忽略，L121 注释）；personal 数据 `pdoc:{name}@v{ver}:{key}`，声明 `pdecl:` 明文先行。
+- **插件声明模型**：`plugindata/mod.rs::CollectionDeclaration`——`confidentiality` **仅 org scope**、C7 起单值 `filtered`（encrypted 轴已退役，personal scope 忽略，L121 注释）；personal 数据 `pdoc:{name}@v{ver}:{key}`，声明 `pdecl:` 明文先行。
 - **消息**：`msg:item:personal:`/`msg:app:` 明文 `MessageRecord` JSON，走 §6.2 窗口协议，与 pdsync-data 同管道（records 按前缀另行匹配）。
 - **安全日志**：`DeviceService::append_security_log`（键 `security:log:{ts}:{kind}:{deviceId}`，本地 append-only，已有 `security_log_list` 读取口）。
 - **锁定态**：`Kernel::lock` → `stop_p2p` + 清会话——pdsync 仅解锁态运行，密钥表内存缓存随 lock 清除。
-- **组织级 epoch**（`AclRecord.epoch`/`orgkey:`）：组织内 revoke 驱动的集合密钥轮换，已存在，与本文身份级 epoch **正交不动**。
+- **组织级 epoch**（`AclRecord.epoch`/`orgkey:`）：组织内 revoke 驱动的集合密钥轮换——**已随 C7 退役**（community-affairs §5 决策 3），身份级 epoch 与之正交、不受影响。
 
 ## 3. 根源约束与契约冲突点
 
@@ -104,14 +104,14 @@
 | `msg:conv:`（会话元数据含草稿） | 明文 | **加密** | 草稿是用户内容 |
 | `msg:item/msg:app`（消息窗口） | 明文 | **加密** | 内容本体 |
 | `org:meta/ct:org/org:inv`（组织元数据/成员/邀请） | 明文 | **加密** | 组织成员资格=社交图谱 |
-| `orgkey:`（组织集合密钥表） | 明文 32B base64 | **加密** | 密钥的密钥，分类之首 |
+| `orgkey:`（组织集合密钥表） | 明文 32B base64 | **已退役（C7）**：`orgkey:` 表随 org 集合级 encrypted 轴整体移除（community-affairs §5） | 密钥的密钥，分类之首（退役前口径） |
 | `pdecl:`（插件声明） | 明文 | **明文豁免** | 策略面非秘密；声明先行语义保持简单（对端合入数据前必已可读声明） |
 | `pdoc:`（插件 personal 数据） | 明文 | **按声明**：新增 sensitivity 轴（§5.7） | 契约「可选/延迟轮换」的承载 |
 | `epoch:`/`ikey:` | —（新增） | **明文豁免** | 自举面：epoch:state 是协商前提，包裹值本身已是密文 |
 | 跨身份 DM（chat 等） | 签名+noise 传输，应用层明文 | **不动** | 朋友间 E2EE 是独立课题，超出身份级轮换范围 |
 | 自设备 DM 快照（contact-sync/conv-sync/profile-sync） | 明文 | **本期不动**（决策点 3） | 与 pdsync 同源；黑名单拦直接投递，残余泄露面=不知情转发窗口（与 pdsync 窗口同构） |
 | blob 附件（attachment-resp） | 明文 | **本期不动** | 后续增强 |
-| org encrypted 集合（`orgd:` 值） | 集合级 epoch（AclRecord.epoch，组织内 revoke 驱动） | **不动** | 组织级机制已存在，与身份级正交 |
+| org encrypted 集合（`orgd:` 值） | 集合级 epoch（AclRecord.epoch，组织内 revoke 驱动） | **已退役（C7，community-affairs §5）**——org 集合级 encrypted 轴整体移除，保密边界 = 域边界；机械层原语（Ed25519↔X25519 转换）保留，身份级 epoch 复用 | 组织级机制与身份级正交；轴退役后该面不存在 |
 
 **分类标准一句话**：同步元数据与自举面（pdecl/epoch/ikey/pmeta/dlog）明文；内建内容面全加密；插件内容面按声明。
 
@@ -177,7 +177,7 @@ enc_epoch = min(p2p:epoch:effective, pdsync:epoch:{peer} ?? 0)
 
 ### 5.7 插件敏感度声明（对齐 spaces-and-plugins §6.4）
 
-`CollectionDeclaration` 加 personal scope 专有轴（org scope 忽略，与 org 的 `confidentiality` 正交不混用——org 的 encrypted = 密文仓库+数据账号不执行钩子，语义不同，不复用同名值）：
+`CollectionDeclaration` 加 personal scope 专有轴（org scope 忽略，与 org 的 `confidentiality` 正交不混用——org 原 encrypted 轴 = 密文仓库+数据账号不执行钩子，语义不同且已随 C7 退役，不复用同名值）：
 
 ```rust
 pub enum Sensitivity { #[default] Normal, Sensitive }  // serde: "normal" | "sensitive"

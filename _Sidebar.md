@@ -66,6 +66,7 @@
 - [org](org)
 - [data-mgmt](data-mgmt)
 - [plugin-dist](plugin-dist)
+- [community](community)
 
 ### 测试体系（测试工程师）
 

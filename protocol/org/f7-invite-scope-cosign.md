@@ -11,7 +11,7 @@
 | 改动点 | 核对 | 结论 |
 | --- | --- | --- |
 | 内建集合表删除 `org:invites@v1` 行 | 表现存 `org:structure@v1`/`org:contacts@v1` 两行；实现 `sync/orgsync/builtin.rs:36-106` `BuiltinOrgCollection` 枚举仅余 Structure/Contacts，`all()` 返回 [; 2] | ✅ 删除完整 |
-| 表行顺带并入 `org:acl:`/`org:coll:` 键域（F2-P1/R3 既刊） | 与 `builtin.rs:78-97` `data_prefixes` 一致（Structure 含 org:meta/org:acl:/org:coll: 三前缀，Contacts 含 ct:org:） | ✅ |
+| 表行顺带并入 `org:acl:`/`org:coll:` 键域（F2-P1/R3 既刊） | 与 `builtin.rs:78-97` `data_prefixes` 一致（Structure 含 org:meta/org:acl:/org:coll: 三前缀，Contacts 含 ct:org:） | ✅（F7 时点口径；**C7 注记**：`org:acl:` 键域已随 encrypted 轴退役移出 Structure 前缀集，`builtin.rs:96` 注释同口径） |
 | 邀请记录例外化注记（「per-account 一对一关系状态…不进 orgsync 流量…仅经 pdsync `org:inv` category 自设备间同步，键形状不变」） | 措辞与设计 §2.1 逐点对应；`builtin.rs:12-16` 头注同口径；pdsync 侧 `org:inv` category 保留（设计 §2.1「pdsync 侧不动」） | ✅ 措辞准确 |
 | 存量键 pdsync category 句（仍列 `org:inv`） | 正确——F7 只退 orgsync 面，pdsync 自设备同步面保留（设计 §2.1）；「内建集合的 vv 折叠…按上表键域作用」因表已无 org:invites 而自然不再覆盖邀请键 | ✅ |
 | 双面规则收窄（`org:meta`/`ct:org` 双登；`org:inv:*` 只登个人域 dlog） | 与 `builtin.rs:138-156` `legacy_org_key_scope`（org:inv 分支已移除 → 不再命中 org 域 dlog 路由）+ `versioned.rs` `tombstone_local`（非 orgd:/org:coll: 键恒登个人域 dlog）一致 | ✅ |

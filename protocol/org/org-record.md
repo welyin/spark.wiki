@@ -34,6 +34,11 @@ OrganizationMember（types.ts:19-25）：
   nodeInfo?: { peerId?: string, addresses: string[] } }
 ```
 
+> **C0 共同体扩展（协议先行，尚无实现）**：`OrganizationRecord` 追加可选
+> `domainType: 'leaf'|'community'`（缺省 leaf，创建后不可变）；`OrganizationMember`
+> 追加可选 `kind: 'person'|'org'`（缺省 person）与 `orgBinding`。字节级定义、
+> 加入验证硬规则与兼容策略见 [community/org-genesis](../community/org-genesis) §3。
+
 > **O2b 端点化（2026-08-10）**：nodeInfo 升级为按 deviceUid 聚合的端点集——
 > 单端点恒为上述单对象线形（可含 `deviceUid` 键，旧端忽略），多端点序列化为
 > 数组。聚合/墓碑化/兼容规则见 [org-orgsync](org-orgsync) §20.8.1。

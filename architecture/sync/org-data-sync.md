@@ -58,12 +58,12 @@ declareCollection({
   // scope 缺省 sync；同步到组织内由内核按运行空间处理，插件不感知 org/personal
   // accounts 缺省即 data-accounts；all-members 全员驻留须显式声明
   devices: "all",                 // 设备维度：all（缺省）/ pc-backup / pc-only / mobile-only
-  confidentiality: "encrypted",   // 保密维度：filtered（缺省）/ encrypted（见 §5）
+  confidentiality: "filtered",    // 保密维度：filtered（唯一取值；原 encrypted 已随 C7 退役，见 §5 首部注记）
   merge: "lww-record",
 });
-// encrypted 集合的授权名单由插件按自身权限模型维护：
-grantAccess("finance:ledger", [memberA, memberB]);   // 内核自动派发密钥
-revokeAccess("finance:ledger", [memberB]);           // 内核自动轮换 epoch
+// encrypted 集合的授权名单 API（已随 C7 退役，留档——以下两行不再存在）：
+// grantAccess("finance:ledger", [memberA, memberB]);   // 内核自动派发密钥
+// revokeAccess("finance:ledger", [memberB]);           // 内核自动轮换 epoch
 ```
 
 驻留是**两个正交维度**，不是 residency 一个轴（原 residency 拆分而来，
@@ -86,8 +86,8 @@ personal scope 的 residency 即 devices 轴）：
 
 组合约束：
 
-- `encrypted` 必须搭配 `accounts: data-accounts`——all-members 全员驻留与
-  "限制可见"语义冲突，声明时校验、冲突即拒绝；
+- ~~`encrypted` 必须搭配 `accounts: data-accounts`——all-members 全员驻留与
+  "限制可见"语义冲突，声明时校验、冲突即拒绝~~（已随 C7 退役，留档）；
 - org scope 的集合声明本身作为 `all-members` 系统数据全员同步（声明先行，
   与个人域同理）——数据账号合入数据前必须已知其策略；
 
@@ -135,14 +135,14 @@ personal scope 的 residency 即 devices 轴）：
 `data-accounts` 集合对普通成员是"可查询、不驻留"：
 
 - **查询**：成员向任一在线数据账号发起按集合/前缀的拉取；过滤方式按
-  confidentiality 分流——`filtered` 执行插件 `canRead` 钩子；`encrypted`
-  由**内核按 readers 名单过滤**（记录 key/时间戳等元数据是明文，非读者连
-  元数据都不应拿到），返回密文由成员本地解密；
+  confidentiality 分流——`filtered` 执行插件 `canRead` 钩子（~~`encrypted`
+  由**内核按 readers 名单过滤**~~——已随 C7 退役，见本节末 confidentiality
+  轴注记）；
 - **写入**：成员写入经数据账号接收（校验成员身份 + 插件 `canWrite` 钩子），落库后
   按 data-accounts 复制组扩散；
 - **插件运行位置**：`filtered` 要求数据账号设备运行对应插件（钩子在数据
-  账号侧执行）；`encrypted` 不要求——数据账号只是密文仓库 + 名单过滤，
-  无需安装业务插件；
+  账号侧执行）；~~`encrypted` 不要求——数据账号只是密文仓库 + 名单过滤，
+  无需安装业务插件~~（已随 C7 退役）；
 - **缓存**：成员本地可缓存查询结果提升体验，但缓存**不是副本**：不计入任何指标、
   可随时淘汰、成员被移除时按远程指令尽力擦除；
 - **离线**：全部数据账号离线 → 缓存只读（标注陈旧），新写入本地排队，数据账号
@@ -156,16 +156,23 @@ personal scope 的 residency 即 devices 轴）：
 
 `confidentiality` 轴（**一期实现**，见 §8）：
 
+> **C7 注记（2026-09）**：`encrypted` 取值及其全部机制（透明加解密、密钥
+> 生成/epoch 轮换/定向派发、名单 owner 自治与重置接管、内核 readers 过滤）
+> **已随 encrypted 轴整体退役**——`confidentiality` 收缩为单值 `filtered`
+> （退役决策与删除面清单见 [community-affairs](../community-affairs) §5）。
+> 以下 `filtered` 条目为现役口径；`encrypted` 相关段落保留为历史设计档案，
+> 不再对应任何实现。
+
 - **目的**：`filtered` 防的是普通成员越权（靠数据账号诚实执行过滤）；
-  `encrypted` 额外防的是**数据账号自己**——设备被攻破/丢失/送修、人员好奇心，
+  ~~`encrypted` 额外防的是**数据账号自己**——设备被攻破/丢失/送修、人员好奇心，
   拿到的都只是密文。数据账号从"必须信任"降级为"密文仓库 + 路由"。尤其
   "数据账号缺省 = 全体管理员"扩大了明文暴露面，`encrypted` 是敏感集合的
-  必要对冲；
+  必要对冲~~（已退役，留档）；
 - `filtered`（默认）：数据账号持明文、执行 `canRead`/`canWrite` 钩子过滤；
   信任前提是"数据账号由管理员信任的成员担任"；
-- `encrypted`：按访问组对称加密（epoch 轮换），数据账号只存密文，不执行
-  也无法执行内容级钩子；
-- **分工：内核管密码学机械层，插件只管名单**：
+- ~~`encrypted`：按访问组对称加密（epoch 轮换），数据账号只存密文，不执行
+  也无法执行内容级钩子~~（已退役，留档）；
+- ~~**分工：内核管密码学机械层，插件只管名单**~~（已退役，留档）：
   - 内核（全做）：存储中间件透明加解密（`save`/`read` 不暴露密码学给插件）、
     密钥生成与 epoch 轮换、密钥派发（按成员组织身份公钥加密、经 dm 信封
     定向投递）、密钥经 pdsync 扩散到成员自设备、监听授权名单变更自动触发
@@ -175,11 +182,11 @@ personal scope 的 residency 即 devices 轴）：
     权限逻辑，只认名单这个数据——插件逻辑可以任意复杂（"金额超阈值仅
     某角色"也行），只要结论能落成名单；
 - **内核不校验插件数据的写权限**。插件数据的写权限：`filtered` 由数据账号
-  执行插件 `canWrite` 钩子；`encrypted` 由 AEAD 密码学保证——集合密钥同时
+  执行插件 `canWrite` 钩子；~~`encrypted` 由 AEAD 密码学保证——集合密钥同时
   提供完整性，非密钥持有者构造的写入解密验证失败、被读取方丢弃，"密钥持有
   者集合 = 写权限集合"无需内核再校验。残留面仅为垃圾存储（攻击者须为组织
-  成员、有签名、可溯源、可限流），风险有界；
-- **名单 owner 独立于 spark 管理员**（"财务数据不想给 spark 管理员看"的解法）：
+  成员、有签名、可溯源、可限流），风险有界~~（已退役，留档）；
+- ~~**名单 owner 独立于 spark 管理员**（"财务数据不想给 spark 管理员看"的解法）：
   名单结构 = `{ owners, readers }`；插件声明时指定初始 owner（如业务负责人
   本人），之后名单自治——变更 owners/readers 需**现有 owner 签名**，内核只
   验签、不理解任何业务角色；spark 管理员不天然是 owner，他要读数据必须被
@@ -188,20 +195,20 @@ personal scope 的 residency 即 devices 轴）：
   - 防锁死：owner 全部离开/丢光设备 → 集合锁死。恢复路径 = spark 管理员
     可发起**重置接管**（新 epoch + 新名单），但历史密文以旧密钥加密、
     接管者拿不到——**只能重启、不能偷看历史**；历史数据恢复须仍在组的
-    旧读者配合重加密迁移；
-- 授权名单及其**变更历史**是全员可见的组织数据（明文元数据——"谁能看"
+    旧读者配合重加密迁移~~（已退役，留档）；
+- ~~授权名单及其**变更历史**是全员可见的组织数据（明文元数据——"谁能看"
   这件事可见，保密的只是 value）。**这是有意取舍而非泄露**：组织内"财务
   能看到财务数据"属于常识，不应作为秘密保护；全员可见同时构成审计兜底——
-  任何 owner 变更、谁被加入读者，都会留下公开痕迹；
-- 密钥生命周期：加入名单 = 内核以该成员组织身份公钥加密当前 epoch 密钥、
+  任何 owner 变更、谁被加入读者，都会留下公开痕迹~~（已退役，留档）；
+- ~~密钥生命周期：加入名单 = 内核以该成员组织身份公钥加密当前 epoch 密钥、
   dm 信封投递；退出/降权 = 轮换 epoch，新数据密码学不可读，历史数据不追溯
   重加密（其成员期内本就有权持有）。**密钥永不进入组织同步流量**——只走
   dm 定向投递与成员自己的 pdsync 自设备同步，数据账号间的复制组同步流量里
-  只有密文；
-- `encrypted` 下数据账号无法做内容级校验（解不开）：写入真伪由 AEAD 在
-  读取方验证把关，内容合法性由能解密的读取方把关；
-- 元数据口径：记录 key、体积、时间戳、vv、授权名单保持明文（同步协议需要），
-  加密只保护 value。
+  只有密文~~（已退役，留档）；
+- ~~`encrypted` 下数据账号无法做内容级校验（解不开）：写入真伪由 AEAD 在
+  读取方验证把关，内容合法性由能解密的读取方把关~~（已退役，留档）；
+- ~~元数据口径：记录 key、体积、时间戳、vv、授权名单保持明文（同步协议需要），
+  加密只保护 value~~（已退役，留档）。
 
 ## 6. 与旧模型的对应与迁移
 
@@ -220,23 +227,31 @@ personal scope 的 residency 即 devices 轴）：
 ## 7. 安全红线
 
 1. 数据账号是 `filtered` 模式下的明文全量点：角色指派即授予全部组织数据访问权，
-   仅限管理员信任的成员担任；`encrypted` 集合不受此约束（数据账号只持密文）；
+   仅限管理员信任的成员担任；~~`encrypted` 集合不受此约束（数据账号只持密文）~~
+   （已随 C7 退役，留档）；
 2. 内核的权限强制只面向内核自己的数据（组织结构/角色），两级：管理员/成员。
-   插件数据的权限永远由插件负责（钩子或名单），内核不介入；**授权名单的
+   插件数据的权限永远由插件负责（钩子或名单），内核不介入；~~**授权名单的
    管理权属于名单 owner（插件指定的业务负责人），不属于 spark 管理员**——
-   管理员的唯一兜底是重置接管（只能重启、读不到历史）；
+   管理员的唯一兜底是重置接管（只能重启、读不到历史）~~（授权名单/重置接管
+   机制已随 C7 退役，留档）；
 3. 权限钩子在**数据账号侧**执行——成员侧 UI 的隐藏只是体验，不是安全边界；
 4. 网关账号不接触组织明文数据，暂存信封全密文；
 5. 组织结构（`all-members` 集合）全员可见是设计前提；敏感分组信息不应放组织结构，
    应由插件放 `data-accounts` 集合自行控权；
-6. `encrypted` 集合只加密 value：记录 key、体积、时间戳、授权名单等元数据明文
-   可见——授权名单公开是有意取舍（"谁能看财务数据"在组织内不是秘密）。
+6. ~~`encrypted` 集合只加密 value：记录 key、体积、时间戳、授权名单等元数据明文
+   可见——授权名单公开是有意取舍（"谁能看财务数据"在组织内不是秘密）~~
+   （已随 C7 退役，留档）。
 
 ## 8. 分期与实现排期
 
 > O1–O4 均属一期范围（`encrypted` 一期实现），O4 排最后仅因依赖 O2/O3 的
 > 声明与查询通道先行落地。字节级协议见 [protocol/org/org-orgsync](../../protocol/org/org-orgsync)；
 > 插件 API 权威说明见 [插件数据 API](../plugins/plugin-data-api)。
+>
+> **C7 注记（2026-09）**：O4（encrypted 轴）已整体退役——acl/orgkey/
+> orgkey-deliver/readers 过滤从实现删除，`confidentiality` 收缩为单值
+> `filtered`（决策与删除面见 [community-affairs](../community-affairs) §5）。
+> 下文 O4 条目保留为历史实施档案。
 >
 > **实施状态（2026-08-10）**：
 > - **O1 已完成**（`aa4a851`）：角色缺省推导 + 显式覆盖（`org::roles`）、
@@ -261,7 +276,7 @@ personal scope 的 residency 即 devices 轴）：
 >   2s fail-closed、插件未运行降级+hello degraded 降标）、成员侧缓存
 >   （5000 条淘汰）与移除擦除、离线写排队-上线 flush（send-then-delete）、
 >   在线查询/写入投递三通路（QuickJS/Tauri/iframe）；
-> - **O4 已完成**（工作区未提交）：org:acl（创世 declaredBy 锚+时间窗+epoch
+> - **O4 已完成**（工作区未提交；**后随 C7 整体退役删除**，见本节首部 C7 注记）：org:acl（创世 declaredBy 锚+时间窗+epoch
 >   单调+重置不复用 epoch，经 org:structure 全员传输）、透明加解密
 >   （AES-256-GCM、AAD 绑定、epoch 标签，save/read 对插件透明）、orgkey-deliver
 >   （根签名信封+域身份 body 签名、X25519+HKDF+AES-GCM box、grant 逐 epoch/
@@ -318,11 +333,14 @@ personal scope 的 residency 即 devices 轴）：
 >   「invitee 自写分量到达」），裁决实现经 org-p2-rulings-review 会签
 >   （1232 全绿），见
 >   [org-member-split-and-legacy-retirement §10](org-member-split-and-legacy-retirement)；
->   **P3（legacy 出站停发）开发中**（未发版 flag-day 立场）；**P4 时机
->   已裁决（§11）= 准备就绪（开关/删除清单冻结/休眠测试保绿）+ 首个
->   发版后一个观察周期执行清除**；P2 遗留三挂账（多设备擦除账号级
->   传播 / claim 残留函数 / pull 空壳 plumbing）分别归 P4 门禁检查项
->   与 P4 删除清单；
+>   **P3（legacy 出站停发）已实施**；**P4（入站清除）用户拍板立即执行
+>   （2026-09，推翻初裁 B 的「线上数据保护」前提），C8/P4 已执行完毕——
+>   legacy org-share/org-pull 平面整体退役删除**——符号级最终删除
+>   清单 + 随迁点去向 + 协议影响清单冻结于
+>   [org-member-split-and-legacy-retirement §11](org-member-split-and-legacy-retirement)；
+>   P2 遗留挂账归宿：多设备擦除账号级传播已在 P3 落地（wipe 经
+>   delete_personal 墓碑 + pdsync 覆盖自设备）；claim 残留函数与 pull
+>   空壳 plumbing 入 P4 删除清单（§11.1）；
 >   **联调前置（2026-08-31 记；2026-09 已修复）**：org 域 vv
 >   计数仍是 per-key（`sync/meta.rs::generate_updated_meta`、
 >   `inbound_dm/orgq.rs` 墓碑 bump）——个人域同构的「折叠失明」缺陷
@@ -384,7 +402,12 @@ personal scope 的 residency 即 devices 轴）：
 验收：权限过滤正确性（钩子拒绝/名单拒绝/通过三组）；缓存淘汰与擦除；
 全离线排队-上线收敛；插件未运行时的降级行为。
 
-### O4 encrypted 落地
+### O4 encrypted 落地（**已随 C7 退役**，留档）
+
+> **已退役（C7，2026-09）**：本阶段交付物（acl 记录与合并、透明加解密、
+> orgkey-deliver、readers 过滤、grantAccess 族 API）已从实现全部删除——
+> 见本节首部 C7 注记与 [community-affairs](../community-affairs) §5。
+> 以下工作项与验收保留为历史实施档案。
 
 工作项：
 

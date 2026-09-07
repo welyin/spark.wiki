@@ -85,6 +85,12 @@ filtered，复制组=全员）：
 
 ### 2.2 三端：`scenario_org_orgq.py`（D1 精确触发拓扑，PASS，~14–35s ×3 连跑）
 
+> **C7 已删除**：本场景是 O4 encrypted 轴的三端验收拓扑（grantAccess/acl/
+> orgkey-deliver 依赖），随 C7 退役整场景删除（encrypted 轴退役见
+> [community-affairs](../architecture/community-affairs.md) §5）。D1 折叠失明
+> 回归的 filtered 口径重验收（数据账号需插件运行时钩子受理 orgq）待重立场景。
+> 以下记录保留为历史验收档案。
+
 拓扑：A=创建者/管理员，C=晋升的管理员（数据账号缺省=全体管理员），B=普通成员；
 集合 `e2e:vault`（accounts=data-accounts，**encrypted**，复制组={A,C}；B 不驻留，
 写/删经 orgq 由数据账号受理——filtered 在无插件运行时时 fail-closed 不可受理，

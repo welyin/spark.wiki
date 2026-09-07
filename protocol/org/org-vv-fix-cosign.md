@@ -19,7 +19,7 @@
 | vv 分量为 per-node 单调序号 | `sync/versioned.rs:156-173` `bump_local`（vv 本机分量取 per-node 单调序号）；`sync/personal.rs:16-22` 注释同口径 | ✅ |
 | 节点全局分配器 `p2p:vvseq:{nodeId}` | `sync/personal.rs:23-25` `vv_seq_key` = `p2p:vvseq:{nodeId}`；`current_vv_seq` 读取/种子（:36-57），`vv_seq_batch_op` 随记录同 batch 落库（:28-30） | ✅ |
 | 逐次 +1 | 每次受管本地写取 `current_vv_seq + 1`：`versioned.rs:172-173`（batch 内逐条 +1、末尾随序号键原子持久化，:281-285）、`orgsync/dlog.rs:293`（`org_tombstone_local`）、`meta.rs:127`（`generate_updated_meta`） | ✅ |
-| 跨个人域/组织域共享一条单调序列 | 四条写入口（VersionedStorage 受管前缀含 `orgd:`/`org:coll:`/`org:acl:`，versioned.rs:107-117；`put_personal`/`delete_personal`；`org_tombstone_local`；`generate_updated_meta`）同穿 `current_vv_seq` 一个分配器，org 与个人记录同处 `pmeta:` 键空间 | ✅ |
+| 跨个人域/组织域共享一条单调序列 | 四条写入口（VersionedStorage 受管前缀含 `orgd:`/`org:coll:`/`org:acl:`，versioned.rs:107-117；`put_personal`/`delete_personal`；`org_tombstone_local`；`generate_updated_meta`）同穿 `current_vv_seq` 一个分配器，org 与个人记录同处 `pmeta:` 键空间（**C7 注记**：`org:acl:` 已随 encrypted 轴退役移出受管前缀，`versioned.rs:112` 注释同口径） | ✅ |
 | 非 per-key 计数 | 本次修复即消除 orgq 删除分支与 `generate_updated_meta` 两处 per-key bump（设计 §1.1 D1/D2） | ✅ |
 | 与个人域同口径 | sync-storm-fix §Z.4（2026-08-30）：个人域已改 per-node 单调序号并验证收敛 | ✅ |
 | 折叠「逐 nodeId 取 max，同 pdsync §5.1」（既有句） | `orgsync/collect.rs` 折叠逐 nodeId 取 max（含墓碑 pmeta）；architecture personal-data-sync §5.1：「逐 nodeId 取 max 折叠成一个 vv 摘要」 | ✅ |

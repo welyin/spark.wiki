@@ -37,14 +37,14 @@
 - 每模块对 golden vectors 逐字节验收；
 - P2P 直接上 yamux（rust-libp2p 已弃 mplex，无互通包袱——TS 版将被替换）；
 - 改造 p2p-lab 做 Rust↔TS 双端互通实验（`code/core/examples/lab_node.rs`，stdio JSON 行驱动）；
-- **验收（已达成）**：Rust 测试全绿（当前 488 个，随迭代增长，以仓库实测为准）；双端互通四场景 PASS（A 互连 + gossipsub 互见 + 版本探测双向 / B 双向签名 update / C node-announce 双向验签 / D peer-exchange 双向）——详见 [测试体系](testing)。
+- **验收（已达成）**：Rust 测试全绿（截至 2026-09 约 1150 个，随迭代增长，以仓库实测为准）；双端互通四场景 PASS（A 互连 + gossipsub 互见 + 版本探测双向 / B 双向签名 update / C node-announce 双向验签 / D peer-exchange 双向）——详见 [测试体系](testing)。
 
-### 阶段③ Tauri PC 壳切换 —— ✅ 开发完成（收尾中）
+### 阶段③ Tauri PC 壳切换 —— ✅ 已完成
 
-- 新建 Tauri 2.x 工程（`code/app/`），命令层 97 个 `#[tauri::command]` 内嵌 spark-core（数量以仓库实测为准），每个命令是"锁定内核、调同步 API、错误文案对齐 TS"的薄壳；
+- 新建 Tauri 2.x 工程（`code/app/`），命令层 171 个 `#[tauri::command]` 内嵌 spark-core（数量以仓库实测为准），每个命令是"锁定内核、调同步 API、错误文案对齐 TS"的薄壳；
 - renderer 复用旧 Vue3 + Element Plus UI，`src/api/index.ts` invoke 适配层保持 `window.electronAPI` 签名不变，页面零改动；
 - 插件市场 Rust 服务落地，`file://` 安装链路端到端验证通过；`accept_invite` 双 kernel 对跑验证通过；
-- **验收（进行中）**：PC 端完整功能可用、新旧实例互连同步正常。剩余：GUI 全量人工验证（清单见 [测试体系](testing)）通过后删除旧 TS 主进程，旧 `desktop/` 仓库退役。
+- **验收（已达成）**：PC 端完整功能可用、新旧实例互连同步正常，产品制作人确认阶段③完成（2026）。GUI 走查清单（见 [测试体系](testing)）转为回归测试参考；旧 TS 主进程删除与 `desktop/` 退役转入遗留决策点执行。
 
 ### 阶段④ 协作功能内置：消息 + 通讯录 + 新 UI —— ✅ 已完成
 
@@ -56,11 +56,11 @@
 - **验收**：内核与命令域测试全绿；GUI 全量人工验收随阶段③收尾一并走查。遗留 mock/占位细项统一记录在 `code/app/TODO.md`。
 - **插件体系终局形态已落地**（阶段④后插件专项 A–E）：iframe 沙箱运行时（plugin:// 源服务 + 桥握手 + 熔断 + 权限三重过滤）、内核级 QuickJS 后台运行时沙箱（一插件一线程一实例，ai-chat bot 已迁移，旧 PluginBackgroundHost/bot-presence/长轮询 relay 已清理）、应用会话与消息卡片（p2p-messages §20）、分发市场（仓库锚定 + 广播索引 + 侧载，plugin-dist）、插件分类体系（category+requires 声明）、示例插件 spark-example（原微博插件更名改造；集合名 weibo_* 沿用，但存储键含插件域段，更名为不兼容升级、旧域数据不迁移，0.1.0 预发布接受）+ ai-chat（AI 助手类，personal 空间，desktop 限定）；差距表见 [插件体系](plugin_system)，剩余遗留见「当前待办」。
 
-### 阶段⑤ Tauri 移动壳 —— ⬜ 待启动
+### 阶段⑤ Tauri 移动壳 —— 🔶 进行中
 
-- 与 PC 共用同一 Tauri 工程 `code/app/`：在 app 内 `tauri android init` 初始化 Android 目标，不再单设 `mobile/` 目录；
-- Android 先行：存储后端（SQLite）、P2P 前台服务、邀请码扫码加入；
-- iOS 随后：后台约束适配——iOS 后台会被挂起，**手机不计入 K 副本**，轻客户端定位，在线时同步，家庭台式机承担常驻副本；
+- 与 PC 共用同一 Tauri 工程 `code/app/`：Android 工程初始化已完成（`src-tauri/gen/android/`），不单设 `mobile/` 目录；
+- Android 先行（已落地）：SQLite 存储后端（4B）、P2P 前台服务保活链（4C）、移动端生物识别解锁（M4）、移动端 UI 组件（mobile-tab-bar / mobile-space-drawer / mobile-stack 等）；
+- 剩余：iOS 适配、邀请码扫码加入等；iOS 后台约束适配——iOS 后台会被挂起，**手机不计入 K 副本**，轻客户端定位，在线时同步，家庭台式机承担常驻副本；
 - **验收**：手机可注册 / 加入组织 / 收发消息 / 查看与提交数据。
 
 ### 阶段⑥ 验证里程碑一：Spark 自举 —— ⬜ 待启动
@@ -90,7 +90,7 @@
 底座与应用市场链路就绪后，按通用工作台方向排布插件（分类口径见 [应用与市场](apps-market) §3.3）：
 
 1. **基础协作类**：论坛、公告、组织微博（spark-example 已上市场）——组织日常沟通的最小闭环；
-2. **个人社交类**：[朋友圈](moments)（个人空间动态 + 点赞 + 评论，对标微信朋友圈，spaces-roadmap 第五阶段）——个人空间的轻社交内容层；
+2. **个人社交类**：[朋友圈](moments)——已落地 0.1.0（`code/plugins/spark-moments/`，个人空间动态 + 点赞 + 评论 + 消息卡片视图）；
 3. **办公协作类**：日历、任务看板、文件——通用工作台骨架；
 4. **验证里程碑插件**（业委会场景，随阶段⑦验收）：议事投票（一户一票、append-only、链式存证、默克尔根校验）、签名征集（联名签署、进度公示、导出合规格式）、身份认证（成员 / 户主核验）；
 5. **工具类**：数据导出、网络诊断等系统辅助。
@@ -104,17 +104,17 @@
 | 插件签名密钥对统一 | 市场服务内置公钥与本机 `.secrets` 签名私钥**不对应**；本地验证需经 `SPARK_PLUGIN_UPDATE_PUBLIC_KEY_PEM` 注入 | 正式发布前统一密钥对并更新内置公钥 |
 | 插件动态加载 | ✅ 已落地：iframe 沙箱运行时（plugin:// 源服务 + srcdoc 宿主 + 桥握手）为唯一加载路径，市场安装 .spkg 动态加载 | 大规模第三方插件放开随信任模型（仓库锚定已落地）逐步推进 |
 | 权限强制粒度 | ✅ 已落地：桥分发器三重过滤（grantedPermissions ∩ view 裁剪 ∩ 当前 space），identity:sign 使用时询问 | 权限变更事件（运行中回收对已开 tab 即时生效）待做，见「当前待办」 |
-| TS 主进程删除 | `desktop/`（Electron+TS）冻结只读，等 GUI 人工验证通过 | 验证清单全过后删除 TS 主进程、旧仓库退役 |
-| 存证导出包 + 独立核验工具 | 未实现，验证里程碑硬性前置 | 阶段⑦交付，随投票插件一并验收（导出实现归插件、格式规格进 protocol、核验工具独立极简实现——community-affairs §10 决策 6） |
+| TS 主进程删除 | ✅ 已完成：`desktop/` 旧仓库已不存在，全仓库无 Electron 残留引用 | — |
+| 存证导出包 + 独立核验工具 | ✅ 已落地（4F）：`core/src/evidence/export.rs` + 独立核验 CLI（`core/src/bin/evidence-verify.rs`）+ 默克尔锚定与 vectors | 阶段⑦随投票插件一并验收；导出包格式的独立参考核验实现（极简网页/CLI）按 community-affairs §10 决策 6 另行安排 |
 | PBFT 共识 | 已决策**不引入**：家用节点在线率无法支撑验证者集合假设 | 以存证链 + 定期默克尔根锚定替代；待试点暴露真实需求再议 |
 | 社交恢复（m-of-n） | 已记录，不排期 | 利用组织内天然信任网络做身份恢复；待验证里程碑场景上线后评估 |
 | 最小公共基础设施供给 | 引导节点 / 中继由谁运行、以何种形式（志愿者、社区共建）未定 | 原则已定：公共组件必须不可信化、可替换；试点前需有 interim 方案 |
 | DHT 节点发现 | 已决定引入，定位调整为**组织网络的热备轻量恢复面** | 正常模式只发布自身存在并维持最小连接；组织丢失时切换为主动恢复；连接后必须完成三层身份验证才加入缓存 |
-| 主程序更新签名私钥 | minisign 密钥对在 `code/.secrets/spark-updater-signing.key`（gitignored），公钥已入 `tauri.conf.json`；CI 签名需仓库 Secrets `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | 私钥泄露=可推送任意"更新"包，正式发布前需妥善备份并限权保管；泄露即换密钥对并发强制更新 |
+| 主程序更新签名私钥 | minisign 密钥对在 `code/.secrets/spark-update-signing-private-key.pem` / `spark-update-signing-public-key.pem`（gitignored），公钥已入 `tauri.conf.json`；CI 签名需仓库 Secrets `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | 私钥泄露=可推送任意"更新"包，正式发布前需妥善备份并限权保管；泄露即换密钥对并发强制更新 |
 
-## 本周完成（DHT 三件套 + 节点名片 + 网络状态 UI + 非应用页功能内核化 F0–F5）
+## 已完成批次快照（截至 2026-09-04：DHT 三件套 + 节点名片 + 网络状态 UI + 非应用页功能内核化 F0–F5；其后 4A–4F、M3–M5、spark-moments 等批次见 git 历史与各协议文档）
 
-以下各项已实现并验证（core 25 个 target 618 测试全绿；src-tauri 87；renderer vitest 85 + tsc + 构建通过），字节级权威见 [协议规格专区](../protocol/overview)（p2p-messages §13–19、org §13–18）与 `code/spec/vectors/org.json` 新增 case 组：
+以下各项已实现并验证（截至 2026-09-04 实测：core `#[test]` 约 1150 个、tests/ 顶层约 45 个 target；src-tauri 约 190；renderer 62 个测试文件约 342 用例），字节级权威见 [协议规格专区](../protocol/overview)（`protocol/p2p/`、`protocol/org/` 多文件结构）与 `code/spec/vectors/org.json` 新增 case 组：
 
 - **公共 DHT（发现任意 Spark 节点）**：Kademlia `/spark/kad/1.0.0`（DhtMode Off/Client/Server，默认 Server）；节点存在记录复用 node-announce 签名报文，TTL 8h、4h 周期重发；三层身份确认（记录验签 → identify `/spark/` 前缀 → `/spark/node-challenge/1.0.0` challenge-response）全过才按未验证口径入邻居池；MinePage 新增 DHT 隐私两档开关（`p2p_set_dht_mode`/`p2p_get_dht_mode`）。
 - **组织级私有 DHT（网关代理）**：orgSecret 创建时生成（extra 存放、不展示、随快照同步）；`OrganizationRecord.gateways`（管理员指定 2–3 个，`org_set_gateways`）；key = `sha256hex(orgSecret + ":members")`，网关 `dht_provide_record` + 周期重发；成员经 RecoveryTrigger 触发后查 providers，结果未验证入池，组织校验仍走 pull/claim；OrgPage 加网关管理 UI。
@@ -132,20 +132,13 @@
 
 ## 当前待办
 
-- **GUI 全量人工验收（最高优先级）**：走查新 UI 全部页面（空间导航 / 消息 / 通讯录 / 应用市场 / 设置），清单见 [测试体系](testing)（含插件沙箱、应用会话、市场探索/侧载/发布声明走查项）；通过后删除旧 TS 主进程，旧 `desktop/` 仓库退役；
 - **插件体系剩余遗留**（终局形态已落地，以下为裁剪项与增强，详见 [插件体系](plugin_system)「现行为 vs 设计目标」）：
   - 用户→应用文本指令（应用会话双向的上行半侧；当前输入区禁用）；
   - repo 插件更新通路（checkForUpdates/upgrade 只认内置目录，仓库锚定/侧载安装需重跑安装升级；含声明缓存刷新策略、jsDelivr 源消费、声明续期提醒）；
   - 权限变更事件（运行中权限回收对已开 tab 即时生效，grantedPermissions 目前为桥建立时快照；内核 QuickJS 后台运行时的授权清单同为启动时快照——sync 跳过运行中插件，授权变更需重启插件生效，可在 sync 时比对快照差异并重启）；
   - theme-changed 事件推送（`ctx.theme` 目前为握手时快照，壳层主题切换不实时同步已开插件）；
   - 聚合器 pull 模型演进（plugin-dist §8 演进方向，广播通道退役为远期）；
-- **统一 DM 基础设施（E2E + 离线投递 + 多设备寻址 + 出站过滤）**：朋友圈插件前置依赖，详见 [social-feed](../architecture/plugins/social-feed) 实施拆分 S1–S12：
-  - E2E 加密：DM 全 kind 统一 X25519 DH + AES-256-GCM（messages §8.5），feed 天然继承；
-  - 离线投递：统一密文暂存补投层（个人=发件人自设备 pdsync，组织=网关账号 org-sync），feed 不单独做 outbox；
-  - 多设备寻址：FriendRecord.peers 列表升级，对齐组织端点集模式；
-  - chat 出站拉黑：如实 failed + UI 文案；
-  - feed 通道：sdk.feed 封装 + topic 路由 + blob 取件 + contact:read 只读面；
-  - 按纪律先改协议规格与 golden vectors，再改实现；
+- **统一 DM 基础设施（E2E + 离线投递 + 多设备寻址 + 出站过滤）**：**已基本落地**——DM 全 kind E2E（X25519 DH + AES-256-GCM，`core/src/dm_e2e/`，vectors 在 `spec/vectors/dm_e2e.json`/`dm_envelope.json`）、统一密文暂存补投层（`core/src/dm_offline/`）、`FriendRecord.peers` 多设备升级、chat+feed 出站过滤均已完成（双端种子集成测试全绿）。剩余尾项：feed-blob 明文与同步类明文是否收口等，以 `code/app/TODO.md` 为准；
 - **系统通知 / 管理员公告**：系统会话样板已落地（内置 `app:system` 应用会话，已接「插件安装/升级成功」通知源）；其余通知源（安全告警、更新提示等）与组织公告（messages §8.3）、托盘角标 / 任务栏徽标 / 桌面通知气泡待接；
 - **音视频通话**：聊天顶栏电话 / 视频按钮 UI 已占位，待真实能力；
 - 其余细项（照片真实存储、RootID→节点地址发现、摄像头扫码、应用卸载接口、应用分组内核模型、设置页各开关组落地等）以 `code/app/TODO.md` 为准。
@@ -169,7 +162,6 @@
 
 ## 纪律
 
-- 旧 TS 侧冻结：只修 bug，不加新功能；
 - 每个阶段完成验收后再进下一阶段；
 - 内核 crate 不依赖 Tauri/Electron 任何 API，保证可独立测试；
 - 协议行为变更必须先改[协议规格](../protocol/overview)与 golden vectors，再改实现。

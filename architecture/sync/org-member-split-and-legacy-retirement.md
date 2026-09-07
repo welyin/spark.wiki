@@ -1,15 +1,17 @@
 # per-member 记录分拆 + legacy pluginDocs 平面退役设计（阶段四A）
 
-> 状态：**P1（分拆双写+读切）、P2（通道迁移）、P3（legacy 出站停发）已
-> 实施**（2026-09）；P4（入站清除，唯一不可逆点）未做，门禁由架构师
-> 裁决中。P3 落点：org-share 推送与 org-pull 对账出站删除（能力探测回退
-> 一并删），`PushOrg` 改即时 orgsync-hello、sync-now 改 orgsync 触发、
-> tick S2 删除、预录成员组织到达统一走邀请流 join；移除擦除升级账号级
-> 传播（wipe 经 delete_personal 墓碑，pdsync 覆盖自设备）；修复 join 流量
-> 挤占 dm 1s 限流窗口的确定性误伤（org-invite-reply/org-member-removed/
-> orgq-resp 豁免）。协议 org-pull/org-sync 出站停发注记已落笔（待协议
-> 守护会签）。入站面（org-pull 响应 / org-share 合入 / legacy join 回退
-> 开关）原样保留待 P4。
+> 状态：**P1–P3 已实施；P4（legacy 入站清除）裁决改为立即执行**
+> （2026-09，用户拍板推翻初裁 B——前提「有线上数据要保护」不成立，
+> 见 §11.0 决策演变；最终删除清单冻结于 §11.1）——**P4 已执行完毕
+> （C8），legacy org-share/org-pull 平面整体退役删除**（org/pull.rs、
+> org/claim.rs、OrgShareAckTracker、DIRECT_ORG_SHARE_PROTOCOL 等均已
+> 从实现删除）。P3 落点：org-share 推送
+> 与 org-pull 对账出站删除（能力探测回退一并删），`PushOrg` 改即时
+> orgsync-hello、sync-now 改 orgsync 触发、tick S2 删除、预录成员组织
+> 到达统一走邀请流 join；移除擦除升级账号级传播（wipe 经
+> delete_personal 墓碑，pdsync 覆盖自设备）；修复 join 流量挤占 dm 1s
+> 限流窗口的确定性误伤（org-invite-reply/org-member-removed/orgq-resp
+> 豁免）。协议 org-pull/org-sync 出站停发注记已落笔（待协议守护会签）。
 >
 > 收口对象：[org-meta-lww-fix](org-meta-lww-fix) §6.4（字段组级并发丢一侧）、
 > [org-meta-rmw-fix](org-meta-rmw-fix) §5（踢出-合并可复活被踢成员）两个
@@ -45,7 +47,9 @@ legacy 平面 = org-share（推送）+ org-pull（反熵对账）+ 其 sync-stat
   逐成员一条；成员条目含现有全部成员字段（role/joinedAt/addedBy +
   nodeInfo + nickname/avatar/签名等本人资料 + accessKey + extra）；
 - 集合归属：org:structure@v1 键域扩一行 `org:member:{orgId}:`
-  （与 org:acl:/org:coll: 同集合全员流动）；
+  （与 org:acl:/org:coll: 同集合全员流动——**注**：`org:acl:` 键域已随
+  C7（encrypted 轴退役）从实现删除，本文 acl/orgkey 相关引用（§2.3 等）
+  均为历史档案）；
 - **成员移除 = 成员记录墓碑**（org 域 dlog 传播，复制组确认后 GC）——
   「踢出」从此是显式墓碑事件，不再是「members 数组减一」，F8 §5 的
   「合并并集复活被踢成员」残余结构性消除；
@@ -119,13 +123,12 @@ legacy 平面 = org-share（推送）+ org-pull（反熵对账）+ 其 sync-stat
 | **P1-b 分拆·读切换** | 读路径切装配视图（summary + member 扫描）；写保持双写 | 全测试套件以装配视图跑绿；双端联调 | 读切回 whole（成员记录残留无害） |
 | **P2 通道迁移** | L1 join：accept_invite 改「connect + 轮询本地 org 到达（有界超时）」；L2 claim 退役（成员自写条目）；L3 新增 `org-member-removed` dm 通知（复用 F4 的 Org pending 队列补投）+ 被移除方擦除（wipe_orgq 既有）；F4 对账挂点挪净 | join/移除/回填三组联调用例 | 各通道保留 legacy 代码路径，开关回退 |
 | **P3 legacy 出站停发** | org-share/org-pull 出站删除（能力探测回退一并删）；reconcile/sync-now 改 orgsync 触发 | 全 e2e 在「无 legacy 出站」下绿 | 版本回退 |
-| **P4 legacy 入站清除** | 入站 handler、sync-state、pluginDocs 应用面、`doc:plugin:` 迁移器删除 | 全绿 + 代码面清理 | 不可逆点（见 §6） |
+| **P4 legacy 入站清除** | 按 §11.1 符号级清单删除（入站 handler、sync-state、pluginDocs 应用面、迁移器、claim 族、RecoveryTrigger 等） | 全绿 + 代码面清理 | 单 PR revert（§11.4） |
 
-**不可逆点与门禁**：P1-b → P4 之间是双写/双通道共存期，全部可回滚；
-P4 是不可逆点。P3 进入门禁 = P2 联调全绿 + 分拆双写在联调环境稳定
-观察一轮发版周期。若门禁长期达不到（如 join 迁移暴露新问题），
-**P3/P4 无限期挂账是可接受的终态**——双通道并存的维护成本远低于
-带伤退役。
+**不可逆点与门禁（已修订，§11）**：P4 原定为唯一不可逆点并设「发版周期
+观察」门禁——2026-09 用户拍板：项目从未发版、无线上数据，门禁前提不
+存在，P4 立即执行（§11.0 决策演变）；回滚 = 单 PR 整体 revert，无数据面
+不可逆。
 
 ## 5. 协议规格影响清单（协议守护落笔）
 
@@ -171,9 +174,9 @@ P4 是不可逆点。P3 进入门禁 = P2 联调全绿 + 分拆双写在联调�
   缩小），成本集中在读路径装配面（`find_member` 调用面广）——双写期
   设计把风险压到读切换一个开关上，**做**；
 - **legacy 退役**：成本集中在 L1（join）与 L3（removed）两通道迁移，
-  收益是删掉并行平面（F7/F8 类双线不一致缺陷的结构性来源）。裁决：
-  **排进本批但不硬上**——P3/P4 以 §4 门禁为准，门禁不达则双通道
-  共存为可接受终态，退役项挂账不删码；
+  收益是删掉并行平面（F7/F8 类双线不一致缺陷的结构性来源）。裁决
+  演变：初裁「排进本批但不硬上、门禁观察」→ 2026-09 用户拍板推翻
+  前提（无线上数据、fix-forward），**P3/P4 均立即执行**（§11.0）；
 - 混跑期旧端 B3 拒收噪音（member 键域）与 F2/F7 同立场，未发版接受；
 - 成员记录 author 伪造面与现状同构（§2.2），可选加固（内容签名）
   列后续——若未来组织规模/威胁模型升级再立项；
@@ -181,10 +184,8 @@ P4 是不可逆点。P3 进入门禁 = P2 联调全绿 + 分拆双写在联调�
 
 ## 9. 分级
 
-**本批做**：P1-a / P1-b / P2 / P3（门禁通过前提）/ §5 协议修订。
-
-**门禁后做**：P4（入站清除，不可逆点）——时机已裁决为「准备就绪 +
-首个发版后一个观察周期执行」（2026-09，§11），非「门禁一过即做」。
+**本批做**：P1-a / P1-b / P2 / P3 / **P4（立即执行——2026-09 用户拍板
+修订，§11）** / §5 协议修订。
 
 **可后续做**：member 记录 author 内容签名加固；member 墓碑异常监测
 （F8 WARN 的替代形态，视需要）；hello 能力位协商（仅当发版计划要求
@@ -267,43 +268,81 @@ pending 停留，由第一层补投通道与端点刷新后收敛兜底（不误
   另注：两挂点统一传**本次合入记录**的 vv（非合并落库结果——合并结果
   会混入本地分量，裁决要点已按此实现）。
 
-## 11. P4 时机裁决（2026-09，三选一）
+## 11. P4 时机裁决（2026-09：初裁 B → 用户拍板改 A 变体·立即执行）
 
-**裁决：B——P4 只做准备、默认保留入站接收，待发版后一个观察周期再执行
-清除。** 不选 A、不选 C 的理由：
+### 11.0 决策演变（如实记录）
 
-1. **flag-day 立场管互操作，管不了回滚安全网**。F2/F7 的 flag-day 针对
-   「新旧节点互操作」（无公网存量节点，成立）；P4 删的是另一类东西——
-   legacy 入站 handler 是 P3（出站停发）翻车时的**唯一数据恢复通道**，
-   也是观察期内回退版本的完整兜底。P3 联调全绿证明的是「新链路工作」，
-   不证明「旧链路可以不存在」——两者之间的窗口正是 P4 要留的；
-2. **门禁的字面目的不能绕过**。§4 门禁「双写稳定一个发版周期」防的是
-   分拆语义的慢变量缺陷（迁移半态、GC、墓碑传播）——未发版意味着该
-   观察从未真实发生。「全部做完」对本项的正确形态 = **准备完毕、触发
-   条件明确、执行是机械动作**，而不是把不可逆点压在零观察期上；
-3. **成本不对称**：出站已停 → 入站休眠无流量，保留成本≈零（死代码
-   路径 + 少量测试维护）；删除收益是代码卫生。不可逆动作应在安全需求
-   消失后做，不该为账面收口提前。
+- **初裁 B**（准备就绪 + 发版后观察周期执行）的前提是「有线上数据要保护、
+  慢变量缺陷需要真实使用周期暴露」；
+- **用户拍板改 A 变体（立即执行）**，理由成立：项目从未发版、不存在线上
+  数据；新代码若有潜伏缺陷，修复方向是 fix-forward 而非靠旧通道救数据；
+  「观察一个发版周期」的前提（存在发版周期）不成立。初裁的保守前提被
+  推翻，本节以下内容替换为最终执行版。**变更纪律注记**：前提翻案时
+  裁决随之翻案是正当的——门禁保护的是数据，不存在数据即不存在门禁
+  对象。
 
-**B 的具体形态（本次做掉的「准备」）**：
+### 11.1 最终删除清单（符号级，以代码现状盘点为准）
 
-- 休眠面集中开关/常量（单一出处，便于回滚与最终删除）；
-- **删除清单冻结**（文件级，见下表——执行时不重新盘点）；
-- 休眠路径测试保持绿（防腐坏直至删除）；
-- 触发条件写明：**首个发版 + 一个观察周期无 P1/P2/P3 归因缺陷** →
-  一次性 PR 按清单删除。
+**kernel 层**：
 
-**P2 遗留挂账归属**：
+| 符号/路径 | 说明 |
+| --- | --- |
+| `kernel/org_join_ops.rs::accept_invite_via_legacy_pull`（:341 起整段） | legacy join 回退编排 |
+| `kernel/org_join_ops.rs::JOIN_VIA_ORGSYNC` + `set_join_via_orgsync`（:25–34） | 回退开关（测试钩子同删） |
+| `kernel/host/mod.rs::apply_incoming_org_share`（:213–310 区段） | org-share 合入（含随迁点，见 §11.2） |
+| `kernel/host/mod.rs::OrgShareAckTracker` / `SharedOrgShareAckTracker`（:61–81）+ `KernelHost.org_acks` + `kernel/mod.rs:217` 字段与 `p2p_ops.rs:142` 装配 + `host/mod.rs:400` 访问器 | pubsub ack 等待器全链 |
+| `kernel/host/mod.rs` 的 pull 服务面包装（:312/:325/:340/:356 区段，`handle_pull_list_request`/`handle_pull_org_request` 转发） | pull 服务面 |
+| `kernel/org_ops.rs` 中对已删符号的引用清理（`OrgSyncRequest::PushOrg` 保留——已改造为 orgsync 即时 hello 踢） | PushOrg 不删（已非 legacy） |
 
-| 挂账 | 归属 | 理由 |
+**org 纯逻辑层**：
+
+| 符号/路径 | 说明 |
+| --- | --- |
+| `org/pull.rs` 整文件（`handle_pull_list_request`/`handle_pull_org_request`/`classify_pull_org_response`/`parse_pull_list_organizations` 等） | pull 帧服务与解析 |
+| `org/claim.rs` 整文件（`NodeInfoClaim`/`NodeInfoClaimUnsigned`/`sign_node_info_claim`/`verify_node_info_claim`/`build_node_info_claim_payload`/`NODE_INFO_CLAIM_MAX_AGE_MS`） | claim 残留函数族（成员自写条目已取代回填） |
+| `org/service/snapshot_apply.rs` 整文件（`apply_incoming_snapshot`/`apply_node_info_claim`） | legacy 快照合入与 claim 回填（调用方全在上两行） |
+| `org/plugin_docs.rs`：`collect_syncable_plugin_docs`/`apply_plugin_doc_sync_items`/`PluginDocSyncItem`/`migrate_plugin_docs`/`is_sync_disabled` | pluginDocs 平面与迁移器（迁移器无调用方——从未发版无旧数据）；**保留** `collect_org_plugin_domains`/`parse_plugin_doc_key`/`PLUGIN_DOC_PREFIX`（purge 数据域定位在用，`kernel/doc_ops.rs:271`） |
+| `org/sync_state.rs` 整文件 + `org/replica.rs` 的 sync-state 关联注释 | sync-state 记账面；**实施前置**：确认 `compute_org_sync_overview` 的 `state_lookup` 入参已无实际数据依赖（K 口径已切履职观测）——先断依赖再删 |
+| 上述符号在 `org/mod.rs` 的 re-export 行 | 同步清理 |
+
+**p2p 层**：
+
+| 符号/路径 | 说明 |
+| --- | --- |
+| `p2p/node/api.rs::org_share_direct`/`org_pull_request` + `Command::OrgShareDirect`/`Command::OrgPullRequest` + event_loop 对应分支 | 节点 API 与命令枚举 |
+| `p2p/node/org_direct.rs` 整文件（`begin_org_attempt`/`handle_org_share_inbound` 等） | org 直连收发机械；**注意**：拨号超时基建（`dial_timeout_rx`/`fail_org_dial`）若与 dm 投递共用则拆分保留共用部分 |
+| `p2p/node/swarm_events.rs:783–801` `SparkBehaviourEvent::OrgShareRr` 分支 + `p2p/node/gossip.rs:335–339` org-share pubsub 入站 + `P2pEvent::OrgShareAccepted` | 入站事件臂与 UI 事件（壳层订阅同删） |
+| `p2p/host.rs`：`OrgShareAck`/`apply_incoming_org_share`/`handle_org_pull_list`/`handle_org_pull_org`（:18/:56/:66/:75） | host trait 面 |
+| `p2p/direct/org_share.rs` 整文件（`OrgShareRequestKind`、share/pull 帧构造与解析） | 直连帧线形（`p2p/direct/recovery.rs` **保留**——org-recovery 账户恢复协议在役） |
+| `p2p/behaviour.rs::org_share_rr` 字段与构造 + `p2p/constants.rs::DIRECT_ORG_SHARE_PROTOCOL` 等 share/pull 常量 | behaviour 装配（DIRECT_ORG_RECOVERY_PROTOCOL 保留） |
+| `p2p/keepalive.rs::RecoveryTrigger` + `kernel/mod.rs:219` + `kernel/org_overview.rs:150` 填充点 | 失联恢复 UI 状态记录器：最后写入者已随 P3 删除，恒初始态的僵尸；删除时 overview 的 `recovery_state` 字段处理需壳层同步（标废弃保线形或随壳层版本同删） |
+
+### 11.2 随迁点去向表（P3 后仍挂 legacy 入站的触发点）
+
+| 挂点 | 现状位置 | 去向 |
 | --- | --- | --- |
-| 多设备擦除账号级传播（`wipe_org_local` 自设备擦除完备性） | **P4 门禁检查项** | 删 legacy 前必须确认 wipe 传播不依赖 legacy 通道（条目/whole 的 pdsync 墓碑驱动已覆盖，执行时补验证用例钉住） |
-| claim 残留函数删除（`sign_node_info_claim`/`NodeInfoClaim`） | **P4 删除清单** | legacy 回退路径在用（开关回退需要），开关存在期间不可删 |
-| `handle_pull_list_request` 空壳 plumbing 清理 | **P4 删除清单** | pull 服务面随入站清除一并删 |
+| F3 orgkey 暂存重评估 legacy 挂点 | `kernel/host/mod.rs:265`（apply_incoming_org_share 内） | **删除**——orgsync 面已有等价挂点（`inbound_dm/orgsync/data.rs:155/:179`，acl/org:meta 合入后重评估） |
+| F1 whole→member 投影 legacy 挂点 | `kernel/host/mod.rs:243`（share 合入后就地投影） | **删除**——orgsync 面已有等价挂点（`data.rs:204`） |
+| wipe 兜底 | legacy pull Removed 分支 | **已随迁**（P3 已删 worker pull；wipe 现役挂点 = `org-member-removed` 入站 `inbound_dm/org_invite.rs:286`，无残留） |
+| F4 邀请对账 legacy 挂点 | legacy 快照合入点 | **已挪净**（P2 评审确认；现役挂点 = orgsync data 的 org:meta/org:member 两分支） |
+| join 的 legacy 回退 | `accept_invite_via_legacy_pull` + `JOIN_VIA_ORGSYNC` | **删除**（§11.1；「开关回退」的保留理由随本裁决消失） |
+| 手动 sync-now | `org_ops.rs:403` `maintain_org_tick` block_on | **保留**——已是 orgsync tick 触发器，非 legacy |
 
-**P4 删除清单（冻结）**：legacy 入站 handler（org-share/org-pull 系）、
-`handle_pull_list_request`/`handle_pull_org_request` 服务面、sync-state
-记账面（`org/sync_state.rs`，K 口径切换后的残余）、pluginDocs 应用面
-（`apply_plugin_doc_sync_items` 调用链）与 `doc:plugin:` 迁移器、claim
-函数族（上表第二行）、能力探测回退分支。执行前置：上表第一行的验证
-用例绿。
+### 11.3 协议影响清单（协议守护落笔）
+
+- `protocol/org/org-pull.md`：全文标记退役（或删除并留重定向注记）；
+- `protocol/org/org-sync.md`：org-share 面（含 pubsub ack/syncId 语义）退役标注；
+- `protocol/org/org-claim.md`：nodeInfoClaim 规格退役标注（已被 P2 成员自写条目取代）；
+- `protocol/org/org-join.md`：legacy pull 编排段落删除（P2 的 orgsync 收敛等待 + stub 口径已是正文）；
+- `protocol/p2p-netstack`（或 p2p-messages.md 协议枚举）：`/spark/org-share/1.0.0`、`/spark/org-pull/1.0.0` 直连协议与 SYNC_TOPIC 的 `org-share`/`org-share-ack` 信封类型退役标注（`/spark/org-recovery/1.0.0` 等在役协议不动）；
+- golden vectors：`spec/vectors/org.json` 等含 share/pull/claim 线形的向量组标注「退役线形存档」——向量作为历史线形的只读档案保留，不再要求新实现通过；
+- `protocol/org/org.md` §7/§9.4（快照合并、removed 传播）：指向 orgsync 面（成员条目墓碑 + org-member-removed 通知）。
+
+### 11.4 执行与验收
+
+- 一次性 PR 按 §11.1 清单删除 + §11.2 随迁点核实 + §11.3 协议落笔；
+- 验收：core 全量绿（含 org_vectors——退役线形向量转存档口径）、
+  e2e run_all 全场景绿 + org_orgq 连跑、壳层编译（OrgShareAccepted 等
+  事件订阅清理）；
+- 回滚策略：单 PR 整体 revert 即恢复——不可逆性止于「 revert 后重新
+  删除」的成本，无数据面不可逆（用户拍板前提）。

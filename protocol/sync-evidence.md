@@ -128,8 +128,9 @@ Rust 侧序列化器必须复刻：先分离整数型 key（数值升序）再�
 | `sig` | 节点 **root 身份** Ed25519 签名；载荷 = **剔除 `sig` 的全部字段**（`anchorV/orgId/nodeId/rootId/publicKey/headSeq/headHash/ts`）的 **canonical JSON**（§1 `normalizeObject` 规则）UTF-8 字节 |
 
 - **存储与同步面**：键 `org:evi:anchor:{orgId}:{nodeId}`，并入 orgsync
-  `org:structure@v1` 键域（all-members，与 `org:acl:`/`org:coll:` 同列——
-  见 [org-orgsync](org/org-orgsync) §20.2.3），零新通道；逐键 lww-record
+  `org:structure@v1` 键域（all-members，与 `org:coll:` 同列——
+  见 [org-orgsync](org/org-orgsync) §20.2.3；`org:acl:` 原亦同列，已随 C7
+  encrypted 轴退役移出该键域），零新通道；逐键 lww-record
   （同 `org:member:` 口径：ts/vv 裁决，每节点只写自己的键）；
 - **同步面不验签**：锚按既有复制组/白名单规则流动；密码学校验（sig）
   在**消费点**执行（治理面采纳、导出、独立核验）——同步层不替消费方

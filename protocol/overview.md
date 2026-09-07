@@ -12,7 +12,8 @@
 | [org](org) | 邀请码编码与校验、组织记录与合并、nodeInfoClaim 签发/校验（应用面 P2 已退役，规格在案）、加入流程、org-share/org-pull 编排、sync-state 记账、K 副本统计口径、org-recovery 组织侧 |
 | [data-mgmt](data-mgmt) | 数据分级常量、用量统计、L1 过期清理、L2 手动 purge、purge 水位线、治理服务编排、全库导出 |
 | [plugin-dist](plugin-dist/plugin-dist) | 插件分发：仓库地址 id 语法与规范化、spark-plugin.json 声明文件字段、URL 模板与镜像展开、双源交叉、验证算法与安装流程、update-manifest 校验、错误码 |
+| [community](community) | 共同体与公共事务（community-affairs C0，协议先行尚无实现）：affair 事务容器（创世/操作日志 DAG/集体决策机制/决议/时间语义）、创世策略记录与新 orgId（C1 双形态）、组织签名包、资格凭证与注销列表、读授权门禁、议题元数据面 gossip |
 
 ## Golden vectors
 
-向量文件**留在 code 仓库** `code/spec/vectors/`（identity.json / org.json / sync-evidence.json / dm_envelope.json）——cargo 测试（`code/core/tests/*_vectors.rs`）直接消费，不随文档迁移。本目录文档中涉及向量的引用均指向该位置。
+向量文件**留在 code 仓库** `code/spec/vectors/`（identity.json / org.json / sync-evidence.json / dm_envelope.json / community.json 等）——cargo 测试（`code/core/tests/*_vectors.rs`）直接消费，不随文档迁移。本目录文档中涉及向量的引用均指向该位置。community.json 由 `code/spec/gen-community-vectors.mjs`（C0 参考实现）生成，消费测试 `community_vectors.rs` 随 C1 建立。

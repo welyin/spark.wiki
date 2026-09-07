@@ -31,7 +31,9 @@
   的 `bump_local`/`tombstone_local`（`sync/versioned.rs:156–220`）与
   `put_personal`（`sync/personal.rs:157–178`）统一从
   `current_vv_seq`（`personal.rs:36–57`，`p2p:vvseq:{nodeId}` 分配器）取号。
-  `orgd:`/`org:coll:`/`org:acl:` 均为受管前缀（`versioned.rs:107–117`），
+  `orgd:`/`org:coll:`/`org:acl:` 均为受管前缀（`versioned.rs:107–117`）
+  ——**注**：`org:acl:` 键域已随 C7（encrypted 轴退役）从实现删除，
+  本文 acl/encrypted 相关引用均为历史档案，按退役口径理解），
   orgq 受理的非删除写也走 `put_personal`（`orgq.rs:101–108`）。
 
 D1 是 org 域**唯一**绕过序号分配器的写入口，由此产生两类失败：
@@ -82,8 +84,8 @@ blocker 的成因；但 Z.4 挂账与 org-data-sync §8 均点名它，应一并
   （`inbound_dm/orgsync.rs:552–647` `apply_acl_record_verified`），vv 仅作
   同步面记账，内容裁决看 `updatedAt`/epoch——vv 计数语义变化**不影响**
   acl 合并规则；
-- **encrypted 集合**：value 密文、元数据（含 vv）明文（§20.2.2），vv
-  语义修正对加解密面零影响；
+- ~~**encrypted 集合**：value 密文、元数据（含 vv）明文（§20.2.2），vv
+  语义修正对加解密面零影响~~（已随 C7 退役，留档）；
 - **删除传播双通道**：墓碑既由 dlog（dlogAck 驱动）传播，墓碑 pmeta 又
   参与折叠——个人域同构，修复口径相同（序号统一 + 原子提交）。
 

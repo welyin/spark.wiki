@@ -87,7 +87,9 @@ sync.ts:26-48）——`recoverySecret`、`orgSecret`
 > [p3-legacy-outbound-retirement-cosign](p3-legacy-outbound-retirement-cosign)）**：org-share 推送
 > （含能力探测回退与 pubsub 兜底）全部删除——组织更新传播由 orgsync
 > 反熵承接（写入事件即时 hello + tick 周期 hello，见 [org-orgsync](org-orgsync)）。
-> **入站接收保留**（旧端推送仍合入，P4 统一清除）。以下为历史线形留档。
+> ~~**入站接收保留**（旧端推送仍合入，P4 统一清除）~~——**已退役（C8/P4）**：
+> 入站接收面已随 legacy org-share/org-pull 平面统一清除从实现删除。
+> 以下为历史线形留档。
 
 发送 `syncOrganizationToMember(nodeInfo, targetRootId, organization)`：
 

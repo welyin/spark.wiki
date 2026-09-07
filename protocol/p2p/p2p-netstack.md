@@ -45,10 +45,13 @@
 |---|---|---|
 | `spark-sync` | 业务数据与组织同步（update/delete/history-response/org-share/org-share-ack，以及插件经 IPC 的自定义广播） | p2p-node.ts:770、org-share-sync.ts:390 |
 | `spark-overlay` | 覆盖网控制面：node-announce，以及组织地址记录（org-address 信封，§16） | constants.ts:76、p2p-node.ts:775 |
+| `spark-affair-meta` | 议题元数据公告（type='affair-meta'，[affair-metadata](../../community/affair-metadata) §2/§6） | core/p2p/constants.rs（C4） |
 
-两个主题在节点启动时均订阅（p2p-node.ts:771-776）。入站按 topic 分流：
+`spark-sync`/`spark-overlay` 两主题在节点启动时均订阅（p2p-node.ts:771-776）；`spark-affair-meta` 同条件订阅（leaf 模式全砍，同既有三主题口径；affair-metadata §2「订阅与否由角色决定」的落点是宿主/内核层不订阅即可）。入站按 topic 分流：
 `spark-overlay` 中线形为 §3 信封且 `type='org-address'` 的消息 → 组织地址记录校验链（§16），
-其余 → NodeAnnounceService；其余主题 → 统一 pubsub 消息处理器（p2p-node.ts:795-802）。
+其余 → NodeAnnounceService；`spark-affair-meta` 中线形为 §3 信封且 `type='affair-meta'` 的消息 →
+元数据公告处理器（信封规则校验 + §3 线形 parse，不落业务库，归 affair-metadata §5 暂存区/C10）；
+其余主题 → 统一 pubsub 消息处理器（p2p-node.ts:795-802）。
 
 
 ## 4. 直连协议通用约定（stream-utils.ts）

@@ -6,13 +6,16 @@
 > `org-pull-org` 的**主动发起**（keepalive 对账、手动 sync-now、join 主通道）
 > 全部退役——组织对账/扩散由 orgsync 反熵承接（[org-orgsync](org-orgsync)），
 > sync-now 改触发 orgsync-hello，join 走 stub 自举 + 收敛等待
-> （[org-join](org-join) §6）。**入站响应面保留**（旧端/legacy join 回退
-> 开关路径仍可能呼入，本文 §9.2 校验规则不变），P4 统一清除。回滚 =
-> 版本回退（未发版 flag-day，无混跑窗口）。
+> （[org-join](org-join) §6）。~~**入站响应面保留**（旧端/legacy join 回退
+> 开关路径仍可能呼入，本文 §9.2 校验规则不变），P4 统一清除~~——
+> **已退役（C8/P4）**：入站响应面已随 legacy org-share/org-pull 平面
+> 统一清除从实现删除（org/pull.rs 等已删），本文整体转为历史协议档案。
+> 回滚 = 版本回退（未发版 flag-day，无混跑窗口）。
 
 ## 9. org-pull 拉取/对账流程（org-pull-sync.ts:298-467）
 
-> 以下为**已停发出站**的历史线形（保留在案供 P4 前回溯与旧端互读）。
+> 以下为**已停发出站**的历史线形（原保留在案供 P4 前回溯与旧端互读；
+> C8/P4 起入站面亦已删除，本节为历史协议档案）。
 
 `reconcileFromPeer(nodeInfo, { nodeInfoClaim? })`：
 

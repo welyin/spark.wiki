@@ -58,7 +58,8 @@ inclusion proof」。
 ### 1.2 交换通道与触发
 
 - 通道：orgsync 全员系统键族 `org:evi:anchor:{orgId}:{nodeId}`，并入
-  org:structure@v1 键域（all-members，与 org:acl:/org:coll: 同列；
+  org:structure@v1 键域（all-members，与 org:acl:/org:coll: 同列——**注**：
+  `org:acl:` 键域已随 C7（encrypted 轴退役）从实现删除，本文为历史档案；
   前缀不与 legacy_org_key_scope 既有三族冲突）——零新通道；
 - 触发：① 治理事件驱动（事务容器关闭/法定人数快照时锚一次——
   治理插件经内核 API 触发）；② 周期兜底（每日，随 L1 治理 tick

@@ -16,7 +16,10 @@ friend-accept 同族先例）org-invite-reply/org-member-removed——join 编�
 （reply + orgsync-hello 连发）与紧随的 orgq-req 共享同一 1 s 桶会被确定性
 误限流；自设备同步类 pdsync-hello/need/data/
 attachment-req/attachment-resp/contact-sync/conv-sync/profile-sync/
-device-sync；组织同步类 orgsync-hello/need/data/orgkey-deliver；
+device-sync；组织同步类 orgsync-hello/need/data（~~orgkey-deliver~~
+已随 C7 encrypted 轴退役删除）；
+事务复制面反熵类（C4，[affair-sync](../../community/affair-sync) §2）affairsync-hello/need/data——
+关注者反熵 hello→need→多批 data 与 orgsync 同构，豁免口径同族；
 **orgq 应答 orgq-resp**（P3 起豁免——应答由请求方主动拉起，洪泛面由
 orgq-req 侧限流守住，orgq-req 不豁免口径不动）；
 **跨联系人 blob 分块传输类 feed-blob-req/feed-blob-resp**（多信封往返的
