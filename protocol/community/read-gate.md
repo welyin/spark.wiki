@@ -1,6 +1,6 @@
 # read-gate（读授权门禁）
 
-> 状态：**已落地**——§3–§4 验证纯逻辑在 `core/src/credential/read_gate.rs`；readPolicy 声明扩展（`core/src/plugindata/mod.rs` `CollectionDeclaration.readPolicy`）与 orgq 集成（`core/src/kernel/inbound_dm/orgq.rs`：查询面按 kind 分流，credential 门禁 = `verify_read_auth` + policyRef 经 `evaluate_read` 求值）已接线；注销证明暂存 `cred:rev:{issuer}` 本地键域（分发承载面仍随 C10 定）。依据：[总体方案](../../architecture/community-affairs) §7.1「读授权凭证门禁」、§6 方案 B1；产品语义：[共同体模型](../../product/community-model) 第七/八节（托管域 × 公开发布、读授权、零密钥轮换）。
+> 状态：**已落地**——§3–§4 验证纯逻辑在 `core/src/credential/read_gate.rs`；readPolicy 声明扩展（`core/src/plugindata/mod.rs` `CollectionDeclaration.readPolicy`）与 orgq 集成（`core/src/kernel/inbound_dm/orgq.rs`：查询面按 kind 分流，credential 门禁 = `verify_read_auth` 含 A15 城门名册回查 + policyRef 存在时按开放声明求值）已接线；注销证明暂存 `cred:rev:{issuer}` 本地键域（分发承载面仍随 C10 定）。**A15 求值口径一次性切换**（membership §五.2）：§4 验证链追加城门名册回查（第 4 步前），第 5 步由 B1 文档求值切换为开放声明求值（[policy](policy) §8）——readAuth 段线形不变、旧「名册三档 + 字段掩码」判定映射为「仅组织」默认档。依据：[总体方案](../../architecture/community-affairs) §7.1「读授权凭证门禁」、§6 方案 B1；产品语义：[共同体模型](../../product/community-model) 第七/八节（托管域 × 公开发布、读授权、零密钥轮换）。
 > 通用编码约定见 [community 总约](README)。凭证线形与验证链见 [credential](credential)。
 
 ## 1. 定位
@@ -20,7 +20,7 @@
 | --- | --- |
 | `members` | **缺省（现状）**：组织成员可读（orgq 既有资格检查） |
 | `public` | 公开发布：任何节点无需凭证可拉取（进入公共目录；与托管域不互斥，产品第七节） |
-| `credential` | 持凭证放行：`credTypes` 任一 + issuer ∈ `verifierDomain` 的现行信任声明（[credential](credential) §4）；`policyRef` 可省——指向 B1 策略文档哈希（字段级掩码等细化规则由 C5 定义），缺省即「凭证类型匹配即可读全集合」 |
+| `credential` | 持凭证放行：`credTypes` 任一 + issuer ∈ `verifierDomain` 的现行信任声明（[credential](credential) §4）+ 城门名册回查在册（§4 第 4 步）；`policyRef` 可省——A15 起槽位语义 = 「本集合受开放声明约束」开关（存在时按 [policy](policy) §8 求值），缺省即「凭证类型匹配 + 在册即可读全集合」 |
 
 - 变更注记：readPolicy 是 [org-orgsync](../org/org-orgsync) §20.2.1 声明记录的**可选追加字段**——代际内不可变纪律不变（声明冻结；改 readPolicy = 同名新 version 声明）；旧端解析忽略未知键无损（nodeInfo 先例）；
 - 与 `confidentiality` 轴正交（encrypted 轴退役归 C7，本规格不依赖它）。
@@ -51,8 +51,9 @@
 1. readAuth 结构 + presentedAt 新鲜度；
 2. 逐凭证走 [credential](credential) §6 验证链（结构 → credId → 验签 → 信任匹配 → 注销检查）；
 3. credType ∈ readPolicy.credTypes 且 subjectDomain 匹配 verifierDomain 口径；
-4. holderProof 逐凭证验签通过（载荷绑定 requestId）；
-5. policyRef 存在时：载入 B1 策略文档求值字段级掩码（C5 前缺省 = 全集合放行）。
+4. **城门名册回查**（A15，membership §4.3）：持有者**当时确为**凭证 subjectDomain 成员——读该域名册按 `holder.identity` 回查（双键兼容：rootId 或 org_user_id 命中任一即在册，A16 双写过渡口径）；退队即拒（**零密钥轮换**——名册回查时刻语义，无轮换窗），名册数据不可用同样 fail-closed；
+5. holderProof 逐凭证验签通过（载荷绑定 requestId）；
+6. policyRef 存在时（线形槽位不变，充当「本集合受开放声明约束」开关）：按**开放声明**求值（A15 / [policy](policy) §8）——属主组织对凭证 subjectDomain 的**已生效** disclosure 记录 `collections` 覆盖本集合才放行；声明缺失/未生效（公示延迟窗口内）/未覆盖一律拒绝（未声明即「仅组织」默认档，存量组织默认全隐）。旧 B1 文档读取点求值已随口径一次性切换下线（membership §五.2，切换点以版本发布对齐）。
 
 任一失败 → `denied: true` 空集应答（非授权者连元数据都不给，orgq §20.5 既有口径）；插件未运行类降级语义同 filtered fail-closed。**同步面不验签**分工不变：以上全部在 orgq 消费点执行，复制面照既有规则流动。
 
@@ -63,12 +64,13 @@
 | 组织内部集合（现状） | `members` 缺省，零变化 |
 | 共同体托管集合（业委会账本托管小区域） | `credential`：住户持成员资格凭证读，无需加入来源组织；写权限仍属来源组织（orgq 写入路径不变） |
 | 全网公开集合 | `public`：无需凭证；发现面归 [affair-metadata](affair-metadata) 公共目录 |
-| 名册三档 / 字段级掩码 / 向上开放矩阵 | B1 策略文档（C5），经 `policyRef` 引用——本规格只定引用槽位 |
+| 名册三档 / 字段级掩码 / 向上开放矩阵 | A15 起 = 名册开放声明（`org:disclosure:`，[policy](policy) §8：档位 + 字段授权 + 开放集合并入同一发布物）；B1 策略文档与 `evaluate_read` 保留（求值器重排归 A30），orgq 读取点不再消费 |
 
 ## 6. 验收向量（登记：`code/spec/vectors/community.json`）
 
 | case 组 | 内容 | 状态 |
 | --- | --- | --- |
 | `readGate.envelope` | 固定 orgq-req + readAuth → holderProof 载荷逐字节 + sig 固定值 | 已产出（生成器自产） |
-| `readGate.verifyChain` | 五步验证链通过/逐环失败用例（凭证无效/类型不符/已注销/proof 不符 → denied） | 已产出（C2：第 1–4 步；policyRef 求值用例待 C5） |
+| `readGate.verifyChain` | 验证链通过/逐环失败用例（凭证无效/类型不符/已注销/proof 不符/呈现过期 → denied）+ A15 城门真值表（持有者在册/退队/名册不可用） | 已产出（C2 生成器自产；A15 回填名册回查 case） |
 | `readGate.declExt` | readPolicy 追加字段的声明记录 canonical 往返（旧字段一字节不变回归） | 已产出 |
+| `policy.disclosure` | 开放声明线形 + 暴露面扩大静态分析真值表 + `eval_disclosure` 求值（登记与说明见 [policy](policy) §7/§8） | 已产出（A15） |

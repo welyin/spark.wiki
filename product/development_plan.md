@@ -69,7 +69,7 @@
 
 验收标准（全部满足才算达成）：
 
-- **源码托管**：Spark 源码仓库在 Spark 上可 clone/push（Git over P2P）；
+- **源码托管**：Spark 源码仓库在 Spark 上可获取与回流（只读镜像经文件同步分发 + PR 子事务/bundle，无独立 Git 协议层——2026-09-07 #24 拍板，见 docs/product/affairs/public-topics.md）；
 - **议题驱动开发**：bug 与建议以事务形式提交、讨论、形成决议（事务容器 + 议题客户端参考插件）；
 - **签名发布**：发布包经签名发布，包哈希进存证链；
 - **P2P 分发**：用户通过 Spark 网络（而非 GitHub Releases）收到该版本更新；

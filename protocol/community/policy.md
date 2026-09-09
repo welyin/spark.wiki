@@ -1,6 +1,6 @@
 # policy（策略引擎 B1：最小声明式规则集）
 
-> 状态：**C5 纯逻辑已落地**（`core/src/policy/`：策略文档 schema、求值入口、静态分析）。依据：[总体方案](../../architecture/community-affairs) §6 方案 B（决策点 2 = **B1** 自研最小集起步）；产品语义：[共同体模型](../../product/community-model) §九（名册三档、字段级控制、向上开放矩阵）；消费方：[read-gate](read-gate) §4 第 5 步（`policyRef` 求值）。
+> 状态：**C5 纯逻辑已落地**（`core/src/policy/`：策略文档 schema、求值入口、静态分析）；**A15 名册开放声明已落地**（§8：`org:disclosure:` 记录 + 公示延迟 + `eval_disclosure` 求值）；**A17 准入策略声明已落地**（§9：`org:accept:` 记录 + 公示延迟 + 生效门控；免预录加入验证见 [org-join](../org/org-join) §8）。依据：[总体方案](../../architecture/community-affairs) §6 方案 B（决策点 2 = **B1** 自研最小集起步）；产品语义：[共同体模型](../../product/community-model) §九（名册三档、字段级控制、向上开放矩阵）；消费方：[read-gate](read-gate) §4 第 5 步（A15 起 = 开放声明求值）。
 > 通用编码约定见 [community 总约](README)。
 
 ## 1. 定位与升级路径
@@ -92,12 +92,95 @@ policyDocHash = sha256hex(normalizeObject(策略文档剔除 sigSet))   // 64 he
 
 收窄（档位降低、条目/字段移除）不告警。code 逐字稳定（golden vectors 与跨层上报按此对齐）。
 
-## 6. 与 read-gate 的对接（read-gate §4 第 5 步落地口径）
+## 6. 与 read-gate 的对接（A15 求值口径一次性切换，membership §五.2）
 
-`readPolicy.policyRef` 存在时：数据账号侧载入文档 → 复算 `policyDocHash` 比对 → `evaluate_read(policyRef, doc, requester, request)` → 任一拒绝 = `denied: true` 空集。第 1–4 步（readAuth 结构/验证链/类型匹配/holderProof）通过是前置条件——求值只消费可信凭证摘要，不重复验签。
+**A15 起 read-gate §4 第 5 步 = 开放声明求值（§8），不再是本节 B1 文档的读取点求值。** 过渡口径：`readPolicy.policyRef` 线形槽位不变（存在与否充当「本集合受开放声明约束」开关）；旧「名册三档 + 字段掩码」读取点判定映射为「仅组织」默认档（未声明即全隐，fail-closed）；存量组织默认档位 = 仅组织，首个开放声明须经公示延迟（§8）。
+
+本节 `evaluate_read` 求值器与 `readGate.policyRef` 向量组保留（求值器重排归 A30；B1 文档求值仍服务保存期静态分析等场景），但 orgq 读取点已切换为 §8 求值。
 
 ## 7. 验收向量（登记：`code/spec/vectors/community.json`)
 
 | case 组 | 内容 | 状态 |
 | --- | --- | --- |
 | `readGate.policyRef` | `policyRef` 求值矩阵：名册三档 × 请求者关系、字段掩码、向上开放矩阵（命中/未覆盖/域不符）、`engine` 不匹配、`policyRef` 篡改；静态分析冲突/扩大告警码 | 已产出（C5 `core/examples/gen_policy_vectors.rs` 自产回填；消费测试 `core/tests/community_policy_vectors.rs`） |
+| `policy.disclosure` | 开放声明线形（canonical → `disclosureHash` 固定值，sigSet 剔除自认证）；暴露面扩大静态分析（`disclosure_widening`）真值表；`eval_disclosure` 求值（生效门控 / 最高 version 胜 / 默认仅组织档） | 已产出（A15 `core/examples/gen_disclosure_vectors.rs` 自产回填；消费测试 `core/tests/policy_disclosure_vectors.rs`） |
+| `policy.acceptCredentials` | 准入策略声明线形（canonical → `acceptPolicyHash` 固定值，sigSet 剔除自认证）；准入面扩大判定（`accept_policy_widening`）真值表；生效门控（公示延迟窗口内不采信） | 已产出（A17 `core/examples/gen_accept_vectors.rs` 自产回填；消费测试 `core/tests/accept_vectors.rs`） |
+| `joinRequest.merge` | 免预录合入双路径验证（`adjudicate_join_request`）：认领受理 / 有效凭证受理 / 已注销 / 签发者不受信任 / 类型不匹配 / 策略缺失 / 未附凭证各必败 | 已产出（A17 同生成器；消费测试 `core/tests/accept_vectors.rs`） |
+
+## 8. 名册开放声明（A15：`org:disclosure:` 记录）
+
+下级组织对自己名册与数据集合向上级域的**发布物**（组织级动作，OrgSigSet 背书）。名册开放（tier/fields）与数据集合开放（collections）正交——名册开放不蕴含数据开放；B1 `upward` 矩阵按 targetDomain 并入本记录（`to` 由键隐含）。
+
+```
+键：org:disclosure:{orgId}:{targetDomain}        （org:structure@v1 键域，随 orgsync 全员流动）
+```
+
+```json
+{
+  "disclosureV": 1,
+  "orgId": "org_<下级组织>",
+  "targetDomain": "org_<上级域>",
+  "tier": "org-only" | "representatives" | "public",
+  "fields": [ { "field": "phone", "audience": "representatives" } ],
+  "collections": [ "finance:monthly@v1" ],
+  "version": 1,
+  "updatedAt": 1720000000000,
+  "effectiveAt": 1720086400000,
+  "sigSet": { "…": "OrgSigSet（org-signature §2），subject = disclosureHash" }
+}
+```
+
+| 字段 | 约束 |
+| --- | --- |
+| `disclosureV` | 恒 1 |
+| `orgId` / `targetDomain` | orgId 双形态；不得相同（self-disclosure 拒绝） |
+| `tier` / `fields[]` | 复用 §2 档位与 FieldRule 线形；未声明字段不对外（fail-closed） |
+| `collections[]` | 向上开放的数据集合全名 `name@v{version}`；空 = 不开放任何数据集合 |
+| `version` | 声明代际，单调递增（≥1），LWW 裁决键（同 version 保留本地现状） |
+| `updatedAt` / `effectiveAt` | 发布时刻 / 生效时刻（`effectiveAt ≥ updatedAt`） |
+| `sigSet` | 发布件必携；`subject` 必须绑定 `disclosureHash`（防搬签） |
+
+```
+disclosureHash = sha256hex(normalizeObject(声明记录剔除 sigSet))   // 64 hex 小写
+```
+
+**公示延迟**（governance §4.1「开放面扩大必须公示」同原则，membership §4.3 裁定）：暴露面扩大方向 `effectiveAt = updatedAt + 24h`（发布即公示——键域随 orgsync 全员流动——生效由 `effectiveAt` 门控）；收窄或持平即时生效（`effectiveAt = updatedAt`）。扩大判定（`disclosure_widening(prev, next)`）：档位 rank 升 ‖ 新增字段授权 ‖ 字段受众 rank 升 ‖ 新增开放集合；`prev` 缺席（首次声明）时任何非「仅组织 + 空授权 + 空集合」形态皆为扩大。发布面另要求**扩大必须显式确认**（interpretation §4.2 静态分析同族语义，未确认如实报错）。
+
+**求值（`eval_disclosure`，写时/查询装配时的确定性纯函数）**：取 `targetDomain` 匹配且 `effectiveAt ≤ now` 的最高 `version` 记录投影为视图 `{tier, fields, collections}`；无生效声明 → 仅组织默认档（存量组织零声明即全隐，fail-closed 最保守）。求值不验签——记录按 `disclosureHash` 自认证，OrgSigSet 五步链是发布件进入同步键域的唯一闸门（入站合入 `adjudicate_incoming_disclosure`：结构校验 → sigSet 存在且 subject 绑定 → 五步链 → version LWW，与 trustDecl/policyDoc 同一模式）。
+
+## 9. 准入策略声明（A17：`org:accept:` 记录）
+
+组织声明「接受哪些凭证可免预录入册」的**发布物**（membership §4.5 免预录凭证入册；组织级动作，OrgSigSet 背书；governance §4.1 公示延迟禁令适用范围之一——准入面扩大方向公示 + 延迟生效、收窄即时）。
+
+```
+键：org:accept:{orgId}        （org:structure@v1 键域，随 orgsync 全员流动）
+```
+
+```json
+{
+  "acceptV": 1,
+  "orgId": "org_<本组织>",
+  "acceptCredentials": [ { "credType": "household-owner", "issuerTrust": "org_<信任声明域>" } ],
+  "version": 1,
+  "updatedAt": 1720000000000,
+  "effectiveAt": 1720086400000,
+  "sigSet": { "…": "OrgSigSet（org-signature §2），subject = acceptPolicyHash" }
+}
+```
+
+| 字段 | 约束 |
+| --- | --- |
+| `acceptV` | 恒 1 |
+| `orgId` | 声明主体组织（orgId 双形态；与键分量一致） |
+| `acceptCredentials[]` | 准入规则：接受 `credType` 类型（credential §2 形状）、且签发者信任按 `issuerTrust` 域（orgId 双形态）的 `org:verifiers:` 信任声明（credential §4）判定的凭证；`(credType, issuerTrust)` 对不得重复；空数组 = 不接受任何免预录入册（缺省最保守形态） |
+| `version` | 声明代际，单调递增（≥1），LWW 裁决键（同 version 保留本地现状） |
+| `updatedAt` / `effectiveAt` | 发布时刻 / 生效时刻（`effectiveAt ≥ updatedAt`） |
+| `sigSet` | 发布件必携；`subject` 必须绑定 `acceptPolicyHash`（防搬签） |
+
+```
+acceptPolicyHash = sha256hex(normalizeObject(声明记录剔除 sigSet))   // 64 hex 小写
+```
+
+**公示延迟**（governance §4.1，与 §8 开放声明同族裁定）：准入面扩大方向（新增 `(credType, issuerTrust)` 规则，含首份非空声明）`effectiveAt = updatedAt + 24h`（发布即公示——键域随 orgsync 全员流动——生效由 `effectiveAt` 门控）；收窄（移除规则）或持平即时生效。扩大判定（`accept_policy_widening(prev, next)`）：`next` 存在 `prev` 没有的规则对即为扩大；`prev` 缺席（首次声明）时任何非空 `acceptCredentials` 皆为扩大。发布面另要求**扩大必须显式确认**（未确认如实报错，与 disclosure 发布同口径）。
+
+**消费**：免预录加入验证（[org-join](../org/org-join) §8）只采信 `effectiveAt ≤ now` 的现行记录；无记录或未生效 = 不接受免预录（fail-closed，预录-认领路径不受影响）。入站合入 `adjudicate_incoming_accept_policy`：结构校验 → sigSet 存在且 subject 绑定 → 五步链 → version LWW（与 disclosure 同一模式）。

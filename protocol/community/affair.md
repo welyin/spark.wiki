@@ -1,6 +1,6 @@
 # affair（事务容器）
 
-> 状态：**容器纯逻辑已落地（C1，code/core/src/affair/）；复制面已落地（C4，[affair-sync](affair-sync)）；账龄/阶梯推导与决议组织效力钩子已落地（C6，§13）**。依据：[总体方案](../../architecture/community-affairs) §3（含 §3.3 可判定性纪律、§3.4 时间权威修正）、§6 方案 A1。
+> 状态：**容器纯逻辑已落地（C1，code/core/src/affair/）；复制面已落地（C4，[affair-sync](affair-sync)）；账龄/阶梯推导与决议组织效力钩子已落地（C6，§13）；决议结论存证条目已落地（A21，§6.3）**。依据：[总体方案](../../architecture/community-affairs) §3（含 §3.3 可判定性纪律、§3.4 时间权威修正）、§6 方案 A1。
 > 通用编码约定（canonical JSON / 签名 / 身份 id / 时间）见 [community 总约](README)；命名红线：实现层一律 `affair`，与组织本地审计日志 `org:tx:` 严格分域，禁止混用。
 
 ## 1. 定位与验证分层
@@ -258,6 +258,27 @@ opHash = sha256hex(normalizeObject(操作条目全文含 sig))   // 含签名：
 2. 公示期 = **规则文档版本的** `pubPeriod.delayMs`（≥24h；生效态求值取规则版本公示期，不取决议 payload 自声明值——后者须与规则版本一致，§6.1）内无有效 objection（阈值同 delayed-veto 语义，默认任一有效异议即打回复核——阈值可由 rules 配置）→「**生效决议**」；
 3. 执行型事务（rules.exec ≠ null）：生效决议 →「待执行」→ 执行方签名回报（`content` 操作 + orgSig 表态）→ 按 exec.verify 核查通过 →「**关闭**」（终态）；核查不通过 → 打回执行或转申诉（新事务，§10 rel=appeal）；
 4. 组织效力钩子（C6）：决议对组织的效力 = 组织**事先声明**匹配 + 决议有效 + **事先性**（声明存证时刻早于决议锚定时刻）——三线形要素，声明记录线形见 [org-genesis](org-genesis) §6。
+
+### 6.3 决议结论存证条目（evi:resolution，A21）
+
+**生效决议**（§6.2 两态之「生效」——公示窗无阈值异议后生效判定通过，**非**关闭条件初通过的「待确认」态）由**每个求值到该生效判定的节点**在**本机存证链**确定性自写自锚（写入点 = 组织效力钩子消费编排，与 §6.2-4 治理钩子同点；条目不流动、锚经 orgsync 全员流动——存证链本地性见 [sync-evidence](../sync-evidence) §6）：
+
+```json
+{ "kind": "evi:resolution", "affairId": "<64hex>", "subject": "<决议 id = resolution opHash>",
+  "conclusionHash": "<64hex>", "sigSet": <OrgSigSet 原样 | null>, "effectiveTs": 1720000000000 }
+```
+
+- **存证条目定位**：domain = orgId（效力相关组织）、collection = `"resolution"`、id = 决议 opHash、op = put（与 effectrcpt / roster 承诺条目同族口径）；
+- `subject` = **决议 id**（§6.1：resolution 操作的 opHash）——效力声明 / 回执 / `bornOf` 引用之的同一键；
+- `conclusionHash` = `sha256hex(normalizeObject(决议 §6.1 payload))`——本体消亡后凭此哈希 + 签名可证明「该决议存在过」，持有决议原文时证内容绑定；
+- `sigSet` = 决议操作 `actor.orgSig` **原样内嵌**（kind=org 的组织决议）；kind=person 的决议 → `null`（如实标注：本决议未携带组织签名集合；签名包五步验证链属 org-signature，本条目不重复校验）；
+- `effectiveTs` = 生效判定所依据的存证锚时刻 = **决议在本副本链上的锚定时刻**（§7.2 时间源）。条目输入全确定性（决议记录 + 声明面 + 锚时刻）：各副本对同一决议算出逐字节相同条目的前提 = 锚定输入一致；跨副本锚时刻互异是 §7.1 既定诚实边界（无全局权威时钟），`affairId`/`subject`/`conclusionHash`/`sigSet` 四字段全网逐字节一致；
+- **幂等**：本机链已存在同 (domain, collection, id) 条目 → 不重写；
+- **锚定接线**：先写条目 → 再触发锚（`evidence_anchor` 幂等，链头承诺自然覆盖新条目）；
+- **效力相关组织反查**（声明面）：扫 `org:effectgrant:` 键域（[org-genesis](org-genesis) §6），取现行非撤销且键-文一致的声明记录的组织集合；**无声明组织效力的事务（纯讨论）不写此条目**；
+- **迁移**：新增条目类型 append-only 自然兼容；旧版本节点读到未知条目按「忽略未知键」既有行为跳过。
+
+向量：`code/spec/vectors/evidence-resolution.json`（条目逐字节含签名包内嵌、conclusionHash 计算；消费测试 `core/tests/evidence_resolution_vectors.rs`）。
 
 ## 7. 时间语义（§3.4 修正的协议落地）
 

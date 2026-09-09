@@ -462,3 +462,324 @@ mac  = HMAC-SHA256(Kack, "pwack" || peer_b58_bytes || decimal_ascii(vTs))
 > （`changedAt > now+10min` → reject）。`should_encrypt` 明文豁免加入
 > `pwv:`/`pwack:` category；`RotationReason` 加 `PasswordReset`/`Heal` +
 > `#[serde(other)] Unknown`。
+
+## 14. blob 层：内容寻址分块 + presence 账本 + 按需回补（A1）
+
+设计权威：`docs/architecture/foundation/personal-data.md` §4.1–4.3（数据二分、
+blob 层、按需回补）。本节约定字节级线形。实现锚点：
+`code/core/src/sync/blob/`（纯逻辑）、`code/core/src/kernel/inbound_dm/blob_fetch.rs`
+（dm 入站编排）。golden vectors：`code/spec/vectors/blob.json`
+（消费测试 `code/core/tests/blob_vectors.rs`，生成器
+`code/core/examples/gen_blob_vectors.rs`）。
+
+### 14.1 寻址与分块
+
+- `cid = sha256hex(blob 内容)`：SHA-256 摘要的小写 hex（64 字符）。
+- 分块阈值 `CHUNK_THRESHOLD = 1 MiB`（1048576 字节）；定长块
+  `CHUNK_SIZE = 256 KiB`（262144 字节）。分块规则（`size` = 内容字节数）：
+  - `size == 0` → 0 块（`chunkCids = []`）；
+  - `0 < size ≤ CHUNK_THRESHOLD` → **单块**：整块即全部内容，
+    `chunkCids = [cid]`（单块 chunkCid 恒等于 cid）；
+  - `size > CHUNK_THRESHOLD` → 按 256 KiB 定长切分，`n = ceil(size / CHUNK_SIZE)`
+    块，第 `i` 块为 `data[i*CHUNK_SIZE .. min((i+1)*CHUNK_SIZE, size)]`，
+    `chunkCids[i] = sha256hex(第 i 块)`；尾块长度为 `size - (n-1)*CHUNK_SIZE`（≥1）。
+- 分块规则是内容的纯函数：任何设备对同一内容重算，cid 与 chunkCids 逐字节一致
+  （manifest 无需随记录传输即可被持有者独立复算）。
+
+### 14.2 manifest 线形（字节级）
+
+```json
+{"v":1,"cid":"<64hex>","size":1048577,"chunkSize":262144,"chunkCids":["<64hex>",...]}
+```
+
+- 字段序逐字节固定：`v, cid, size, chunkSize, chunkCids`；紧凑 JSON（无空白）。
+- `v` 恒 1；`chunkSize` 恒 262144（名义块长，单块 blob 同样填 262144）；
+  `size` 为 u64 JSON number。
+- 结构校验（入库前必过，任一不符即拒）：
+  `v == 1`；`cid`/`chunkCids` 各项均为 64 位小写 hex；`chunkSize == 262144`；
+  `|chunkCids| == 分块规则(size)`；`size == 0` 时 `chunkCids` 为空；
+  单块（`0 < size ≤ 1 MiB`）时 `chunkCids[0] == cid`。
+- manifest 本体不签名、不哈希自指——其正确性由「逐块 sha256 == chunkCid +
+  拼接整体 sha256 == cid」在装配读出时终验（§14.6）。
+
+### 14.3 存储键
+
+| 键 | 值 | 性质 |
+| --- | --- | --- |
+| `blob:meta:{cid}` | manifest 规范 JSON 字符串 | 本地键，不进同步流量 |
+| `blob:chunk:{chunkCid}` | 块内容 base64（标准表含 padding） | 本地键，不进同步流量 |
+| `blob:asm:{chunkCid}` | 装配中暂存（base64 追加式） | 本地键 |
+| `blob:freq:{chunkCid}` | 上次拉取请求时间戳 ms（十进制 ASCII） | 本地键，节流用 |
+| `blob:presence:{cid}:{deviceUid}` | presence 记录（§14.4） | **pdsync 同步**（核心数据通道） |
+
+消息/文件记录只存 `cid` 引用，不内嵌内容。`blob:meta:`/`blob:chunk:` 等
+本体键不在任何 pdsync category 前缀内（与 P6 `blob:data:` 先例同型；
+前缀互不重叠——`blob:meta:`/`blob:chunk:`/`blob:asm:`/`blob:freq:`/`blob:presence:`
+与既有 `blob:data:`/`blob:part:`/`blob:req:`/`blob:want:`/`blob:unref:` 两两无包含）。
+
+### 14.4 presence 账本线形与 pdsync category
+
+- 记录键：`blob:presence:{cid}:{deviceUid}`（deviceUid = 设备稳定标识，
+  32 位小写 hex，见 DeviceRecord.deviceUid；每设备每 blob 至多一条，天然无并发冲突）。
+- 值线形（字段序逐字节固定，camelCase）：
+
+```json
+{"v":1,"cid":"<64hex>","deviceUid":"<32hex>","chunks":"<base64>"}
+```
+
+- `chunks` 是持有位图：bit `i` 置位 = 本机持有第 `i` 块；字节序
+  `byte[i/8]`、位序 LSB-first（bit `i%8`）；编码为**最短长度**（尾部零字节
+  裁剪）的 base64 标准表；空位图（无任何块）编码为空字符串 `""`。
+- 记录经 `put_personal` 受管写入（pmeta 版本向量 + LWW），纳入 pdsync
+  category `blob:presence`（前缀 `blob:presence:`）随反熵扩散——**任何设备
+  都能凭相同记录集合确定性复算每个 blob 的域内副本数**（§14.7 向量锁定）。
+- 持有变更即刷新：本机落块/弃块后按 manifest 重算位图重写本机记录；
+  位图全零时以 `delete_personal` 墓碑化该记录（墓碑随 dlog 传播，即
+  「presence 同步标记移除」）。
+- 灰度推送门控（与 `mkt:ann` 同先例）：`blob:presence` 是新增 category，
+  老端入站白名单（`category_for_key`）不认识会整批拒收——仅当对端 hello
+  声明该 category 才主动推；老端不声明即不推（老端语义=无 K 上限的 eager
+  全量副本，安全降级）。epoch 生效时按默认规则加密（自设备共享 epoch 密钥）。
+- 副本计数（纯函数，A2 驱逐选择器与 A3 健康度共用输入）：
+  - **完整副本数** = presence 记录中位图完整（全部 n 位置位）的设备按
+    deviceUid 去重计数；
+  - **逐块副本数** = 各记录位图按位求和（块 i 的副本数 = 持有块 i 的设备数）。
+  计数需要本机持有 manifest（块数 n 的唯一来源）；无 manifest 不可计数。
+
+### 14.5 blob-fetch / blob-chunk 信封
+
+复用 dm 直连通道（自设备间，验签与 `from == 自己 rootId` 口径同 pdsync）。
+老版本不识别按未知 kind 丢弃（既有先例）。两个 kind 均入限流豁免名单
+（背靠背多块拉取，与 `pdsync-attachment-req/resp` 同族）。
+
+- `blob-fetch` 请求体（二选一）：
+  - `{"chunkCid":"<64hex>","offset":<u64>}` — 拉取块内容；`offset` 缺省 0。
+  - `{"cid":"<64hex>"}` — 拉取 manifest。
+- `blob-chunk` 响应体（三选一）：
+  - `{"chunkCid":"<64hex>","data":"<base64>"}` — 块内容整块应答
+    （`offset` 缺省 0、`totalBytes` 缺省 = data 解码长度，即设计钉定的最简形态）；
+  - `{"chunkCid":"<64hex>","offset":<u64>,"data":"<base64>","totalBytes":<u64>}` —
+    分片应答（仅单块 blob 超过传输切片时使用，见下）；
+  - `{"cid":"<64hex>","manifest":<manifest 对象>}` — manifest 应答；
+  - `{"chunkCid":"<64hex>","missing":true}` / `{"cid":"<64hex>","missing":true}` —
+    诚实否定（本地无此块/manifest；请求方下轮重试或换持有者）。
+- **传输单元**：块 ≤256 KiB 时单信封整块传输（base64 约 341 KiB，远低于
+  dm 单帧 1 MiB 上限）；单块 blob（256 KiB < size ≤ 1 MiB）按 240 KiB
+  切片以 offset 顺序续拉（240 KiB = 3 的倍数，接收侧 base64 直接追加即
+  完成拼接；线形同 P6 `pdsync-attachment-req/resp` 先例）。
+- **持有即做种**：任何持有 `blob:chunk:{chunkCid}`（或 `blob:meta:{cid}`）
+  的设备均可应答，不论其 presence 位图是否已传播。
+
+### 14.6 校验与降级语义
+
+- 块入库：收齐（offset 续拉完成）后 `sha256(内容) == chunkCid` 才落
+  `blob:chunk:`，不符即弃（不落库、不计 presence）；装配暂存 `blob:asm:` 清除。
+- manifest 入库：过 §14.2 结构校验才落 `blob:meta:`；落库后按本机已持块
+  重算位图刷新 presence（块可能先于 manifest 到达）。
+- 装配读出：本地齐块 → 按 manifest 顺序拼接 → `sha256(拼接) == cid` 终验
+  通过才返回字节；终验失败按本地数据损坏报错（不静默返回）。
+- **诚实降级**：读 blob 时本机缺块/manifest 且 presence 账本中无（在线）
+  持有者 → 返回「暂不可用」，不落假数据；持有者上线后由读路径重新规划
+  拉取（拉取是幂等可重入的，offset 续拉天然断点续传）。
+- 回补成功（落块 + 刷新 presence）后本机即成为新副本——副本数可能瞬时
+  >K，允许（K 语义落点是 A2 配额驱逐收敛，不拦回补路径）。
+
+### 14.7 golden vectors（blob.json）
+
+`code/spec/vectors/blob.json` 由 `code/core/examples/gen_blob_vectors.rs`
+生成，锁定以下字节级行为（消费测试 `code/core/tests/blob_vectors.rs`）：
+
+1. `manifest_small_blob`：小 blob（1000B，确定性内容）的 cid 与 manifest
+   规范 JSON 逐字节。
+2. `chunking_empty_blob`：空 blob —— cid = sha256("")，0 块，manifest 逐字节。
+3. `chunking_threshold_minus_1`：1048575B → 单块（chunkCids=[cid]）。
+4. `chunking_threshold_exact`：1048576B（恰阈值）→ 单块。
+5. `chunking_threshold_plus_1`：1048577B → 5 块（4×262144 + 1B），
+   逐块 chunkCid 精确值。
+6. `presence_record_bytes`：presence 记录规范 JSON 逐字节 + 位图编解码
+   （9 块持有 {0,3,8} → `CQE=` 等）+ 最短长度裁剪规则。
+7. `presence_deterministic_count`：3 设备 presence 记录集合（2 完整 + 1 部分），
+   两种插入顺序下完整副本数与逐块副本数一致。
+8. `fetch_envelope_bodies`：blob-fetch（chunk/manifest）与 blob-chunk
+   （整块/分片/missing/manifest）请求响应体线形逐字节。
+
+确定性内容生成规则（向量不内嵌大内容）：`byte[i] = (i % 251) as u8`
+（与 `plugindata::blob` 测试同口径）。
+
+## 15. 配额与驱逐（A2）
+
+设计权威：`docs/architecture/foundation/personal-data.md` §4.4（驱逐不杀最后副本）。
+实现锚点：`code/core/src/sync/blob/quota.rs`（配额/水位/K 语义/访问键）、
+`code/core/src/sync/blob/evict.rs`（驱逐选择器与执行、GC 机制）。
+golden vectors：`code/spec/vectors/blob_quota.json`（消费测试
+`code/core/tests/blob_quota_vectors.rs`，生成器
+`code/core/examples/gen_blob_quota_vectors.rs`）。
+
+### 15.1 配额声明：`blobQuota`
+
+- hello 扩展字段 `blobQuota`（u64，字节；老端不读该字段天然兼容，
+  与 §5.1 各扩展字段同先例）。
+- 取值：本地键 `blob:quota`（十进制 ASCII 字节数；**本地键，不进同步**）
+  的用户配置；未配置时按设备类默认：PC = 10 GiB（10737418240），
+  移动 = 1 GiB（1073741824）。
+- 对端收到的配额持久化为 `pdsync:blobquota:{peer}`（本地键，`devclass`
+  先例），备健康度等后续消费。
+
+### 15.2 访问跟踪与水位
+
+- 访问键 `blob:access:{cid}`（十进制 ASCII ms；**本地键**）：
+  写入（save_blob）、回补落块/落 manifest（ingest）、读出装配成功
+  （read_blob）即刷新；驱逐/GC 时随 chunk 一并删除。
+- **配额水位** = 本机 `blob:chunk:` 全部值的原始字节数之和
+  （base64 长度折算：`len/4*3` 减 padding）；manifest 与 access 等
+  小键不计入（量级可忽略，口径固定）。
+
+### 15.3 K 语义
+
+- `K = min(3, 域内未撤销设备数)`（设备清单 `device:` 记录中
+  `revokedAt` 为空者计数，含本机；至少为 1）。
+- 设备 1/2/3/5 台的副本目标分别为 1/2/3/3——设备 ≤3 台时 K 退化
+  为全量（副本上限自然等于设备数），驱逐选择器此时恒无候选
+  （完整副本数 ≤ 设备数 = K，硬规则 1 永不放行）。
+
+### 15.4 驱逐选择器（位次规则，内核纯逻辑）
+
+输入：本机 manifest 集合、presence 账本、`blob:access:`、本机
+deviceUid、K、待释放字节数。输出：驱逐 cid 有序列表。
+
+- **候选**：本机**完整持有**（全部 chunk 在库）的 blob；部分持有是
+  回补瞬时态，不做驱逐候选。
+- **完整持有者集合** `H(cid)`：presence 账本中位图完整的 deviceUid，
+  **升序排序**。
+- **硬规则 1（副本保护）**：`|H| ≤ K` → 永不驱逐（驱逐不杀最后副本，
+  在选择器内强制，不靠调用方自觉）。
+- **硬规则 2（位次规则）**：本机 deviceUid 在 `H` 中的位次
+  `rank ≥ K` 才可驱逐（本机是富余副本）；`rank < K` 或本机不在 `H`
+  （账本未覆盖）→ 永不驱逐。位次规则是硬规则 1 的并发安全强化：
+  `|H| = r > K` 时恰好第 K..r-1 位的 `r-K` 个持有者各自独立得出
+  「我该驱逐」，**无需任何时序协调即收敛到 K 副本**；前 K 位持有者
+  即使自身超配额也不动该 blob。
+- **排序**：候选按 `access` 升序（最久未访问优先），同值按 cid
+  字典序（确定性）。
+- **截断**：按序累计 `manifest.size` 直到 ≥ 待释放字节数即停；
+  候选耗尽仍未凑够则保持超配额（诚实，不越规则驱逐）。
+- **执行**：逐 cid 调 `drop_local_chunks`（§14：只删 chunk 留
+  manifest，presence 全零墓碑化随 dlog 传播）；执行键
+  `blob:evict:last`（十进制 ASCII ms；本地键）节流，周期触发点挂在
+  pdsync hello 调和（P6 `gc_blobs` 同位置），间隔 10 分钟。
+
+### 15.5 blob 删除与 GC（机制；周期接线待 A4）
+
+- 消息/文件记录删除（dlog 传播）后其 cid 引用消失，本机该 blob 的
+  chunk 进入「无引用」集合，由本地 GC 清理——**不占驱逐通道、不受
+  硬规则 1/2 约束**（记录已删则副本语义随记录生命周期结束）；
+  清理删除 chunk + manifest + access 键，presence 墓碑化传播；
+  远端副本是否清理由各设备自主（与「已发出的副本收不回」一致）。
+- A2 交付机制：`plan_gc(held, referenced)`（纯函数：held − referenced）
+  与 `gc_unreferenced(storage, referenced, …)`（引用集合显式注入）。
+  **引用收集器的完备性依赖 A4**（存量补登定义消息/文件 → cid 的引用
+  形态；当前无任何记录引用 blob 层 cid，空引用集会误清全部——
+  故 A2 不把 GC 挂周期触发，A4 落地引用形态后接线）。
+
+### 15.6 golden vectors（blob_quota.json）
+
+1. `k_target_semantics`：设备 1/2/3/5 台 → K = 1/2/3/3。
+2. `quota_defaults`：PC/移动默认配额字节数。
+3. `eviction_k_equal_never`：`|H| = K` 任何龄期都无候选（硬规则 1）。
+4. `eviction_over_k_by_age`：`|H| = 4, K = 3`，本机 rank 3（富余），
+   多 blob 不同龄期 → 按龄选至凑够待释放量；同龄按 cid 序。
+5. `eviction_i_am_keeper`：`|H| = 4, K = 3`，本机 rank 0 → 无候选
+   （硬规则 2，即使超配额）。
+6. `eviction_concurrent_converges`：`|H| = 5, K = 3`，分别以
+   rank 2/3/4 三个设备视角跑选择器 → rank 2 不逐、rank 3/4 逐 →
+   并发独立决策后副本精确收敛到 3 = K。
+
+## 16. 存量附件补登与引用收集（A4）
+
+设计权威：`docs/architecture/foundation/personal-data.md` §五.1（先例：
+dlog 引入时的墓碑补登 §5.6）。实现锚点：`code/core/src/sync/blob/migrate.rs`。
+
+### 16.1 补登形态：持续调和（幂等稳态），非一次性标记
+
+- 存量附件存于 P6 `blob:data:{hash}`；P6 hash 与 blob 层 cid 同为
+  `sha256hex(内容)`——**同一寻址，既有 `$blob` 引用天然即 cid 引用，
+  记录零改写**。
+- 补登以**持续调和**落地（挂在 pdsync hello 调和，P6 `gc_blobs` 同位置）：
+  每轮扫描「`pdoc:` 引用 ∩ `blob:data:` 在库」的 hash——
+  - blob 层已完整持有 → 删除 `blob:data:` 条目（去重）；
+  - 否则读内容经 `save_blob` 注册（manifest + chunk + presence，幂等），
+    然后删除 `blob:data:` 条目；注册不写 `blob:access:`（存量访问时间
+    未知 = 最老，驱逐龄期诚实）。
+- 持续调和而非一次性 done-flag 的理由：新写入（插件 saveBlob / P6 拉取
+  落库）仍先落 `blob:data:`，持续调和把**存量与增量统一收口**进 blob 层，
+  幂等稳态（每轮只处理「`blob:data:` 在库且层内未完整」的项，稳态零写）。
+- 仅 `pdoc:` 引用驱动的补登：feed 收存（跨联系人，非个人域数据）不迁入，
+  继续走 feed-blob 通道（`blob:data:` 保留）。
+
+### 16.2 读穿语义（`plugindata::blob`）
+
+`read_blob` / `has_blob` / `serve_chunk` 在 `blob:data:` 未命中时回退
+blob 层（hash == cid 同一寻址；层内完整持有即命中）：
+
+- 插件读附件、P6 `pdsync-attachment` 服务方、feed `feed-blob` 服务方
+  三条既有路径零改动获得层内容源——**混跑期旧设备照常从新设备的
+  blob 层拉取**（旧设备协议不变，新设备只是内容源多了一层）；
+- P6 拉取落库仍写 `blob:data:`（协议线形不变），下一轮补登调和迁入
+  blob 层并删除 `blob:data:`——稳态后 `blob:data:` 仅存在于
+  「feed 收存」与「补登调和间隙」。
+
+### 16.3 引用收集形态与 GC 周期接线（§15.5 落地）
+
+- **引用收集器** `collect_references`：扫描 `pdoc:`、`feed:inbox:`、
+  `msg:item:` 三个前缀的全部记录值，递归收集 `{"$blob": hash}` 引用
+  （`plugindata::blob::blob_refs_in` 既有口径）。这是 v1 的全部引用
+  形态；**新增引用形态必须先修本节再扩收集器**（GC 安全前提）。
+- **GC 周期触发**：挂 pdsync hello 调和（节流键 `blob:gc:last`，
+  10 分钟），对 `collect_references` 之外的层内 blob 执行
+  `gc_unreferenced`（清 chunk + manifest + access，presence 墓碑化
+  传播；不占驱逐通道、不受位次规则约束——§15.5）。
+- 负向保证：凡被三个前缀任一记录引用的 cid，GC 必不清。
+
+### 16.4 驱逐标记（防驱逐—重拉死循环）
+
+补登调和与 P6 eager 调和并存引入一个闭环风险：配额驱逐弃块 → P6
+调和（`missing_blobs`）发现 `$blob` 引用缺失 → 立即重拉回
+`blob:data:` → 补登调和再迁入 blob 层 → 驱逐失效成死循环。以
+**驱逐标记**断开：
+
+- 标记键 `blob:evicted:{cid}`（本地键，值 `"1"`）：**仅配额驱逐**
+  （`evict_over_quota`）设置；`drop_local_chunks` 的手动调用不设置。
+- P6 调和 `missing_blobs` 跳过带标记的 hash（配额语义接管该 blob 的
+  副本生命周期，P6 不再自动重拉）；
+- 标记解除（显式意图优先于配额驱逐）：
+  - `mark_want`（插件读未命中 → 用户显式要读）；
+  - `save_blob`（同 cid 重新写入）；
+  - blob 层回补落块完成（`ingest_chunk` 收齐，即 read_or_plan/blob-fetch
+    驱动的回补成功）；
+  - `gc_unreferenced` 清理时一并删除标记键。
+
+### 16.5 协议兼容
+
+- 旧设备不识别 `blob-fetch`/`blob-chunk` 按未知信封丢弃（既有先例）；
+  混跑期旧设备仍是 eager 全量副本（`blob:data:` 语义不变）。
+- 新设备对旧设备：P6 服务方读穿 blob 层，旧设备拉取无感；旧设备对
+  新设备：`blob:data:` 照常服务。
+
+### 16.6 健康度聚合口径（A3，personal-data §4.5）
+
+域级摘要（`core::sync::blob::blob_health`，壳层 `root-blob-health`）——
+**确定性计算，任何节点凭相同 presence 账本 + manifest 集合复算一致**；
+只提醒不处置（Q06 口径，零机制性干预）：
+
+- `deviceCount`：未撤销设备数（核心数据全量副本数即此值）；
+- `kTarget = min(3, deviceCount)`（§15.3）；
+- `totalBlobs` / `totalBytes`：本机有 manifest 的 blob 数与内容字节总量
+  （presence 计数以本机 manifest 为块数来源，无 manifest 不可计数，
+  不纳入统计全集——诚实口径）；
+- `underKBlobs`：完整副本数 <K 的 blob 数；
+- `minFullReplicas`：全部 blob 完整副本数最小值（无 blob 为 null）；
+- `quota`：本机配额水位（§15.2 QuotaStatus 直通）。
+
+UI 头部「你当前只有 N 份副本」：有 blob 取 `minFullReplicas`，无 blob
+按核心数据口径取 `deviceCount`（单设备用户 N=1）；设备 ≤3 台退化
+全量在 K 行如实表达。

@@ -310,7 +310,7 @@ D′（epoch 水位踢陈旧设备）：**ikey 包裹的授予门 = 目标设备
 3. **B 恢复后不懒发布**：载荷已含 A 的 V，`has_v=true` → `maybe_publish_on_unlock` 早退，不分叉。QR 由无 V 旧版生成（载荷无 pwv）时 B 恢复后 `has_v=false` → 懒发布兜底——首次同步时 A 的 V（若更老/更新）经水位 LWW 裁决收敛，与「多设备各自懒发布」的既有收敛语义一致。
 4. **锚写入点保持 = 3**：注入是写 `pwv:self`（apply_value），不是写 `lastVerifiedVTs`；B 的自锚仍只走 on_unlock 的既有自锚写入点。grep 计数不变（pw/mod.rs 远端锚 + pw_ops 两处自锚）。
 
-**口令分叉情形（QR 早于他端改密）**：B 注入的 A-V 是**旧** V；B 口令 == 旧 V 口令 → verify_value 过 → 自锚到旧 V 的 changedAt + ack 旧 V → **曾验证设备**（`lastVerifiedVTs>0`），grace 从旧 V 起算 7 天窗口内吃 grace 收敛。这与「B 曾在线、后来离线、期间 A 改密」的曾验证设备语义完全同构——D′ 的 grace 设计本就为此。无新问题。
+**口令分叉情形（QR 早于他端改密）**（2026-09-08 A5 实施实测修正，原「吃 grace 收敛」表述与 D2 可信锚模型不兼容）：B 注入的 A-V 是**旧** V；B 口令 == 旧 V 口令 → verify_value 过 → 自锚到旧 V 的 changedAt + ack 旧 V——**但 A 侧可信锚以新口令会话派生的 Kverify 验 ack MAC（§13.6），旧口令签的 ack 对新口令会话不可验** → A 永不锚定该 ack → B 对 A 等于「从未验证」→ **立即暂扣、不吃 grace**（e2e 证实，行为偏安全侧）。收敛路径 = B 输新口令 unify（验票 → 重封 → ack 新 V）→ A 锚定补发 → 收敛。与「曾验证设备离线期间 A 改密」**不同构**：那台设备的旧 ack 是 A 在口令未变时已锚定过的，可信锚非零。
 
 **②不采的理由（自举死锁）**：ack 只在 unlock 触发且 `maybe_ack_on_unlock` 要求 `changed_at > appliedVTs`；若 recover 后 B 无 V、等 pdsync 收 A 的 V，B 收 V 时 appliedVTs=0、收 V 后水位逻辑前进——但 ack 要 unlock 才跑，unlock 时 applied 已 = A-V 的 changedAt → `> applied` 仍不成立 → 还是不发 ack。需要额外 ack 触发点（收 V 后也触发），引入新状态机分支，复杂度高于①且语义不如「恢复即携带身份全貌」干净。
 

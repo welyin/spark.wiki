@@ -60,3 +60,43 @@
   （值与 pmeta）+ orgq 现场）+ `OrgRemoved` 事件（data `{"orgId"}`）
 - 兜底：通知丢失/无寻址时，成员条目墓碑 + whole 双写经 orgsync 收敛；
   legacy org-pull `removed` 分支（P3 前存活）同口径擦除
+
+## 8. 免预录凭证入册（A17，membership §4.5）：`org-join-request` 加入声明
+
+加入申请经 **org-mail**（[p2p-org-mail](../p2p/p2p-org-mail) §21，既有邀请流通道复用）投递到目标组织**任一成员**的信箱（收件人域身份带外获得，§21.1；零管理员在线——验证人的预先签名 + 组织准入策略声明替代管理员当场合签）；org-mail 明文载荷类型 `org-join-request`（append-only：新载荷类型，旧端不解析即忽略，不破坏既有类型）。
+
+### 8.1 加入声明线形（即 org-mail 明文载荷本体）
+
+```json
+{
+  "joinV": 1,
+  "type": "org-join-request",
+  "orgId": "org_<目标组织>",
+  "applicant": { "identity": "<64hex rootId>", "publicKey": "<b64 32B 根公钥>" },
+  "accessKey": { "publicKey": "<b64>", "bindSig": "<b64>", "rootPubkey": "<b64>" },
+  "credential": { "…": "credential §2 线形" },
+  "nodeInfo": { "deviceUid": "…", "peerId": "…", "addresses": [] },
+  "declaredAt": 1720000000000,
+  "sig": "<b64 64B>"
+}
+```
+
+| 字段 | 约束 |
+| --- | --- |
+| `joinV` / `type` | 恒 1 / 恒 `org-join-request` |
+| `orgId` | 目标组织（双形态） |
+| `applicant` | 申请人根身份；`identity == sha256hex(publicKey)`（总约自包含绑定） |
+| `accessKey` | 申请人自发布的 `org-access:{orgId}` 域身份（A16 线形）——合入侧验绑两步同 `verify_access_key_binding`（`sha256hex(rootPubkey) == applicant.identity` 锚定 + 绑定签名验签）；入册条目直接携带，org_user_id 免二次发布 |
+| `credential` | 免预录路径必携；预录-认领路径缺省 `null` |
+| `nodeInfo` | 可省（缺省 `null`）：申请人自报端点，供受理节点回传名册/后续寻址 |
+| `declaredAt` | 声明时刻（Unix 毫秒），±10 min 新鲜度门槛（总约） |
+| `sig` | 申请人根私钥对 `canonical(剔除 sig 的全部字段)` 的签名——证明控制 applicant 身份（防冒名认领/冒名入册） |
+
+### 8.2 合入侧双路径验证（`adjudicate_join_request`，fail-closed）
+
+结构校验 → 声明签名 → 新鲜度 → accessKey 验绑，随后按名册状态分派——**预录-认领与免预录两条路径合入同一验证函数**：
+
+1. **预录-认领**：名册已有 applicant 条目（管理员预录）→ 直接受理（认领授权来自预录本身；附带的 credential 不消费）；
+2. **免预录**：无预录条目 → `credential` 必携且 `holder == applicant`（kind person，identity/publicKey 逐字匹配）→ 现行（`effectiveAt ≤ now`）准入策略（policy §9）存在且某条规则匹配（`credType == credential.credType` 且 `issuerTrust == credential.subjectDomain`）→ credential §6 第 1–5 步验证链（结构 → credId 复算 → 验签 → 签发者在 issuerTrust 域信任声明内（按 issuedAt 时刻信任集，既往不咎）→ 注销检查（头承诺 + 全量链复算））。信任声明 / 注销快照本地缺失即失败（fail-closed，与 read-gate 同口径）。
+
+受理后入册（`accept_join_request`）：认领 = 预录条目补 accessKey（写一次）/nodeInfo（端点集 upsert）；免预录 = 新增成员条目（role member、addedBy = applicant 自录、成员种类硬规则同 addMember、事务审计携带 credId），whole + per-member 条目双写（org:meta 原子段原语，F8）。任何一步失败拒收不落库。处理节点须为目标组织**成员**（其名册写入须经 orgsync「from ∈ 成员表 ∩ 复制组」前置才能扩散）；入册结果经 orgsync 全员收敛，多节点并发处理同一申请按既有合并规则收敛（幂等）。

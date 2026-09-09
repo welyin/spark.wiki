@@ -76,7 +76,7 @@ domainType?: 'leaf' | 'community'    // 缺省 'leaf'（向后兼容：存量记
 
 - 新组织（创世哈希型）**必须**显式携带且与创世策略记录一致；不一致 = 创世无效；
 - 变更注记已落 [org-record](../org/org-record) §3.1 表下。
-- 删除守卫：`community` 域不可经 `deleteOrganization` 删除（[community-model](../../product/community-model)：域不可解散，只可退出——全员退出后为空域只读历史档案）；内核 `core/src/org/service/create.rs::delete_organization_impl` 拒绝并返回明确错误（`CommunityDomainNotDeletable`）。
+- 删除守卫（2026-09-08 A13 修订）：**全部域类型**不可删除（[community-model](../../product/community-model)：域不可解散，只可退出——全员退出后为空域只读历史档案）；删除通路已整体移除（前端/壳层/kernel/service 公开入口全拆），仅存 `core/src/org/service/create.rs::delete_organization_impl` 全域守卫 fail-closed 兜底（`CommunityDomainNotDeletable`）；成员自退出走 `leaveOrganization`（最后一名成员退出即成空域）。
 
 ### 3.2 OrganizationMember 扩展（org-record §3.1 OrganizationMember 追加字段）
 

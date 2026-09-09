@@ -70,7 +70,7 @@
 
 | 内建集合 | merge | 键域（存量前缀，原样纳管） |
 | --- | --- | --- |
-| `org:structure@v1` | `whole` | `org:meta:{orgId}`（单记录组织结构）、`org:coll:{orgId}:`（§20.2.1 集合声明，F2-P1 并入）、`org:member:{orgId}:`（per-member 成员记录，阶段四A P1 并入，协议守护已会签——见 [org-member-split-cosign](org-member-split-cosign)）、`org:evi:anchor:{orgId}:`（存证节点锚记录，阶段四F 并入——已实施，线形见 [sync-evidence](../sync-evidence) §6–§8）、`org:genesis:{orgId}` / `org:policy:{orgId}:` / `org:verifiers:{orgId}`（共同体 C0 协议先行并入，尚无实现——线形见 [community/org-genesis](../community/org-genesis) §2.1/§5 与 [community/credential](../community/credential) §4） |
+| `org:structure@v1` | `whole` | `org:meta:{orgId}`（单记录组织结构）、`org:coll:{orgId}:`（§20.2.1 集合声明，F2-P1 并入）、`org:member:{orgId}:`（per-member 成员记录，阶段四A P1 并入，协议守护已会签——见 [org-member-split-cosign](org-member-split-cosign)）、`org:evi:anchor:{orgId}:`（存证节点锚记录，阶段四F 并入——已实施，线形见 [sync-evidence](../sync-evidence) §6–§8）、`org:genesis:{orgId}` / `org:policy:{orgId}:` / `org:verifiers:{orgId}`（共同体 C0 协议先行并入——线形见 [community/org-genesis](../community/org-genesis) §2.1/§5 与 [community/credential](../community/credential) §4）、`org:policydoc:{orgId}` / `org:disclosure:{orgId}:`（发布策略文档 / A15 名册开放声明，sigSet 合入校验后全员流动——线形见 [community/policy](../community/policy) §2/§8）、`org:cleave:{orgId}:`（共同体退出留史，append-only） |
 | `org:contacts@v1` | `lww-record` | `ct:org:{orgId}:*`（组织通讯录） |
 | `org:invitations@v1` | `lww-record` | `org:invpub:{orgId}:{inviterRoot}:{inviteeRoot}`（管理面邀请投影，batch3 §2——双维度定键、值不含 inviteCode，真源是 personal 域 `org:inv:out:` 记录，同 batch 双写） |
 

@@ -82,13 +82,19 @@ inclusion proof」。
 
 ```json
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "scope": { "domain": "plugin:vote", "collection": "ballots", "orgId": "org_..." },
-  "exporter": { "rootId": "...", "ts": 1720000000000, "sig": "<root 身份签名>" },
+  "exporter": { "rootId": "...", "publicKey": "<b64>", "ts": 1720000000000, "sig": "<root 身份签名>" },
   "head": { "seq": 142, "hash": "<链头>" },
   "entries": [ /* 链 1..head.seq 全量（范围内） */ ],
   "anchors": [ /* 导出时刻已知的全部成员锚记录 */ ],
   "anchorRoot": "<默克尔根>", "anchorProofs": { "<nodeId>": ["<sibling hashes>"] },
+  "roster": {
+    "memberSetHash": "<64hex>",
+    "anchor": { "orgId": "org_...", "anchorRoot": "<64hex>", "ts": 1720000000000 },
+    "snapshot": [ { "identity": "<64hex>", "role": "admin" } ],
+    "anchorProof": [ "<inclusion proof siblings>" ]
+  },
   "spec": { "canonicalJson": "<规则摘要>", "specRef": "sync-evidence §x" }
 }
 ```
@@ -97,7 +103,18 @@ inclusion proof」。
 - `scope` 支持全链或按 domain/collection 收窄（治理导出按集合；
   全库导出为 data-mgmt 既有逻辑 dump 之外的**存证专用**面）；
 - 包内含验证所需的全部材料：链 + 头 + 锚 + 根 + proof + 规格指针——
-  核验方零外部依赖（§3）。
+  核验方零外部依赖（§3）；
+- **roster 段（2026-09-08 A11 增补，exportV 1→2）**：导出时刻组织名册
+  快照（分层诚实第②层素材）。构建路径（`kernel/evidence_ops.rs` 编排）：
+  导出方本地 `OrganizationRecord.members`（identity + role）→
+  `memberSetHash`（`affair/snapshot.rs member_set_hash`，org-signature §3
+  口径）→ **名册承诺须先在链上**（domain=orgId、collection=`roster` 的
+  存证条目，承诺载荷无 ts 幂等——同名册重复导出不重写；未在链先追加
+  再触发锚定，「先写条目后锚」与 affairs evi:resolution 同路径）→
+  覆盖锚（导出方本机锚记录）的组织锚根 inclusion proof。迁移：
+  `formatVersion` 1→2（含 roster 段）；旧工具遇 v2 fail-closed（未知版本
+  报错即提示升级）；新工具验 v1 包第②层如实标注「本包不含名册快照」。
+  golden vectors `code/spec/vectors/evidence-roster.json`。
 
 ## 3. 独立核验工具
 
@@ -111,13 +128,23 @@ inclusion proof」。
   ② 逐条重算条目 hash + prevHash 链校验（1..head.seq 连续）；
   ③ 锚记录逐条验签 + 重算 anchorRoot + 逐条 inclusion proof 验证；
   ④ 范围校验（entries 覆盖 scope 声明的 domain/collection）；
-  ⑤ 输出人读核验报告（链高、锚点数、各成员链头、结论）+ 退出码
+  ⑤ 分层报告（三层如实分列，不作「总体通过」）+ 退出码
   （0 通过 / 非 0 各项失败原因）；
-- 不知道组织成员表的外部核验方：能验证「密码学完整性与签名有效」，
-  不能验证「签名者当时是成员/角色」——分层诚实标注
-  （community-affairs §42 的「非装机持有者可验证签名链与完整性」
-  口径一致）；成员资格核验属增强项（包内可附成员表存证锚快照，
-  列后续）。
+  ⑥ **名册快照回查**（2026-09-08 A11 增补，v2 包）：复算 memberSetHash
+  （snapshot ↔ 承诺）→ 复算 anchorRoot（包内锚集 ↔ roster 引用）→
+  anchorProof inclusion（存在覆盖链内名册承诺条目的可验锚）→ **包内
+  每条签名回查「签名者在快照中、当时角色满足策略」**（2026-09-08 裁定：
+  导出者**在册即可**——导出是读侧行为，成员对自己持有的数据天然可导出，
+  不强制 admin；锚签名者在册即可——任何成员的链头承诺都有效；admin 检查
+  的落点是**包内治理签名的签名者角色须满足签名对应策略**——当前包格式
+  不携带治理签名分量，随治理签名入包时按策略接线）。新写的包内名册回查
+  逻辑，不复用 `verify_ladder_roster`（它只验 Ladder 形态）；
+- **打印报告（2026-09-08 A12 增补）**：`--report` 输出单页可打印文本
+  （材料摘要、签名清单[签名者 + 当时角色 + 有效性]、名册快照摘要、
+  三层结论、锚引用）——纯文本等宽友好、不依赖 Spark 语义注释；
+  路径 = 跑 CLI → 打印 → 手工签字 → 提交（patterns 配方五）；
+- 分层诚实三层：① 完整性（链 + 锚 + 签名）② 成员资格（名册快照回查）
+  ③ 业务资格（验证人凭证——当前包格式不携带，恒如实标注未覆盖）。
 
 ## 4. 与投票插件的依赖关系（裁决）
 

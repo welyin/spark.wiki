@@ -46,6 +46,7 @@ id = host "/" owner "/" repo [ "/" sub-path ]
 | `summary` | string | 是 | 简介，1–256 字符 |
 | `category` | string | 是 | `"ai-assistant"` \| `"social"` \| `"tool"` \| `"game"` \| `"foundation"`（其余值按 `"tool"` 展示） |
 | `requires` | object | 否 | 运行时平台约束。`requires.platforms` 为字符串数组，可选值 `"desktop"` / `"mobile"`；缺省全平台可用。安装时校验，当前平台不在列表中即拒 |
+| `window` | object | 否 | PC 窗口默认尺寸（插件级，不做 per-view）。`window.defaultWidth` / `window.defaultHeight` 为整数像素，合法范围宽 320–3840 / 高 220–2160；缺省或任一维度缺失/越界一律按壳层默认 880×620（体验提示而非安全约束，非法值不 fail-loud）。移动端全屏打开，忽略本字段。包内 manifest.json 的同名字段是侧载/内置链路的声明源（两级口径同 `supportedSpaces`/`requires`：声明文件缓存优先，缺省回落安装时落库值） |
 | `version` | string | 是 | 当前发布版本，semver 三段（`x.y.z`，可带预发布后缀与 `+build` 元数据） |
 | `releaseAssetPattern` | string | 是 | 包资产命名模板，必须包含一次 `<version>` 占位且以 `.spkg` 结尾；派生规则见 §2.2 |
 | `permissions` | string[] | 是 | 声明权限（伞权限字符串集；非法项忽略，可为空数组） |

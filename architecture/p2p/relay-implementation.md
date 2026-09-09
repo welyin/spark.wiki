@@ -89,3 +89,23 @@
 
 验收总口径：双层 NAT + 蜂窝场景两端零路由器配置，经共享池互通；
 relay 掉线后客户端下个事件换备，失败沉默。
+
+**实施记录（2026-09-08 A8 核销）**：R1–R3 已落地（2026-09-01 c8c7dfb 起），
+R1 验收有 `autonat_status_drives_relay_server_role` 等单测（SPI 真机翻转留
+联调）；R2 有双节点 loopback `relay_pool_provide_and_discover_two_nodes`；
+R3 有三梯队/leaf 单测。配额（§1「预约限时限量」）补齐两项：
+`p2p/behaviour.rs` 配额常量接线单测 + `tests/p2p_relay_quota.rs` 集成测试
+（名额满载 → 后来者 `ResourceLimitExceeded` 被拒、释放后补位）。该测试暴露
+并修复一个真 bug：预约被拒时 `ListenerClosed` 的 addresses 为空集，按地址
+反查归属 relay 失效导致 in-flight 泄漏永不重试——改为 listen_on 登记
+`listener_id → relay_peer` 映射反查（`circuit_listeners`）。
+
+**实施记录（A44：tier4 收敛，Unsupported 黑名单）**：R3 梯队④「已连接全集
+兜底」会对无 hop 能力的 peer 每 tick 发起预约（A8 修复 in-flight 泄漏后该
+重试才显形）。收敛方式：电路监听关闭原因为 `ReserveError::Unsupported`
+（预约子流协商失败 = 对端无 relay hop 能力，确定性信号）时记**本地黑名单**
+（`p2p:relay:unsupported:<peerId>`，TTL 24h，容量 256 逐出最早过期者），
+候选选择出口统一抑制；配额拒绝（`ResourceLimitExceeded`）、超时等其它失败
+不进黑名单，既有重试语义不动；预约成功即时解锁（成功证据）。诚实口径：
+黑名单是本地观测优化，不是协议惩罚——独立 prefix、纯本地存储、不进任何
+同步/交换路径，各节点只按自己的观测记取；TTL 自动过期防永久误伤。
