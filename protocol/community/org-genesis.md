@@ -8,6 +8,8 @@
 > accept 流（加入时验证目前落在合入侧）、策略修订链（`org:policy:`）的
 > 生产方。依据：[总体方案](../../architecture/community-affairs) §4、§6 方案 C（决策点 1 已定 **C1**）。
 > 通用编码约定见 [community 总约](README)。
+>
+> ⚠️ 决策变更（2026-09-10）：组织与共同体已合并为统一概念（成员分个人/组织两类，加入类型由创世策略声明；副本按全副本设备计数）。本篇涉及"叶组织/共同体域"二分的规则以 [docs/product/community/model.md](../../../docs/product/community/model.md) 修订为准，全量改写见架构任务 A53。
 
 ## 1. 创世策略记录线形
 
@@ -33,7 +35,7 @@
 | --- | --- |
 | `genesisV` | 恒 1 |
 | `name` / `description` | 同 [org-record](../org/org-record) §3.1 归一化口径（trim + 连续空白归一） |
-| `domainType` | `leaf`（叶组织，成员为个人）\| `community`（共同体域，成员为组织）；**创建时确定、不可变更** |
+| `domainType` | `leaf`（叶组织，成员为个人）\| `community`（共同体域，成员为组织）；**创建时确定、不可变更**（⚠️ 2026-09-10 决策：域类型二分废止，改为创世策略声明成员类型门槛——仅个人/仅组织/两者，默认模板维持现状、存量零迁移；本字段线形待 A53 改写） |
 | `rootPublicKey` | 组织根 Ed25519 公钥（[org-address](../org/org-address) §15 同一密钥体系） |
 | `orgAddress` | **互绑（C1）**：必须等于 §15 公式对 rootPublicKey 的派生值（`base32(sha256(pub)‖checksum)`）——创世记录与组织地址记录互相锚定：创世含 orgAddress，地址记录的 `orgId` 字段（[org-address](../org/org-address) §16.1）必须等于本记录算出的新 orgId |
 | `signingPolicy` | 组织签名策略：`{ "kind": "any-admin" }`（默认，任一现任管理员签）\| `{ "kind": "m-of-n", "m": <int>, "n": <int> }`（1 ≤ m ≤ n）。求值规则见 [org-signature](org-signature) §4 |
@@ -72,6 +74,7 @@ orgId = "org_" + sha256hex(normalizeObject(创世策略记录剔除 sig))   // "
 
 ```
 domainType?: 'leaf' | 'community'    // 缺省 'leaf'（向后兼容：存量记录无此键即叶组织）；创建时确定、不可变更
+                                     // ⚠️ 2026-09-10 决策：二分字段将由创世策略的「成员类型门槛」声明取代（待 A53 改写）
 ```
 
 - 新组织（创世哈希型）**必须**显式携带且与创世策略记录一致；不一致 = 创世无效；
@@ -86,7 +89,7 @@ orgBinding?: { orgId?: string,      // opt-in 公开 orgId 绑定（可见性策
                orgAddress?: string }
 ```
 
-- **成员种类约束 = 内核硬规则**（加入验证时强制）：`community` 域只接受 `kind: 'org'`；`leaf` 域只接受 `kind: 'person'`（个人只能加入叶组织，组织才能加入共同体）；
+- ~~**成员种类约束 = 内核硬规则**（加入验证时强制）：`community` 域只接受 `kind: 'org'`；`leaf` 域只接受 `kind: 'person'`（个人只能加入叶组织，组织才能加入共同体）~~ **（2026-09-10 决策废止）**：新口径 = 加入类型门槛由**创世策略声明**（仅个人 / 仅组织 / 两者），内核只验证申请者 kind 与声明一致，不预设域类型二分；默认模板维持「仅个人」（与存量 leaf 行为一致，存量零迁移）。本条线的具体验证规则待 A53 改写；
 - `kind: 'org'` 时：成员条目的 `rootId` 槽位承载该组织**在本域的域身份 id**（§4 派生，`^[0-9a-f]{64}$` 不变）——orgId 不直接出现在成员关系中；`nodeInfo` 语义变为「该组织的数据账号/网关账号端点集」（经该组织自己的网关发布解析获得，复用 [org-address](../org/org-address) §16 组织地址记录），不内嵌个人 rootId；
 - `orgBinding` 为成员自写字段（仅本人可改，同 accessKey 口径）；公开 orgId 属可见性策略；
 - 旧端读到含未知字段的成员条目按既有「忽略未知键」行为解析（nodeInfo 端点化先例，org-orgsync §20.8.1）——但**共同体域整体要求全新端**（§2.1），混端运营不做承诺。
@@ -161,4 +164,4 @@ identity id = sha256hex(domainPublicKey)
 | `orgDomainIdentity` | 固定组织根私钥 + 域串 → §4 域公钥/身份 id 固定值 | 已产出 |
 | `policyChain` | 创世 + 一条修订 → policyHash 链逐字节 | 已产出 |
 | `cycleCheck` | 固定成员图 → 成环拒绝/无环放行用例集 | 已产出（生成器自产） |
-| `memberKindEnforce` | 域类型 × kind 匹配矩阵（community 拒 person / leaf 拒 org） | 已产出（生成器自产） |
+| `memberKindEnforce` | 域类型 × kind 匹配矩阵（community 拒 person / leaf 拒 org） | 已产出（生成器自产）；⚠️ 对应硬规则已于 2026-09-10 决策废止，本组向量随 A53 改写重新定稿 |

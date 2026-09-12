@@ -42,13 +42,12 @@ id = host "/" owner "/" repo [ "/" sub-path ]
 | --- | --- | --- | --- |
 | `id` | string | 是 | 插件 id，**规范化后必须等于声明文件所在仓库地址**（§4.1） |
 | `name` | string | 是 | 显示名，1–64 字符 |
-| `icon` | string | 否 | `data:` base64 图片（≤ 20 KB）或 https URL；空串 = 无图标 |
+| `icon` | string | 否 | `data:` base64 图片（≤ 20 KB）或 https URL；空串 = 无图标。与包内 manifest.json 的 `icon` 同图（标准见 §2.3） |
 | `summary` | string | 是 | 简介，1–256 字符 |
 | `category` | string | 是 | `"ai-assistant"` \| `"social"` \| `"tool"` \| `"game"` \| `"foundation"`（其余值按 `"tool"` 展示） |
 | `requires` | object | 否 | 运行时平台约束。`requires.platforms` 为字符串数组，可选值 `"desktop"` / `"mobile"`；缺省全平台可用。安装时校验，当前平台不在列表中即拒 |
 | `window` | object | 否 | PC 窗口默认尺寸（插件级，不做 per-view）。`window.defaultWidth` / `window.defaultHeight` 为整数像素，合法范围宽 320–3840 / 高 220–2160；缺省或任一维度缺失/越界一律按壳层默认 880×620（体验提示而非安全约束，非法值不 fail-loud）。移动端全屏打开，忽略本字段。包内 manifest.json 的同名字段是侧载/内置链路的声明源（两级口径同 `supportedSpaces`/`requires`：声明文件缓存优先，缺省回落安装时落库值） |
-| `version` | string | 是 | 当前发布版本，semver 三段（`x.y.z`，可带预发布后缀与 `+build` 元数据） |
-| `releaseAssetPattern` | string | 是 | 包资产命名模板，必须包含一次 `<version>` 占位且以 `.spkg` 结尾；派生规则见 §2.2 |
+| `version` | string | 是 | 当前发布版本，semver 三段（`x.y.z`，可带预发布后缀与 `+build` 元数据） || `releaseAssetPattern` | string | 是 | 包资产命名模板，必须包含一次 `<version>` 占位且以 `.spkg` 结尾；派生规则见 §2.2 |
 | `permissions` | string[] | 是 | 声明权限（伞权限字符串集；非法项忽略，可为空数组） |
 | `mirrors` | string[] | 否 | 镜像仓库 id 列表（§1.1 语法，host 不限于原 host），≤ 8 条；空/缺省 = 无声明镜像 |
 | `sdkVersion` | string | 是 | 构建所用 SDK 协议版本（如 `1.0.0`）；壳层不兼容即拒载 |
@@ -68,6 +67,29 @@ id = host "/" owner "/" repo [ "/" sub-path ]
 例：`spark-plugin-spark-example-<version>.spkg`，version `0.1.0` →
 包 `spark-plugin-spark-example-0.1.0.spkg`，清单 `spark-plugin-spark-example-manifest.json`，
 签名 `spark-plugin-spark-example-manifest.sig`，tag `v0.1.0`。
+
+### 2.3 插件图标标准（2026-09-10 定稿）
+
+每个插件都可以指定自己的图标图片。标准分两个载体，**同一张图**：
+
+**① 包内图标（权威源，运行时）**：包内 `manifest.json` 新增可选字段 `icon`，
+值为**包内相对路径**（推荐 `assets/icon.svg`；构建脚本把 `dist/` 全量打包，
+放 `dist/assets/` 即随 .spkg 分发）。壳层经 `plugin://localhost/<id>/<path>`
+协议读取——该协议只服务已安装且已启用的包，与"启用才出现在桌面"的口径天然一致。
+
+- 格式：**SVG 优先**（矢量、任意尺寸清晰、体积小）；或 PNG 512×512（透明通道）。
+- 视觉要求：内容画在方形安全区内（四边各留 ≥10% 内边距），壳层统一套圆角；
+  图标自含底色（不要透明底配浅字），深浅色主题下均可辨识；
+  不依赖外部字体与网络资源。
+- 安全：壳层一律以 `<img>` 引用（SVG 内脚本不执行），不做 inline SVG。
+
+**② 声明图标（市场层，未安装也可展示）**：声明文件既有 `icon` 字段
+（§2.1：`data:` base64 ≤ 20 KB 或 https URL）。未安装条目（市场卡片 / 详情 /
+探索页）用它；懒惰核查后以声明文件为准回写 corrected。**两个载体必须同图。**
+
+**壳层统一回退链**：包内图标（已安装且已启用）→ 声明图标（市场条目 icon）→
+首字符 + 哈希渐变。由壳层 AppIcon 组件统一实现，各展示位（桌面 / Dock / Launchpad /
+窗口标题栏 / 市场 / 详情 / 属性窗口 / 手机桌面 / 全局搜索）不再各自拼装。
 
 ## 3. URL 模板与镜像展开
 

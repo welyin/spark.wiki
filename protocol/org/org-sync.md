@@ -1,5 +1,7 @@
 # org-sync
 > 来源：organization/sync.ts/org-share-sync.ts/plugin-org-sync.ts。
+>
+> ⚠️ 决策变更（2026-09-10）：组织与共同体已合并为统一概念（成员分个人/组织两类，加入类型由创世策略声明；副本按全副本设备计数）。本篇涉及"叶组织/共同体域"二分的规则以 [docs/product/community/model.md](../../../docs/product/community/model.md) 修订为准，全量改写见架构任务 A53。
 
 ## 4. 组织同步快照与版本（organization/sync.ts）
 
@@ -126,6 +128,8 @@ sync.ts:26-48）——`recoverySecret`、`orgSecret`
 
 
 ## 12. K 副本统计口径（org-share-sync.ts:107-176）
+
+> ⚠️ 2026-09-10 决策：副本责任落在**设备层**——K 按全副本设备计数、成员资格是持有前提；本节"按成员 peerId 计副本"的口径（§12.2）为旧模型留档，新口径的规格化待 A53 改写（另见 [组织数据同步](../../architecture/sync/org-data-sync) §4）。
 
 ### 12.1 参数
 

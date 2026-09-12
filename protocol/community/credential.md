@@ -2,6 +2,8 @@
 
 > 状态：**C2 纯逻辑已落地**（`core/src/credential/`：§2–§6 线形与验证链、holderProof；签发流程归插件不在内核，OrgSigSet 五步验证链归 C3 经注入接口接入）。依据：[总体方案](../../architecture/community-affairs) §7.1（内核管格式与验证、签发归插件）；产品语义：[共同体模型](../../product/community-model) 第十节。
 > 通用编码约定见 [community 总约](README)。
+>
+> ⚠️ 决策变更（2026-09-10）：组织与共同体已合并为统一概念（成员分个人/组织两类，加入类型由创世策略声明；副本按全副本设备计数）。本篇涉及"叶组织/共同体域"二分的规则以 [docs/product/community/model.md](../../../docs/product/community/model.md) 修订为准，全量改写见架构任务 A53。
 
 ## 1. 边界
 
@@ -29,7 +31,7 @@
 | `credV` | 恒 1 |
 | `credType` | 凭证类型（`^[A-Za-z0-9_-]+(:[A-Za-z0-9_-]+)*$`，≤64）——如 `household-owner`（业主）/`resident`（居住）；类型决定角色与权利边界，**资格跟着凭证走，不跟层级走**（产品第六节） |
 | `issuer` | 验证人（个人域身份）；`identity == sha256hex(publicKey)` 前置校验 |
-| `holder` | 持有者；`kind: 'person' \| 'org'`——加入共同体的实体是组织，故典型 holder.kind = org（组织在本域的域身份，[org-genesis](org-genesis) §4） |
+| `holder` | 持有者；`kind: 'person' \| 'org'`——持有者可以是个人或组织，取决于目标域创世策略声明的成员类型门槛（2026-09-10 决策；原"加入上层域的实体必须是组织、典型 holder.kind = org"的旧口径待 A53 改写）。kind = org 时 identity 为组织在本域的域身份（[org-genesis](org-genesis) §4） |
 | `subjectDomain` | 对象域（凭证声明资格所对的域 orgId；双形态） |
 | `claims` | **结论字段**：如 `household`（户号）；**禁止**姓名、证件号等身份标识（最小披露红线；字段级可见性归策略引擎，不进凭证） |
 | `method` | 核验方式标识（验证插件 id + 方法名）；验证插件强制 L1 开源（产品规则，协议层只记录标识） |

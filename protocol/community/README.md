@@ -2,6 +2,8 @@
 
 > 共同体与公共事务（community-affairs）的字节级权威规格。状态：**协议先行（C0），尚无线上实现**——实现落地后本区必须回写对齐（代码规范 §六）。
 > 依据：[共同体与公共事务总体方案](../../architecture/community-affairs)（设计定稿候选，决策点 1–6 已拍板）；产品语义权威：[共同体模型](../../product/community-model)、[公共议题平台](../../product/public-topics)。
+>
+> ⚠️ 决策变更（2026-09-10）：组织与共同体已合并为统一概念（成员分个人/组织两类，加入类型由创世策略声明；副本按全副本设备计数）。本区涉及"叶组织/共同体域"二分的规则以 [docs/product/community/model.md](../../../docs/product/community/model.md) 修订为准，全量改写见架构任务 A53。
 
 ## 命名纪律（红线）
 
@@ -21,7 +23,7 @@
 | 文档 | 内容 |
 | --- | --- |
 | [affair](affair) | 事务容器线形：创世记录与 affairId、操作日志（DAG 自链）、规则文档与集体决策机制、决议产物、事务间引用、主持人展示层操作、时间语义、存储键 |
-| [org-genesis](org-genesis) | 创世策略记录与新 orgId（`org_<64hex>` 自认证）、legacy 并存互绑（决策点 1 = C1）、域类型 leaf/community、成员 kind person/org 扩展、组织域身份派生、成环禁令 |
+| [org-genesis](org-genesis) | 创世策略记录与新 orgId（`org_<64hex>` 自认证）、legacy 并存互绑（决策点 1 = C1）、域类型 leaf/community、成员 kind person/org 扩展、组织域身份派生、成环禁令（⚠️ 域类型二分与 kind 硬规则已于 2026-09-10 决策变更，见该篇篇首标注，待 A53 改写） |
 | [org-signature](org-signature) | 组织签名包线形、策略文档与 policyHash、名册状态承诺、五步验证链（回查历史名册）、legacy 降级标注 |
 | [credential](credential) | 资格凭证 schema 与 credId、注销列表（append-only 签名日志 + 头承诺）、验证人信任声明、同人关联声明（opt-in） |
 | [read-gate](read-gate) | 读授权门禁：`org:coll` readPolicy 扩展、orgq-req 的凭证呈现段、数据账号侧验证链（对齐策略引擎 B1 最小规则集） |
