@@ -1,10 +1,10 @@
 # 插件发布与分发
 
-分发模型为「**开源仓库锚定 + 广播索引**」，协议规格见 [插件分发规格](../../protocol/plugin-dist/plugin-dist)（§1–7 仓库锚定安装，§8 广播索引）。三条通路均已落地：
+分发模型为「**开源仓库锚定 + 广播索引**」，协议规格见 `插件分发规格`（已迁 code 仓库 docs/protocol/plugin-dist/）（§1–7 仓库锚定安装，§8 广播索引）。三条通路均已落地：
 
 ## 仓库声明文件 spark-plugin.json
 
-仓库根目录（monorepo 为插件子目录）放置 `spark-plugin.json`，同内容同时作为 release 资产发布：插件 id（**必须等于本仓库地址**）、名称、图标、简介、分类、版本、release 资产命名规则、权限声明、镜像地址（可选）。字段规范见 [插件分发规格](../../protocol/plugin-dist/plugin-dist) §2；当前 spark-example 的 id 仍为短名（comment 字段注明随分发模型迁移为仓库地址），其 `spark-plugin.json` 可直接作模板。
+仓库根目录（monorepo 为插件子目录）放置 `spark-plugin.json`，同内容同时作为 release 资产发布：插件 id（**必须等于本仓库地址**）、名称、图标、简介、分类、版本、release 资产命名规则、权限声明、镜像地址（可选）。字段规范见 `插件分发规格`（已迁 code 仓库 docs/protocol/plugin-dist/） §2；当前 spark-example 的 id 仍为短名（comment 字段注明随分发模型迁移为仓库地址），其 `spark-plugin.json` 可直接作模板。
 
 ## 按仓库地址安装（仓库锚定）
 
@@ -12,7 +12,7 @@
 
 ## 广播发布声明（市场页开发者入口）
 
-开发者在市场页点「发布声明（开发者）」：解析 `spark-plugin.json` 预填 → 确认 → 算 PoW（hashcash 前 20 bit）→ 向 gossipsub `/spark/plugin-announce/1.0.0` 广播。客户端本地维护索引（TTL 30 天、限量 + LRU），**懒惰核查**后台逐个 resolve 仓库声明文件，只有 verified 条目进入市场「探索」页（随机排序 + 换一批，搜索直达）。声明到期需重新广播续期。协议见 [插件分发规格](../../protocol/plugin-dist/plugin-dist) §8。
+开发者在市场页点「发布声明（开发者）」：解析 `spark-plugin.json` 预填 → 确认 → 算 PoW（hashcash 前 20 bit）→ 向 gossipsub `/spark/plugin-announce/1.0.0` 广播。客户端本地维护索引（TTL 30 天、限量 + LRU），**懒惰核查**后台逐个 resolve 仓库声明文件，只有 verified 条目进入市场「探索」页（随机排序 + 换一批，搜索直达）。声明到期需重新广播续期。协议见 `插件分发规格`（已迁 code 仓库 docs/protocol/plugin-dist/） §8。
 
 ## .spkg 侧载（网络差降级）
 

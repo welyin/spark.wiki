@@ -28,7 +28,7 @@
      （`check_join` 落库确认不变：记录存在且自己为成员才算加入成功）
    - legacy pull 编排（claim 捎带 + pull-list/pull-org）保留为开关回退
      （`set_join_via_orgsync(false)`），P3 出站停发时删除
-4. **组织邀请走 DM 系统消息确认流程**（信封 kind 见 [p2p-dm](p2p-dm) §19.2）：
+4. **组织邀请走 DM 系统消息确认流程**（信封 kind 见 `p2p-dm`（已迁 code 仓库 docs/protocol/p2p/） §19.2）：
    - 邀请人 `org_send_invite`（admin 校验 + §2 邀请码编码）落出站记录
      `org:inv:out:{orgId}:{peerRootId}` 后经 dm 投递 `org-invite` 信封（body 携
      inviteId/inviteCode/orgId/orgName/orgDescription?/orgAvatar?/inviterNickname/
@@ -65,7 +65,7 @@
 
 ## 8. 免预录凭证入册（A17，membership §4.5）：`org-join-request` 加入声明
 
-加入申请经 **org-mail**（[p2p-org-mail](../p2p/p2p-org-mail) §21，既有邀请流通道复用）投递到目标组织**任一成员**的信箱（收件人域身份带外获得，§21.1；零管理员在线——验证人的预先签名 + 组织准入策略声明替代管理员当场合签）；org-mail 明文载荷类型 `org-join-request`（append-only：新载荷类型，旧端不解析即忽略，不破坏既有类型）。
+加入申请经 **org-mail**（`p2p-org-mail`（已迁 code 仓库 docs/protocol/p2p/） §21，既有邀请流通道复用）投递到目标组织**任一成员**的信箱（收件人域身份带外获得，§21.1；零管理员在线——验证人的预先签名 + 组织准入策略声明替代管理员当场合签）；org-mail 明文载荷类型 `org-join-request`（append-only：新载荷类型，旧端不解析即忽略，不破坏既有类型）。
 
 ### 8.1 加入声明线形（即 org-mail 明文载荷本体）
 

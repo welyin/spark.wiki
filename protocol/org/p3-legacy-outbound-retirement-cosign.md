@@ -3,7 +3,7 @@
 > 会签日期：2026-09-02 ｜ 角色：协议守护
 > 会签对象：[org-pull](org-pull) 文头注记（org-pull 出站停发）、
 > [org-sync](org-sync) §7 注记（org-share 推送停发）、
-> [p2p-dm](../p2p/p2p-dm) §19 限流章节（豁免清单扩列核对）
+> `p2p-dm`（已迁 code 仓库 docs/protocol/p2p/） §19 限流章节（豁免清单扩列核对）
 > 依据文档：[org-member-split-and-legacy-retirement](../../architecture/sync/org-member-split-and-legacy-retirement)
 > §4 P3 / §11（P4 入站面保留、删除清单冻结）
 > 结论：**修订后通过**（两处停发注记准确；限流豁免扩列与 §20.8 灰度口径

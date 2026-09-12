@@ -5,12 +5,12 @@
 > C2 凭证纯逻辑（`core/src/credential/`）、C5 策略引擎 B1（`core/src/policy/`）、
 > C9 内核门面（`kernel/credential_ops.rs` / `kernel/policy_ops.rs`）及对应
 > golden vectors 消费测试。
-> 对照规格：[credential](../protocol/community/credential)、
-> [read-gate](../protocol/community/read-gate)、
+> 对照规格：`credential`（已迁 code 仓库 docs/protocol/community/）、
+> `read-gate`（已迁 code 仓库 docs/protocol/community/）、
 > [org-signature](../protocol/community/org-signature)、
 > [org-genesis](../protocol/community/org-genesis)（§2 orgId 双形态为主，§6
 > 决议效力声明归 C6/affair，本区域无对应物）、
-> [policy](../protocol/community/policy)；规范：[coding-standards](coding-standards.md)
+> `policy`（已迁 code 仓库 docs/protocol/community/）；规范：[coding-standards](coding-standards.md)
 
 ## 1. 评审范围
 

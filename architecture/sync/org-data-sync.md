@@ -145,7 +145,7 @@ personal scope 的 residency 即 devices 轴）：
 > 全员数据节点（A14，membership §4.1）改变——成员即数据节点、本地直读，
 > orgq 按需查询机制仅对非成员（credential/public 开放集合）与已退出成员
 > 降级视图保留；读授权语义随 A15 收敛为「写时开放声明 + 读时城门」
-> （membership §4.3、[protocol/community/policy](../../protocol/community/policy) §8），
+> （membership §4.3、`protocol/community/policy`（已迁 code 仓库 docs/protocol/community/） §8），
 > 旧「名册三档 + 字段掩码」读取点判定由开放声明吸收。本节以下段落保留为
 > 机制档案（在线投递/缓存/离线排队口径不变）。
 

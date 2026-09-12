@@ -5,7 +5,7 @@
 > 关联：[architecture/architecture](../architecture/architecture.md) 平台差异表
 > （移动端轻客户端定位）、[org-data-sync](../architecture/sync/org-data-sync.md)
 > §2 账号角色、[connection-policy](../architecture/p2p/connection-policy.md)
-> 懒连接哲学、[org-gateway/p2p-netstack](../protocol/p2p/p2p-netstack.md)。
+> 懒连接哲学、`org-gateway/p2p-netstack`（已迁 code 仓库 docs/protocol/p2p/）。
 
 ## 1. 背景与动机
 

@@ -60,12 +60,8 @@
 ### 协议规格（协议守护）
 
 - [协议规格总览](overview)
-- [identity](identity)
-- [sync-evidence](sync-evidence)
 - [p2p](p2p)
 - [org](org)
-- [data-mgmt](data-mgmt)
-- [plugin-dist](plugin-dist)
 - [community](community)
 
 ### 测试体系（测试工程师）

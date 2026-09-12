@@ -3,7 +3,7 @@
 > 评审日期：2026-09-04 ｜ 评审角色：代码评审
 > 被评审改动：存证锚定 + 默克尔锚根 + 分叉检测 + 导出包 + 核验 CLI。
 > 设计依据：[evidence-anchoring-export](../architecture/sync/evidence-anchoring-export.md) ｜
-> 字节级权威：[sync-evidence §6–§10](../protocol/sync-evidence.md)（publicKey
+> 字节级权威：`sync-evidence §6–§10`（已迁 code 仓库 docs/protocol/）（publicKey
 > 内嵌偏差已会签 org/evidence-anchor-cosign）｜ 规范：
 > [coding-standards](coding-standards.md)
 

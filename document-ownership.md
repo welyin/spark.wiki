@@ -55,7 +55,7 @@
 
 | 想链接到的文件 | 错误写法 | 正确写法 |
 | --- | --- | --- |
-| `protocol/org/org-invite.md` | `[邀请](protocol/org/org-invite.md)` ❌ | `[邀请](org-invite)` ✓ |
+| `protocol/org/org-join.md` | `[加入](protocol/org/org-join.md)` ❌ | `[加入](org-join)` ✓ |
 | `architecture/p2p/peer-rediscovery.md` | `[重寻址](architecture/p2p/peer-rediscovery)` ❌ | `[重寻址](peer-rediscovery)` ✓ |
 | 同一目录下的文件 | `[xxx](./other.md)` ❌ | `[xxx](other)` ✓ |
 

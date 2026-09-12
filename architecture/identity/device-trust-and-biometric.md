@@ -2,7 +2,7 @@
 
 > 状态：设计讨论定稿（2026-08，移动端 spike 期间讨论确认）
 > 主题：移动端的登录态策略、生物识别的能力边界、设备即信任的安全模型。
-> 关联：[空间与插件模型](spaces-and-plugins)（选择性密钥轮换）、[identity](identity)（助记词/身份文件加密）。
+> 关联：[空间与插件模型](spaces-and-plugins)（选择性密钥轮换）、`identity`（已迁 code 仓库 docs/protocol/）（助记词/身份文件加密）。
 
 ## 背景
 

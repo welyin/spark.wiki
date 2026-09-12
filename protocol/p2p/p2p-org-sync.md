@@ -1,5 +1,7 @@
 # p2p-org-sync
 
+> ⚠️ 已退役：org-share 平面已随 C8/P4 整体删除（见 code core/src/kernel/org_sync/mod.rs），本文为历史协议档案。
+
 ## 9. 直连协议 `/spark/org-share/1.0.0`（org-share-sync.ts / org-pull-sync.ts）
 
 同一协议承载三类请求（按 `type` 分派，org-share-sync.ts:281-290）。

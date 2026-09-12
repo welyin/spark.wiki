@@ -72,7 +72,7 @@ Spark 现有底座是"个人空间 + 强组织子网"双轨：组织成员只能
 
 - **域类型**：组织记录增加域类型字段（leaf / community），创建时确定、不可变更；
 - **组织成员的端点集**：org 成员的 `nodeInfo` 语义变为"该组织的数据账号/网关账号端点集"——经该组织自己的网关发布解析获得（复用 [自认证组织寻址](p2p/self-certifying-addressing) 的组织地址记录），不内嵌个人 rootId；
-- **身份派生不变**：个人加入叶组织仍走 RootID 派生域身份（[identity](../protocol/identity) §4）；组织加入共同体时，组织以其**组织根密钥对**派生该共同体内的域身份——orgId 不直接出现在成员关系中，成员条目内是共同体域专属的组织域身份公钥，组织可选择公开 orgId 绑定（可见性策略，产品第三节）。
+- **身份派生不变**：个人加入叶组织仍走 RootID 派生域身份（`identity`（已迁 code 仓库 docs/protocol/） §4）；组织加入共同体时，组织以其**组织根密钥对**派生该共同体内的域身份——orgId 不直接出现在成员关系中，成员条目内是共同体域专属的组织域身份公钥，组织可选择公开 orgId 绑定（可见性策略，产品第三节）。
 
 ### 4.3 orgId = 创世策略记录哈希
 
@@ -84,7 +84,7 @@ Spark 现有底座是"个人空间 + 强组织子网"双轨：组织成员只能
 
 ### 4.5 前置依赖
 
-组织加入共同体的邀请/接受是**跨组织异步交互**，依赖 [自认证组织寻址](p2p/self-certifying-addressing) 的网关邮箱（跨组织加密信封代收/拉取）——**已实现**：新直连协议 `/spark/org-mail/1.0.0`（deliver/fetch 两 op，fetch 走网关 nonce 两轮挑战、取信即删），规格 [p2p-org-mail](../protocol/p2p/p2p-org-mail.md) §21，设计 [org-gateway-mailbox](p2p/org-gateway-mailbox.md)，含 golden vectors（`spec/vectors/org-mail.json`）与三节点 loopback e2e。跨组织异步邀请链路已通，C8 销项。
+组织加入共同体的邀请/接受是**跨组织异步交互**，依赖 [自认证组织寻址](p2p/self-certifying-addressing) 的网关邮箱（跨组织加密信封代收/拉取）——**已实现**：新直连协议 `/spark/org-mail/1.0.0`（deliver/fetch 两 op，fetch 走网关 nonce 两轮挑战、取信即删），规格 `p2p-org-mail`（已迁 code 仓库 docs/protocol/p2p/） §21，设计 [org-gateway-mailbox](p2p/org-gateway-mailbox.md)，含 golden vectors（`spec/vectors/org-mail.json`）与三节点 loopback e2e。跨组织异步邀请链路已通，C8 销项。
 
 ## 5. 优先评估项三：orgkey 集合加密轴（`encrypted`）退役影响面
 
@@ -154,7 +154,7 @@ Spark 现有底座是"个人空间 + 强组织子网"双轨：组织成员只能
 | 事务容器 | affair 结构（规则哈希、操作日志、prevOpHash 自链、存证锚）、签名验证、关闭条件确定性求值（§3.3 纪律 + §3.4 时间语义）、法定人数快照 | 新模块 `core/src/affair/`（纯逻辑） |
 | 账龄 / 阶梯基础件 | 身份在存证链最早活跃时间、阶梯状态从操作日志确定性推导——**必须在内核**（插件伪造不了链上时间，产品已论证） | `core/src/affair/` 推导函数 |
 | 组织签名验证 | §4.4 签名包验签 + 名册快照回查 + 策略求值；DAG 成环检查；单点禁令/延迟否决解锁硬校验 | `core/src/org/` 扩展（纯逻辑） |
-| 策略引擎 | B1 最小声明式求值器 + 静态分析；**A15 改订**：名册可见性/向上开放的承载从「B1 文档读取点求值」改订为开放授权框架（写时开放声明 `org:disclosure:` + 读时城门 + 装配时 `eval_disclosure`——[protocol/community/policy](../protocol/community/policy) §8），B1 求值器保留（引擎重排归 A30） | `core/src/policy/`（纯逻辑，新） |
+| 策略引擎 | B1 最小声明式求值器 + 静态分析；**A15 改订**：名册可见性/向上开放的承载从「B1 文档读取点求值」改订为开放授权框架（写时开放声明 `org:disclosure:` + 读时城门 + 装配时 `eval_disclosure`——`protocol/community/policy`（已迁 code 仓库 docs/protocol/community/） §8），B1 求值器保留（引擎重排归 A30） | `core/src/policy/`（纯逻辑，新） |
 | 凭证格式 | 凭证 schema、签名链验证、注销列表（注销 = 验证人签名的注销记录，append-only）；**签发流程不在内核** | `core/src/credential/`（纯逻辑，新） |
 | 读授权凭证门禁 | 共同体托管集合的读取凭成员资格凭证放行（filtered 轴的共同体扩展：钩子换为凭证校验）；**A15 改订**：验证链追加城门名册回查（当时确为凭证 subjectDomain 成员，退队即拒零密钥轮换） | orgsync 查询面扩展 |
 | 事务复制面 | affair scope 动态复制组同步（方案 A1）、公共元数据主题 gossip、内容面 provider | `core/src/p2p/` + `core/src/sync/` |

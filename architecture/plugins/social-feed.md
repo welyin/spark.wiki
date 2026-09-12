@@ -1,7 +1,7 @@
 # 社交投递层（sdk.feed）与统一 DM 基础设施设计
 
 > 本文档是社交类投递能力（`sdk.feed`）与统一 DM 基础设施（E2E 加密 + 离线投递 + 多设备寻址 + 出站过滤）的**唯一权威设计**。需求来源：[朋友圈插件产品方案](../../product/moments)；
-> 协议基线：[p2p-dm](../../protocol/p2p/p2p-dm) §19（`/spark/dm/1.0.0`）；
+> 协议基线：`p2p-dm`（已迁 code 仓库 docs/protocol/p2p/） §19（`/spark/dm/1.0.0`）；
 > 插件基座：[插件体系](plugin_system)、[插件数据 API](plugin-data-api)；
 > 路线图定位：[spaces-roadmap](spaces-roadmap) 第五阶段「个人社交插件」。
 >
@@ -89,7 +89,7 @@
 
 ## 4. 协议变更：E2E 加密 + feed 三信封（p2p-dm §19 扩展）
 
-**纪律**：本节内容必须先落入 [p2p-dm](../../protocol/p2p/p2p-dm) 新增小节并在 `code/spec/vectors/dm_envelope.json` 增补 golden vectors，再改实现。以下为规格要点。
+**纪律**：本节内容必须先落入 `p2p-dm`（已迁 code 仓库 docs/protocol/p2p/） 新增小节并在 `code/spec/vectors/dm_envelope.json` 增补 golden vectors，再改实现。以下为规格要点。
 
 ### 4.1 E2E 加密（全 kind 统一）
 

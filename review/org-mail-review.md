@@ -4,7 +4,7 @@
 > 被评审改动：org-mail 直连协议落地（新线级协议 §21）——信封/加密/签名
 > 纯逻辑 + 网关代收存储 + 直连两 op + 内核编排 + 向量与集成测试。
 > 设计依据：[org-gateway-mailbox](../architecture/p2p/org-gateway-mailbox.md) ｜
-> 字节级权威：[p2p-org-mail §21](../protocol/p2p/p2p-org-mail.md) ｜
+> 字节级权威：`p2p-org-mail §21`（已迁 code 仓库 docs/protocol/p2p/） ｜
 > 规范：[coding-standards](coding-standards.md)
 
 ## 1. 评审范围

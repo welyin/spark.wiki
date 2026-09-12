@@ -1,7 +1,7 @@
 # 个人数据同步设计（数据库层向量时钟）—— 核心设计
 
 > 状态：P1–P5 已实现并联调通过（2026-08）。删除传播后经联调实证改为**删除日志**驱动（§5.6），原文档的墓碑推送/GC 口径已被取代处均已标注。
-> 相关：消息窗口同步见 [personal-data-sync-windows](personal-data-sync-windows)；分期与存量决策见 [personal-data-sync-phases](personal-data-sync-phases)。[同步与存证](sync-and-evidence)（组织域集合策略与存证体系）、[组织数据同步](org-data-sync)（账号角色模型）、[data-mgmt](../../protocol/data-mgmt)（存储 key 布局）。
+> 相关：消息窗口同步见 [personal-data-sync-windows](personal-data-sync-windows)；分期与存量决策见 [personal-data-sync-phases](personal-data-sync-phases)。[同步与存证](sync-and-evidence)（组织域集合策略与存证体系）、[组织数据同步](org-data-sync)（账号角色模型）、`data-mgmt`（已迁 code 仓库 docs/protocol/）（存储 key 布局）。
 
 ## 1. 背景与动机
 
