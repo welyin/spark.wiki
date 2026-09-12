@@ -3,7 +3,7 @@
 > 状态：**已落地**——§3–§4 验证纯逻辑在 `core/src/credential/read_gate.rs`；readPolicy 声明扩展（`core/src/plugindata/mod.rs` `CollectionDeclaration.readPolicy`）与 orgq 集成（`core/src/kernel/inbound_dm/orgq.rs`：查询面按 kind 分流，credential 门禁 = `verify_read_auth` 含 A15 城门名册回查 + policyRef 存在时按开放声明求值）已接线；注销证明暂存 `cred:rev:{issuer}` 本地键域（分发承载面仍随 C10 定）。**A15 求值口径一次性切换**（membership §五.2）：§4 验证链追加城门名册回查（第 4 步前），第 5 步由 B1 文档求值切换为开放声明求值（[policy](policy) §8）——readAuth 段线形不变、旧「名册三档 + 字段掩码」判定映射为「仅组织」默认档。依据：[总体方案](../../architecture/community-affairs) §7.1「读授权凭证门禁」、§6 方案 B1；产品语义：[共同体模型](../../product/community-model) 第七/八节（托管域 × 公开发布、读授权、零密钥轮换）。
 > 通用编码约定见 [community 总约](README)。凭证线形与验证链见 [credential](credential)。
 >
-> ⚠️ 决策变更（2026-09-10）：组织与共同体已合并为统一概念（成员分个人/组织两类，加入类型由创世策略声明；副本按全副本设备计数）。本篇涉及"叶组织/共同体域"二分的规则以 [docs/product/community/model.md](../../../docs/product/community/model.md) 修订为准，全量改写见架构任务 A53。
+> ⚠️ 决策变更（2026-09-10）：组织与共同体已合并为统一概念（成员分个人/组织两类，加入类型由创世策略声明；副本按全副本设备计数）。本篇涉及"叶组织/共同体域"二分的规则以 [docs/product/community/model.md](../../code/docs/product/community/model.md) 修订为准，全量改写见架构任务 A53。
 
 ## 1. 定位
 

@@ -3,7 +3,7 @@
 > 状态：**协议先行（C0），尚无线上实现**。依据：[总体方案](../../architecture/community-affairs) §4.4；产品语义：[共同体模型](../../product/community-model) 第四节。
 > 通用编码约定见 [community 总约](README)。策略文档与 policyHash 链见 [org-genesis](org-genesis) §5。
 >
-> ⚠️ 决策变更（2026-09-10）：组织与共同体已合并为统一概念（成员分个人/组织两类，加入类型由创世策略声明；副本按全副本设备计数）。本篇涉及"叶组织/共同体域"二分的规则以 [docs/product/community/model.md](../../../docs/product/community/model.md) 修订为准，全量改写见架构任务 A53。（组织签名机制本身为决策列明的不变项，本篇主体仍有效。）
+> ⚠️ 决策变更（2026-09-10）：组织与共同体已合并为统一概念（成员分个人/组织两类，加入类型由创世策略声明；副本按全副本设备计数）。本篇涉及"叶组织/共同体域"二分的规则以 [docs/product/community/model.md](../../code/docs/product/community/model.md) 修订为准，全量改写见架构任务 A53。（组织签名机制本身为决策列明的不变项，本篇主体仍有效。）
 
 ## 1. 定位
 

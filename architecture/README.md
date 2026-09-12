@@ -20,4 +20,4 @@
 ## 平铺文档
 
 - [整体架构](architecture.md)
-- [共同体与公共事务总体方案](community-affairs.md)：共同体域（组织加入组织）、事务容器、公共议题平台的技术可行性与总体方案（对应 product/community-model 与 product/public-topics）。⚠️ 2026-09-10 决策：组织与共同体合并为统一概念，"叶组织/共同体域"二分以 [docs/product/community/model.md](../../docs/product/community/model.md) 修订为准，全量改写见架构任务 A53
+- [共同体与公共事务总体方案](community-affairs.md)：共同体域（组织加入组织）、事务容器、公共议题平台的技术可行性与总体方案（对应 product/community-model 与 product/public-topics）。⚠️ 2026-09-10 决策：组织与共同体合并为统一概念，"叶组织/共同体域"二分以 [docs/product/community/model.md](../code/docs/product/community/model.md) 修订为准，全量改写见架构任务 A53

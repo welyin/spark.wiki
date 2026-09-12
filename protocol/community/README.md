@@ -3,7 +3,7 @@
 > 共同体与公共事务（community-affairs）的字节级权威规格。状态：**协议先行（C0），尚无线上实现**——实现落地后本区必须回写对齐（代码规范 §六）。
 > 依据：[共同体与公共事务总体方案](../../architecture/community-affairs)（设计定稿候选，决策点 1–6 已拍板）；产品语义权威：[共同体模型](../../product/community-model)、[公共议题平台](../../product/public-topics)。
 >
-> ⚠️ 决策变更（2026-09-10）：组织与共同体已合并为统一概念（成员分个人/组织两类，加入类型由创世策略声明；副本按全副本设备计数）。本区涉及"叶组织/共同体域"二分的规则以 [docs/product/community/model.md](../../../docs/product/community/model.md) 修订为准，全量改写见架构任务 A53。
+> ⚠️ 决策变更（2026-09-10）：组织与共同体已合并为统一概念（成员分个人/组织两类，加入类型由创世策略声明；副本按全副本设备计数）。本区涉及"叶组织/共同体域"二分的规则以 [docs/product/community/model.md](../../code/docs/product/community/model.md) 修订为准，全量改写见架构任务 A53。
 
 ## 命名纪律（红线）
 

@@ -3,7 +3,7 @@
 > 状态：**C5 纯逻辑已落地**（`core/src/policy/`：策略文档 schema、求值入口、静态分析）；**A15 名册开放声明已落地**（§8：`org:disclosure:` 记录 + 公示延迟 + `eval_disclosure` 求值）；**A17 准入策略声明已落地**（§9：`org:accept:` 记录 + 公示延迟 + 生效门控；免预录加入验证见 [org-join](../org/org-join) §8）。依据：[总体方案](../../architecture/community-affairs) §6 方案 B（决策点 2 = **B1** 自研最小集起步）；产品语义：[共同体模型](../../product/community-model) §九（名册三档、字段级控制、向上开放矩阵）；消费方：[read-gate](read-gate) §4 第 5 步（A15 起 = 开放声明求值）。
 > 通用编码约定见 [community 总约](README)。
 >
-> ⚠️ 决策变更（2026-09-10）：组织与共同体已合并为统一概念（成员分个人/组织两类，加入类型由创世策略声明；副本按全副本设备计数）。本篇涉及"叶组织/共同体域"二分的规则以 [docs/product/community/model.md](../../../docs/product/community/model.md) 修订为准，全量改写见架构任务 A53。
+> ⚠️ 决策变更（2026-09-10）：组织与共同体已合并为统一概念（成员分个人/组织两类，加入类型由创世策略声明；副本按全副本设备计数）。本篇涉及"叶组织/共同体域"二分的规则以 [docs/product/community/model.md](../../code/docs/product/community/model.md) 修订为准，全量改写见架构任务 A53。
 
 ## 1. 定位与升级路径
 
