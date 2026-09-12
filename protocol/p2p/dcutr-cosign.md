@@ -1,7 +1,7 @@
 # 阶段四D dcutr 打洞接入 — 协议守护会签记录
 
 > 会签日期：2026-09-02 ｜ 角色：协议守护
-> 会签对象：`p2p-netstack`（已迁 code 仓库 docs/protocol/p2p/） §1.1 services 清单新增的 Rust 侧
+> 会签对象：`p2p-netstack`（已迁 code 仓库 docs/protocol/foundation/p2p/） §1.1 services 清单新增的 Rust 侧
 > dcutr 接入行（阶段四D）
 > 依据文档：dcutr-hole-punch 设计（wiki/architecture，§2.1）
 > 结论：**通过**（清单行与实现逐点一致；无需修订，无连带章节）

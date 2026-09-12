@@ -64,7 +64,7 @@
 ### 协议规格（协议守护）
 
 - [协议规格总览](overview) —— 五份规格总览与权威次序说明
-- `identity`（已迁 code 仓库 docs/protocol/） / `sync-evidence`（已迁 code 仓库 docs/protocol/） / [p2p](p2p) / [org](org) / `data-mgmt`（已迁 code 仓库 docs/protocol/） / `plugin-dist`（已迁 code 仓库 docs/protocol/plugin-dist/）
+- `identity`（已迁 code 仓库 docs/protocol/foundation/） / `sync-evidence`（已迁 code 仓库 docs/protocol/foundation/） / [p2p](p2p) / [org](org) / `data-mgmt`（已迁 code 仓库 docs/protocol/foundation/） / `plugin-dist`（已迁 code 仓库 docs/protocol/plugins/）
 
 ### 测试体系（测试工程师）
 

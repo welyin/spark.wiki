@@ -2,7 +2,7 @@
 
 > 日期：2026-09-08 ｜ 设计依据：[docs/ui](../code/docs/ui/README.md)（README v0.5 / shell-desktop v0.5 / shell-mobile v0.3 / domain-space v0.4）+ [ui-architecture.md](../code/docs/ui/ui-architecture.md) v0.6
 >
-> 本篇记录新 UI（四一级入口 + 空间桌面 + 事务）在 `code/app` 的实际落地，作为现行实现的事实来源。任务拆解与勾选见 [docs/ui/todo.md](../code/docs/ui/todo.md)。
+> 本篇记录新 UI（四一级入口 + 空间桌面 + 事务）在 `code/app` 的实际落地，作为现行实现的事实来源。任务拆解与勾选见 [todo.md](todo.md)。
 
 ## 导航架构（阶段 0）
 

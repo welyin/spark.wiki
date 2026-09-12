@@ -1,6 +1,6 @@
 # 组织与网络设计
 
-> 本文档覆盖身份体系、组织模型、加入流程、K 副本与覆盖网恢复。字节级权威：`identity`（已迁 code 仓库 docs/protocol/）、[org](../../protocol/org/)、[p2p](../../protocol/p2p/)。
+> 本文档覆盖身份体系、组织模型、加入流程、K 副本与覆盖网恢复。字节级权威：`identity`（已迁 code 仓库 docs/protocol/foundation/）、[org](../../protocol/org/)、[p2p](../../protocol/p2p/)。
 >
 > ⚠️ 决策变更（2026-09-10）：组织与共同体已合并为统一概念（成员分个人/组织两类，加入类型由创世策略声明；副本按全副本设备计数）。本篇涉及"叶组织/共同体域"二分与 K 副本口径的规则以 [docs/product/community/model.md](../../code/docs/product/community/model.md) 修订为准，全量改写见架构任务 A53。
 

@@ -1,6 +1,6 @@
 # 同步与存证设计
 
-> 本文档讲清设计思想与机制要点。**字节级权威**是 `protocol/sync-evidence.md`（已迁 code 仓库 docs/protocol/）（+ `data-mgmt.md`（已迁 code 仓库 docs/protocol/））与 golden vectors（code 仓库 `spec/vectors/`）——实现与本文不一致时以 spec 为准。所有哈希根基（canonical JSON 规则）也在 spec 中逐条固化，包括"嵌套对象字符串化""整数型 key 数值升序"等 JS 兼容语义，改写任何序列化行为前必须先读 spec。
+> 本文档讲清设计思想与机制要点。**字节级权威**是 `protocol/sync-evidence.md`（已迁 code 仓库 docs/protocol/foundation/）（+ `data-mgmt.md`（已迁 code 仓库 docs/protocol/foundation/））与 golden vectors（code 仓库 `spec/vectors/`）——实现与本文不一致时以 spec 为准。所有哈希根基（canonical JSON 规则）也在 spec 中逐条固化，包括"嵌套对象字符串化""整数型 key 数值升序"等 JS 兼容语义，改写任何序列化行为前必须先读 spec。
 
 ## 为什么不用全局 LWW
 
@@ -45,7 +45,7 @@ V1 设计是"全局默认 LWW，插件可自定义回调"。LWW 在网络分区�
 
 ## 水位线与数据治理的交集
 
-数据治理（详见 `protocol/data-mgmt.md`（已迁 code 仓库 docs/protocol/））按三级执行：
+数据治理（详见 `protocol/data-mgmt.md`（已迁 code 仓库 docs/protocol/foundation/））按三级执行：
 
 - **L1 可自动清理**：lww tombstone、P2P 节点活跃记录、组织同步记账，90 天保留期，每日 tick；
 - **L2 治理/业务文档**：仅管理员手动清理，硬前提 = 管理员身份 + 已导出 + K 副本充足（副本不足禁止执行；K 口径按 [组织数据同步](org-data-sync) §4 的新定义：数据账号 PC 设备合计 ≥3）；
@@ -80,7 +80,7 @@ V1 设计是"全局默认 LWW，插件可自定义回调"。LWW 在网络分区�
 
 聊天消息（1:1 单聊）是内核内置系统功能，其集合**不走本文的同步策略与存证体系**：不声明 syncStrategy、不受 append-only 铁则约束、不开启链式存证。上文「仅追加、不覆盖、不删除」铁则的适用范围明确为**治理/存证类业务数据**（投票、签名、成员、账目等），消息域不在其内。
 
-- **撤回 / 清空 / 删除是消息域自身语义**：消息撤回（发送后 2 分钟窗口，窗口由发送方本地约束）、清空聊天记录（仅删除本地记录，不影响对方设备）、删除会话（仅删除本地会话列表入口，记录可在本地保留）等操作，通过 dm 直连协议 `/spark/dm/1.0.0` 的信封与状态机表达（`chat` / `read` / `recall` 等 kind，字节级定义见 `p2p-dm`（已迁 code 仓库 docs/protocol/p2p/），产品语义见 [messages](../ui/messages)）。这套机制与业务数据的三策略表**正交**——各自独立，互不归口。
+- **撤回 / 清空 / 删除是消息域自身语义**：消息撤回（发送后 2 分钟窗口，窗口由发送方本地约束）、清空聊天记录（仅删除本地记录，不影响对方设备）、删除会话（仅删除本地会话列表入口，记录可在本地保留）等操作，通过 dm 直连协议 `/spark/dm/1.0.0` 的信封与状态机表达（`chat` / `read` / `recall` 等 kind，字节级定义见 `p2p-dm`（已迁 code 仓库 docs/protocol/foundation/p2p/），产品语义见 [messages](../ui/messages)）。这套机制与业务数据的三策略表**正交**——各自独立，互不归口。
 - **消息不做存证导出**：存证导出仅面向治理/存证类集合；聊天 UI 提供的「导出聊天记录」是用户级导出能力，与存证包无关。
 - 消息的离线投递与 1:1 加密口径见 [messages](../ui/messages) §8.4–8.5。
 

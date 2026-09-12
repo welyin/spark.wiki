@@ -4,6 +4,9 @@
 
 ## 已有文档
 
+- [AI 协作规则归档（ai-collaboration-rules-archive.md）](ai-collaboration-rules-archive.md) —— docs 建设期（2026-09）的 12 条协作规则（已完成使命；现行迁移规范在 code 仓库 docs/ai.md）
+- [需求清单与已决记录（todo.md）](todo.md) —— 25 项需求清单 + 已决与不要做 + 影响面映射（从 code 仓库 docs/product/ 移入，工作记录归 wiki）
+- [悬而未决问题（open-questions.md）](open-questions.md) —— 待拍板问题登记（从 code 仓库 docs/product/ 移入）
 - [产品总览](overview) —— Spark 是什么、解决什么问题、核心能力、目标用户、技术概要、当前进展
 - [开发计划](development_plan) —— 产品定位与北极星、六阶段计划、插件优先级、遗留决策点
 - [Agent 提示词](agent-prompts) —— 10 个 Agent 角色的职责定义与协作关系

@@ -3,7 +3,7 @@
 > 状态：**设计定稿待评审（2026-09-01，系统架构师）**
 > 上游产品文档：[mobile-leaf-mode](../../product/mobile-leaf-mode.md)（决策点已拍板）
 > 关联：[connection-policy](connection-policy.md)、[org-data-sync](../sync/org-data-sync.md)、
-> `p2p-netstack`（已迁 code 仓库 docs/protocol/p2p/）（协议守护视角登记见 §9）。
+> `p2p-netstack`（已迁 code 仓库 docs/protocol/foundation/p2p/）（协议守护视角登记见 §9）。
 
 ## 1. 问题与目标
 

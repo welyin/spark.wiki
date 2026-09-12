@@ -76,7 +76,7 @@ memberSetHash = sha256hex(normalizeObject(按 identity 字典序排序的成员�
 | signingPolicy | 通过条件 |
 | --- | --- |
 | `{ "kind": "any-admin" }` | ≥1 个分量：signer ∈ 快照名册且 role == admin，分量验签通过 |
-| `{ "kind": "m-of-n", m, n }` | ≥m 个**不同** signer 满足上行条件；n 为策略声明值，实现校验 m ≤ n ≤ 快照内 admin 数（不满足即该策略在当下名册不可执行 → 走失联恢复：经 delayed-veto 修改策略，硬编码解锁路径 `affair`（已迁 code 仓库 docs/protocol/community/） §5.3） |
+| `{ "kind": "m-of-n", m, n }` | ≥m 个**不同** signer 满足上行条件；n 为策略声明值，实现校验 m ≤ n ≤ 快照内 admin 数（不满足即该策略在当下名册不可执行 → 走失联恢复：经 delayed-veto 修改策略，硬编码解锁路径 `affair`（已迁 code 仓库 docs/protocol/affairs/） §5.3） |
 
 ## 5. 验证链（五步，按序全过才接受）
 

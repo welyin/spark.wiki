@@ -36,8 +36,8 @@
 | `genesisV` | 恒 1 |
 | `name` / `description` | 同 [org-record](../org/org-record) §3.1 归一化口径（trim + 连续空白归一） |
 | `domainType` | `leaf`（叶组织，成员为个人）\| `community`（共同体域，成员为组织）；**创建时确定、不可变更**（⚠️ 2026-09-10 决策：域类型二分废止，改为创世策略声明成员类型门槛——仅个人/仅组织/两者，默认模板维持现状、存量零迁移；本字段线形待 A53 改写） |
-| `rootPublicKey` | 组织根 Ed25519 公钥（`org-address`（已迁 code 仓库 docs/protocol/org/） §15 同一密钥体系） |
-| `orgAddress` | **互绑（C1）**：必须等于 §15 公式对 rootPublicKey 的派生值（`base32(sha256(pub)‖checksum)`）——创世记录与组织地址记录互相锚定：创世含 orgAddress，地址记录的 `orgId` 字段（`org-address`（已迁 code 仓库 docs/protocol/org/） §16.1）必须等于本记录算出的新 orgId |
+| `rootPublicKey` | 组织根 Ed25519 公钥（`org-address`（已迁 code 仓库 docs/protocol/community/org/） §15 同一密钥体系） |
+| `orgAddress` | **互绑（C1）**：必须等于 §15 公式对 rootPublicKey 的派生值（`base32(sha256(pub)‖checksum)`）——创世记录与组织地址记录互相锚定：创世含 orgAddress，地址记录的 `orgId` 字段（`org-address`（已迁 code 仓库 docs/protocol/community/org/） §16.1）必须等于本记录算出的新 orgId |
 | `signingPolicy` | 组织签名策略：`{ "kind": "any-admin" }`（默认，任一现任管理员签）\| `{ "kind": "m-of-n", "m": <int>, "n": <int> }`（1 ≤ m ≤ n）。求值规则见 [org-signature](org-signature) §4 |
 | `transition` | 单人→集体决策过渡声明（产品「创建者默认值」）；默认：成员数超过 1 后策略修改改走 delayed-veto。可为 `null`（创建者即集体——如 m-of-n 创世） |
 | `createdBy` | 创建者个人 rootId；创建者自动为首任 admin（既有约束不变） |
@@ -59,7 +59,7 @@ orgId = "org_" + sha256hex(normalizeObject(创世策略记录剔除 sig))   // "
 
 | 变更点 | 现状 | 处置 |
 | --- | --- | --- |
-| `org-address`（已迁 code 仓库 docs/protocol/org/） §16.3 第 3 步 | orgId 校验 `^org_[0-9a-f]{16}$` | 放宽为双形态正则 `^org_([0-9a-f]{16}|[0-9a-f]{64})$`；地址记录线形本身不变 |
+| `org-address`（已迁 code 仓库 docs/protocol/community/org/） §16.3 第 3 步 | orgId 校验 `^org_[0-9a-f]{16}$` | 放宽为双形态正则 `^org_([0-9a-f]{16}|[0-9a-f]{64})$`；地址记录线形本身不变 |
 | org 记录/邀请/成员各键中的 orgId 槽位 | 隐含 16 hex | 同样按双形态接受；所有新校验点一律用双形态正则 |
 | 创世策略记录的存放 | 无 | 新键 `org:genesis:{orgId}`（单记录，写一次不可变），并入 org:structure@v1 键域全员流动（变更注记见 [org-orgsync](../org/org-orgsync) §20.2.3） |
 | 旧端行为 | 只认 16 hex | **如实降级**：旧端拒绝新形态 orgId 即不与其互通——创世哈希型组织要求全新端，不做旧端兼容（新组织形态，无存量数据，无迁移义务）；legacy 组织的全部既有行为一字节不变 |
@@ -90,7 +90,7 @@ orgBinding?: { orgId?: string,      // opt-in 公开 orgId 绑定（可见性策
 ```
 
 - ~~**成员种类约束 = 内核硬规则**（加入验证时强制）：`community` 域只接受 `kind: 'org'`；`leaf` 域只接受 `kind: 'person'`（个人只能加入叶组织，组织才能加入共同体）~~ **（2026-09-10 决策废止）**：新口径 = 加入类型门槛由**创世策略声明**（仅个人 / 仅组织 / 两者），内核只验证申请者 kind 与声明一致，不预设域类型二分；默认模板维持「仅个人」（与存量 leaf 行为一致，存量零迁移）。本条线的具体验证规则待 A53 改写；
-- `kind: 'org'` 时：成员条目的 `rootId` 槽位承载该组织**在本域的域身份 id**（§4 派生，`^[0-9a-f]{64}$` 不变）——orgId 不直接出现在成员关系中；`nodeInfo` 语义变为「该组织的数据账号/网关账号端点集」（经该组织自己的网关发布解析获得，复用 `org-address`（已迁 code 仓库 docs/protocol/org/） §16 组织地址记录），不内嵌个人 rootId；
+- `kind: 'org'` 时：成员条目的 `rootId` 槽位承载该组织**在本域的域身份 id**（§4 派生，`^[0-9a-f]{64}$` 不变）——orgId 不直接出现在成员关系中；`nodeInfo` 语义变为「该组织的数据账号/网关账号端点集」（经该组织自己的网关发布解析获得，复用 `org-address`（已迁 code 仓库 docs/protocol/community/org/） §16 组织地址记录），不内嵌个人 rootId；
 - `orgBinding` 为成员自写字段（仅本人可改，同 accessKey 口径）；公开 orgId 属可见性策略；
 - 旧端读到含未知字段的成员条目按既有「忽略未知键」行为解析（nodeInfo 端点化先例，org-orgsync §20.8.1）——但**共同体域整体要求全新端**（§2.1），混端运营不做承诺。
 
@@ -103,7 +103,7 @@ orgBinding?: { orgId?: string,      // opt-in 公开 orgId 绑定（可见性策
 
 ## 4. 组织域身份派生（org-as-member）
 
-组织根密钥对是裸 Ed25519 密钥（无 SLIP-0010 链码），域派生另行定义（个人侧 `identity`（已迁 code 仓库 docs/protocol/） §4 路径不变）：
+组织根密钥对是裸 Ed25519 密钥（无 SLIP-0010 链码），域派生另行定义（个人侧 `identity`（已迁 code 仓库 docs/protocol/foundation/） §4 路径不变）：
 
 ```
 domainSeed = HMAC-SHA512(key = 组织根私钥 32B 原始字节,
@@ -113,7 +113,7 @@ identity id = sha256hex(domainPublicKey)
 ```
 
 - 共同体成员身份域串：`community:{communityOrgId}`（跨域不可关联，orgId 不出现在成员关系中）；
-- 事务表态身份域串：`affair:{affairId}`（同个人上下文身份域串约定，`affair`（已迁 code 仓库 docs/protocol/community/） §2.2）；
+- 事务表态身份域串：`affair:{affairId}`（同个人上下文身份域串约定，`affair`（已迁 code 仓库 docs/protocol/affairs/） §2.2）；
 - 组织根私钥不出本机/不进快照的红线不变（org-address §15）；域私钥按需派生，不独立存储。
 
 ## 5. 组织策略文档与修订链
@@ -133,7 +133,7 @@ identity id = sha256hex(domainPublicKey)
 ```
 
 - **seq 0 = 创世策略记录**（§1），`policyHash₀ = sha256hex(normalizeObject(创世剔除 sig))`——即新形态 orgId 的哈希部分；
-- 修订 = 追加记录：`prevPolicyHash` 指向前版，签名集合按**修订前**策略求值（含 transition 生效后的集体决策约束；单点禁令不可关闭——`affair`（已迁 code 仓库 docs/protocol/community/） §5.3 硬校验同源）；
+- 修订 = 追加记录：`prevPolicyHash` 指向前版，签名集合按**修订前**策略求值（含 transition 生效后的集体决策约束；单点禁令不可关闭——`affair`（已迁 code 仓库 docs/protocol/affairs/） §5.3 硬校验同源）；
 - `policyHash = sha256hex(normalizeObject(策略文档剔除 sigSet))`；验证方按签名包内 policyHash 定位版本，沿 prevPolicyHash 链可溯至创世；
 - 存放：策略修订记录入 `org:genesis:{orgId}` 同域的追加键 `org:policy:{orgId}:{seq:06}`，并入 org:structure@v1 键域（同 §2.1 变更注记）。
 

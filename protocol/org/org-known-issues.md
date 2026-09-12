@@ -24,10 +24,10 @@
 
 1. **多条签名链并存，输入构造各不相同**：
    - pubsub 信封：临时 ed25519 密钥（PEM 公钥自证），签名输入 = 信封去 signature 的 JSON，键序=插入序
-     （`p2p-netstack`（已迁 code 仓库 docs/protocol/p2p/） §3.3）
+     （`p2p-netstack`（已迁 code 仓库 docs/protocol/foundation/p2p/） §3.3）
    - nodeInfoClaim：root 密钥，载荷固定键序且 `nodeInfo.peerId ?? null`（§5.2）；
      线上对象缺 peerId 时**丢键**，载荷里却是 `null`——重建载荷时必须走 `?? null` 归一
-   - node-announce：libp2p 节点密钥，载荷固定键序（`p2p-node-announce`（已迁 code 仓库 docs/protocol/p2p/） §5.2）
+   - node-announce：libp2p 节点密钥，载荷固定键序（`p2p-node-announce`（已迁 code 仓库 docs/protocol/foundation/p2p/） §5.2）
    - 组织地址记录：**组织根密钥**（第四条链），载荷固定键序且 `displayName ?? null`（§16.2）；
      节点名片复用 node-announce 的 libp2p 密钥链，`recoveryToken ?? null`（§17.2）
 2. **org-share 推送 vs org-pull 响应的 organization 线形不同**（原始记录 vs 重建快照，§4.5）；

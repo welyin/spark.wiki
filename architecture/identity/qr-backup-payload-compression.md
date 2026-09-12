@@ -1,8 +1,8 @@
 # 备份二维码载荷压缩改造
 
 > 状态：设计定稿（2026-08-13，架构师；经协议守护线形核对 + 方向决策修订——确认三处线形共用 → 独立紧凑结构体路线；p2p 指针式备选方案否决，见附录 A）。
-> 关联：`identity 协议规格`（已迁 code 仓库 docs/protocol/） §5（身份文件存储格式 + 二维码备份载荷）、[密码变更传播](password-change-propagation)（QR-F1/F2/F4 的 pwv 注入链路）、[个人数据同步](../sync/personal-data-sync)（恢复后资料经 profile-sync 找回）。代码现状见 `code/core/src/identity/file.rs`、`code/core/src/kernel/identity/login.rs`。
-> 归属：系统设计（备份码载荷字节格式属协议线形边界，本文定稿后需协议守护更新 `identity.md`（已迁 code 仓库 docs/protocol/） §5/§7 与 [password-change-propagation.md](password-change-propagation) §13.8 QR-F3，见 §8.2）。
+> 关联：`identity 协议规格`（已迁 code 仓库 docs/protocol/foundation/） §5（身份文件存储格式 + 二维码备份载荷）、[密码变更传播](password-change-propagation)（QR-F1/F2/F4 的 pwv 注入链路）、[个人数据同步](../sync/personal-data-sync)（恢复后资料经 profile-sync 找回）。代码现状见 `code/core/src/identity/file.rs`、`code/core/src/kernel/identity/login.rs`。
+> 归属：系统设计（备份码载荷字节格式属协议线形边界，本文定稿后需协议守护更新 `identity.md`（已迁 code 仓库 docs/protocol/foundation/） §5/§7 与 [password-change-propagation.md](password-change-propagation) §13.8 QR-F3，见 §8.2）。
 
 ## 1. 问题定义与范围
 
@@ -198,10 +198,10 @@ struct CompactBackupFile {
 
 ### 8.2 规格回写（协议守护）
 
-- **`protocol/identity.md`（已迁 code 仓库 docs/protocol/） §5**：
+- **`protocol/identity.md`（已迁 code 仓库 docs/protocol/foundation/） §5**：
   - 「身份文件存储格式」——明确磁盘 `IdentityFile` **不改**（仍 hex + publicKeyHex 必填）；
   - 「二维码备份载荷」——新增 v2 紧凑格式字段集、独立结构体、base64 编码规则、顶层 `v` 1→2 判别、兼容矩阵。
-- **`protocol/identity.md`（已迁 code 仓库 docs/protocol/） §7 验收向量**：新增 §8.1 的三类向量条目说明。
+- **`protocol/identity.md`（已迁 code 仓库 docs/protocol/foundation/） §7 验收向量**：新增 §8.1 的三类向量条目说明。
 - **[password-change-propagation.md](password-change-propagation) §13.8 QR-F3**：确认 pwv 注入链路（顶层 `pwv` 字段）在 v2 紧凑格式下**不受影响**——pwv 是顶层字段，`i` 内部格式改变不触及它；QR-F1/F4 的 v1 封装语义保持，仅 `i` 内容升级为紧凑格式。
 
 ## 9. 实施拆分
@@ -210,7 +210,7 @@ struct CompactBackupFile {
 
 - **S1（纯逻辑层）**：`file.rs` 新增 `CompactBackupFile` 结构体（独立 Serialize/Deserialize，base64）+ `build_compact_backup` / `decode_compact_backup` 编码转换层。前置：无。交付：结构体 + 转换函数 + 单元测试（往返 + 损坏输入 fail-closed）。
 - **S2（纯逻辑层）**：`seal_compact_backup` 改返回 `CompactBackupFile`（不再走 `seal_v2`，公钥从 identity 派生，见 §4.4）；`login.rs::backup_payload_qr` 改产 `v:2` 紧凑格式；`recover_backup` 增加 `v:2` 分支解析 + 重建磁盘 IdentityFile（补全 publicKeyHex）。前置：S1。
-- **S3（协议守护）**：更新 `protocol/identity.md`（已迁 code 仓库 docs/protocol/） §5（磁盘不动声明 + v2 紧凑格式）+ §7 + [password-change-propagation.md](password-change-propagation) §13.8 QR-F3。前置：S1/S2 定稿。
+- **S3（协议守护）**：更新 `protocol/identity.md`（已迁 code 仓库 docs/protocol/foundation/） §5（磁盘不动声明 + v2 紧凑格式）+ §7 + [password-change-propagation.md](password-change-propagation) §13.8 QR-F3。前置：S1/S2 定稿。
 - **S4（协议守护）**：新增备份码 golden vectors（§8.1 清单），落 `code/spec/vectors/identity.json` + `code/core/tests/identity_vectors.rs`。前置：S3。**协议字节级权威 + golden vectors（协议守护关注）。**
 - **S5（命令层/前端收敛点）**：确认 `root_backup_payload_qr`/`root_recover_backup` 契约不变（载荷是 opaque string），前端无改动。前置：S2。
 - **S6（测试）**：命令层 `backup_payload_qr_roundtrip` 更新体积断言（<1000B，无 pk），新增新码旧读 fail、旧码新读兼容用例。前置：S2。

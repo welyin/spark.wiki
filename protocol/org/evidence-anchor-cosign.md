@@ -1,7 +1,7 @@
 # 阶段四F 存证锚定/导出实施 — 协议守护会签记录（验签材料内嵌偏差）
 
 > 会签日期：2026-09-02 ｜ 角色：协议守护
-> 会签对象：`sync-evidence`（已迁 code 仓库 docs/protocol/） §6–§10（本会前轮次所落规格）
+> 会签对象：`sync-evidence`（已迁 code 仓库 docs/protocol/foundation/） §6–§10（本会前轮次所落规格）
 > 的两处实施偏差：① 锚记录/exporter 内嵌验签材料（rootId+publicKey /
 > publicKey）入签名载荷；② §6「其余五字段」文字瑕疵（实列六个）
 > 依据文档：[evidence-anchoring-export](../../architecture/sync/evidence-anchoring-export)

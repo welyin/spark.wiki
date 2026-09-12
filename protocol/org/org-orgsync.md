@@ -19,7 +19,7 @@
 ### 20.1 总览
 
 三族信封，全部走 dm 直连——信封线形、root 身份签名、新鲜度窗口、按 from 限流
-均沿用 `p2p-dm`（已迁 code 仓库 docs/protocol/p2p/） dm 信封规则；`from`/`to` = 成员 rootId：
+均沿用 `p2p-dm`（已迁 code 仓库 docs/protocol/foundation/p2p/） dm 信封规则；`from`/`to` = 成员 rootId：
 
 | kind | 方向 | 用途 |
 | --- | --- | --- |
@@ -72,7 +72,7 @@
 
 | 内建集合 | merge | 键域（存量前缀，原样纳管） |
 | --- | --- | --- |
-| `org:structure@v1` | `whole` | `org:meta:{orgId}`（单记录组织结构）、`org:coll:{orgId}:`（§20.2.1 集合声明，F2-P1 并入）、`org:member:{orgId}:`（per-member 成员记录，阶段四A P1 并入，协议守护已会签——见 [org-member-split-cosign](org-member-split-cosign)）、`org:evi:anchor:{orgId}:`（存证节点锚记录，阶段四F 并入——已实施，线形见 `sync-evidence`（已迁 code 仓库 docs/protocol/） §6–§8）、`org:genesis:{orgId}` / `org:policy:{orgId}:` / `org:verifiers:{orgId}`（共同体 C0 协议先行并入——线形见 [community/org-genesis](../community/org-genesis) §2.1/§5 与 `community/credential`（已迁 code 仓库 docs/protocol/community/） §4）、`org:policydoc:{orgId}` / `org:disclosure:{orgId}:`（发布策略文档 / A15 名册开放声明，sigSet 合入校验后全员流动——线形见 `community/policy`（已迁 code 仓库 docs/protocol/community/） §2/§8）、`org:cleave:{orgId}:`（共同体退出留史，append-only） |
+| `org:structure@v1` | `whole` | `org:meta:{orgId}`（单记录组织结构）、`org:coll:{orgId}:`（§20.2.1 集合声明，F2-P1 并入）、`org:member:{orgId}:`（per-member 成员记录，阶段四A P1 并入，协议守护已会签——见 [org-member-split-cosign](org-member-split-cosign)）、`org:evi:anchor:{orgId}:`（存证节点锚记录，阶段四F 并入——已实施，线形见 `sync-evidence`（已迁 code 仓库 docs/protocol/foundation/） §6–§8）、`org:genesis:{orgId}` / `org:policy:{orgId}:` / `org:verifiers:{orgId}`（共同体 C0 协议先行并入——线形见 [community/org-genesis](../community/org-genesis) §2.1/§5 与 community/ §4）、`org:policydoc:{orgId}` / `org:disclosure:{orgId}:`（发布策略文档 / A15 名册开放声明，sigSet 合入校验后全员流动——线形见 community/ §2/§8）、`org:cleave:{orgId}:`（共同体退出留史，append-only） |
 | `org:contacts@v1` | `lww-record` | `ct:org:{orgId}:*`（组织通讯录） |
 | `org:invitations@v1` | `lww-record` | `org:invpub:{orgId}:{inviterRoot}:{inviteeRoot}`（管理面邀请投影，batch3 §2——双维度定键、值不含 inviteCode，真源是 personal 域 `org:inv:out:` 记录，同 batch 双写） |
 
@@ -118,7 +118,7 @@
 - **存证节点锚记录**（阶段四F，协议先行）：`org:evi:anchor:{orgId}:{nodeId}`
   逐节点一条 LWW 自覆盖记录（ts/vv 裁决，每节点只写自己的键），并入
   org:structure@v1 全员流动；记录线形、签名载荷与分叉检测语义见
-  `sync-evidence`（已迁 code 仓库 docs/protocol/） §6–§8。同步面不验签（密码学校验在
+  `sync-evidence`（已迁 code 仓库 docs/protocol/foundation/） §6–§8。同步面不验签（密码学校验在
   治理/导出/核验消费点执行）；本地删除路由与 `org:member:` 同型
   （双登 org 域 dlog[org:structure@v1] + 个人域 dlog，见上双面规则）；
   **实施注意**：`versioned.rs` 的 managed/is_org_key/org_scope_of 前缀
@@ -160,7 +160,7 @@
 - 完整字段清单：`name`/`version`/`space`/`scope`/`accounts`/`devices`/
   `confidentiality`/`merge`/`declaredBy`/`declaredAt`/`ts`（`declaredAt` 为
   代际新旧排序依据，`ts` 对齐声明时间）；可选追加字段 `readPolicy`
-  （共同体 C0 读授权门禁，协议先行尚无实现——线形见 `community/read-gate`（已迁 code 仓库 docs/protocol/community/） §2，
+  （共同体 C0 读授权门禁，协议先行尚无实现——线形见 community/ §2，
   代际内不可变纪律同本表）；
 
 - **代际内不可变更**：同 name 同 version 的声明创建后冻结；升级 = 同名新 version

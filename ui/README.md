@@ -44,6 +44,8 @@ UI 设计与开发的工作记录：界面方案、交互细节、组件拆分�
 ### 新 UI 落地
 
 - [新 UI 落地记录（阶段 0–3）](ui-new-ui-implementation.md)：四一级入口换血、手机端空间桌面、PC 窗口桌面（ark 蓝本）、事务一等入口与统一深链的实现事实与遗留项。
+- [新 UI 落地 TODO（todo.md）](todo.md)：四阶段任务拆解与验收纪律（从 code 仓库 docs/ui/ 移入，工作记录归 wiki）。
+- [走查问题台账（problem.md）](problem.md)：UI 走查发现的问题与待真机核验清单（从 code 仓库 docs/ui/ 移入）。
 
 ---
 

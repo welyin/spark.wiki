@@ -4,13 +4,14 @@
 > 本区保留：协议过程稿、known-issues、cosign 联签记录、待改写/待落地的篇目与历史协议档案。
 > 修改协议的流程不变：「先改规格与 golden vectors，再改实现」——只是规格本体改在 code 仓库 `docs/protocol/` 进行。
 
-## 已迁 code 仓库 docs/protocol/ 的篇目（26 篇）
+## 已迁 code 仓库 docs/protocol/ 的篇目（26 篇，按 product 分层组织）
 
-- 根级：`identity`、`sync-evidence`、`data-mgmt`
-- `p2p/`：`p2p-envelope`、`p2p-netstack`、`p2p-node-announce`、`p2p-peer-exchange`、`p2p-org-recovery`、`p2p-neighbors`、`p2p-dht`、`p2p-dm`、`p2p-app-messages`、`p2p-org-mail`、`personal-data-sync`
-- `org/`：`org-invite`、`org-address`、`org-node-card`、`org-recovery`
-- `community/`：`affair`、`affair-sync`、`affair-metadata`、`credential`、`read-gate`、`policy`
-- `plugin-dist/`：`plugin-dist`、`plugin-announce`
+- `foundation/`：`identity`、`sync-evidence`、`data-mgmt`
+- `foundation/p2p/`：`p2p-envelope`、`p2p-netstack`、`p2p-node-announce`、`p2p-peer-exchange`、`p2p-org-recovery`、`p2p-neighbors`、`p2p-dht`、`p2p-dm`、`p2p-app-messages`、`p2p-org-mail`、`personal-data-sync`
+- `community/`：`credential`、`read-gate`、`policy`
+- `community/org/`：`org-invite`、`org-address`、`org-node-card`、`org-recovery`
+- `affairs/`：`affair`、`affair-sync`、`affair-metadata`
+- `plugins/`：`plugin-dist`、`plugin-announce`
 
 ## 本区留存篇目
 

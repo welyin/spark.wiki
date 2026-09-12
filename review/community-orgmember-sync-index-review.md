@@ -8,8 +8,8 @@
 > M3 epoch 复用面）。
 > 规格：[org-genesis](../protocol/community/org-genesis)、
 > [org-signature](../protocol/community/org-signature)、
-> `affair-sync`（已迁 code 仓库 docs/protocol/community/）、
-> `affair-metadata`（已迁 code 仓库 docs/protocol/community/） ｜
+> `affair-sync`（已迁 code 仓库 docs/protocol/affairs/）、
+> `affair-metadata`（已迁 code 仓库 docs/protocol/affairs/） ｜
 > 设计：[community-affairs](../architecture/community-affairs) §4/§6/§9 ｜
 > 规范：`coding-standards`（已迁 code 仓库 docs/dev/）
 
