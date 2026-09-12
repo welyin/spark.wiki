@@ -4,7 +4,7 @@
 > 被评审改动：F8 批次（`code/` 工作区 F6 之后的新增部分）——
 > `update_record_atomic` 原子段原语 + org:meta 全写入口收敛 + 收侧 WARN 观测。
 > 设计依据：[org-meta-rmw-fix](../architecture/sync/org-meta-rmw-fix.md) ｜
-> 规范：[coding-standards](coding-standards.md) ｜ 前轮：
+> 规范：`coding-standards`（已迁 code 仓库 docs/dev/） ｜ 前轮：
 > [org-vv-fix-review](org-vv-fix-review.md)、[org-f123-review](org-f123-review.md)、
 > [org-f7-review](org-f7-review.md)、[org-f6-review](org-f6-review.md)
 

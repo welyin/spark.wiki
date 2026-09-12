@@ -1,6 +1,6 @@
 # Rust↔TS 双端互通实验（阶段②收官，PASS）
 
-> 本文档从 [testing.md](testing.md) 拆分出来，记录 Rust 与旧 TS 实现的双端互操作实验。
+> 本文档从 `testing.md`（已迁 code 仓库 docs/testing/） 拆分出来，记录 Rust 与旧 TS 实现的双端互操作实验。
 
 驱动：Rust 例程 `code/core/examples/lab_node.rs`（stdio JSON 行协议）对阵旧 TS `npm run p2p:lab -- interop`，全程真实 libp2p 协议栈（noise、gossipsub、identify），非 mock。四场景全过：
 

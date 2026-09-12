@@ -94,7 +94,7 @@ npm run package:example      # 2) 打包签名
 3. 落状态：`grantedPermissions = 基础权限 ∪ (声明 ∩ 高级权限)`，存 `<app_data_dir>/plugin-market-state.json`；
 4. 启动对账：本地 bundle 验签通过 → 已安装；否则源码目录标记 `bundled-dev-source`。
 
-仓库锚定与侧载安装同走此后半段（授权落状态），信任级别分别记为 `repo-anchored` / `sideloaded`（官方签名链为 `signed`）。端到端验证（file:// 真实产物 e2e，含 opt-in 命令）见 [测试体系](../../testing/testing)。
+仓库锚定与侧载安装同走此后半段（授权落状态），信任级别分别记为 `repo-anchored` / `sideloaded`（官方签名链为 `signed`）。端到端验证（file:// 真实产物 e2e，含 opt-in 命令）见 `测试体系`（已迁 code 仓库 docs/testing/）。
 
 ## 发版 checklist
 

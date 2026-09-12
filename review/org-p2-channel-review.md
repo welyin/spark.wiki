@@ -6,7 +6,7 @@
 > join 主通道迁移（orgsync 收敛等待）、claim 退役、org-member-removed
 > 通知、F4 legacy 挂点挪净、投影口径重审、org_ops 三文件拆分。
 > 设计依据：[org-member-split-and-legacy-retirement](../architecture/sync/org-member-split-and-legacy-retirement.md) §P2 ｜
-> 规范：[coding-standards](coding-standards.md)
+> 规范：`coding-standards`（已迁 code 仓库 docs/dev/）
 
 ## 1. 评审范围
 

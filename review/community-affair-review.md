@@ -9,7 +9,7 @@
 > `core/examples/gen_community_affair_vectors.rs` / `gen_community_ladder_vectors.rs`。
 > 规格对照：wiki/protocol/community/affair.md（含 §13 账龄与阶梯推导口径）与
 > affair-metadata.md；背景：总体方案 wiki/architecture/community-affairs.md §3/§6/§7。
-> 规范：[coding-standards](coding-standards.md) ｜ 评审方法：.codebuddy/agents/代码评审.md。
+> 规范：`coding-standards`（已迁 code 仓库 docs/dev/） ｜ 评审方法：.codebuddy/agents/代码评审.md。
 
 ## 1. 总体结论
 

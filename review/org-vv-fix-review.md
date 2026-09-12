@@ -3,7 +3,7 @@
 > 评审日期：2026-09-02 ｜ 评审角色：代码评审
 > 被评审改动：`code/` 下未提交改动（生产 5 文件 + 测试/规格 8 文件 + wiki 2 文件）
 > 设计依据：[org-vv-fix](../architecture/sync/org-vv-fix.md) ｜ 规范依据：
-> [coding-standards](coding-standards.md)
+> `coding-standards`（已迁 code 仓库 docs/dev/）
 
 ## 1. 评审范围
 

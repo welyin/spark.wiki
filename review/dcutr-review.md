@@ -4,7 +4,7 @@
 > 被评审改动：dcutr 电路升直连接入（libp2p feature + behaviour 挂载 +
 > 事件分支 + 止血注释口径 + 测试专用命令 + 两用例）。
 > 设计依据：[dcutr-hole-punch](../architecture/p2p/dcutr-hole-punch.md) ｜
-> 规范：[coding-standards](coding-standards.md) ｜ 前轮：
+> 规范：`coding-standards`（已迁 code 仓库 docs/dev/） ｜ 前轮：
 > [android-keepalive-review](android-keepalive-review.md) 等。
 
 ## 1. 评审范围

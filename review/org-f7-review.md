@@ -4,7 +4,7 @@
 > 被评审改动：F7 批次（`code/` 工作区 org-vv-fix / F1–F3 之后的新增部分）——
 > org:invites 退出 orgsync + 入站显式记账 + unlock 存量迁移。
 > 设计依据：[org-invite-scope-fix](../architecture/sync/org-invite-scope-fix.md) ｜
-> 规范：[coding-standards](coding-standards.md) ｜ 前轮：
+> 规范：`coding-standards`（已迁 code 仓库 docs/dev/） ｜ 前轮：
 > [org-vv-fix-review](org-vv-fix-review.md)、[org-f123-review](org-f123-review.md)
 
 ## 1. 评审范围

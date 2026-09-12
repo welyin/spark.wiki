@@ -10,7 +10,7 @@
 > [org-signature](../protocol/community/org-signature)、
 > [org-genesis](../protocol/community/org-genesis)（§2 orgId 双形态为主，§6
 > 决议效力声明归 C6/affair，本区域无对应物）、
-> `policy`（已迁 code 仓库 docs/protocol/community/）；规范：[coding-standards](coding-standards.md)
+> `policy`（已迁 code 仓库 docs/protocol/community/）；规范：`coding-standards`（已迁 code 仓库 docs/dev/）
 
 ## 1. 评审范围
 

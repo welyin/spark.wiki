@@ -2,7 +2,7 @@
 
 本指南已按主题拆分为独立文档，由 [插件体系 README](.) 统一索引：
 
-- [插件开发入门](plugin-development-guide) —— 开发环境、目录结构、manifest 清单、SDK 接口、同步策略、数据设计
+- `插件开发入门`（已迁 code 仓库 docs/dev/） —— 开发环境、目录结构、manifest 清单、SDK 接口、同步策略、数据设计
 - [插件运行时](plugin-runtime) —— iframe 沙箱、桥握手、调试熔断、应用会话与消息卡片
 - [插件发布与分发](plugin-release) —— 仓库锚定、广播索引、打包签名、GitHub Release、安装启停
 - [插件后台运行时](plugin-background) —— QuickJS 沙箱、后台 JS API、bot 消息路由
@@ -19,4 +19,4 @@
 8. 需要应用会话时声明 `message:app` 权限，`sendAppMessage` 必带 `summary`；
 9. 单测放 `plugins/<id>/tests/`（参考 `spark-example/tests/`），随 `cd code/app && npm run test:unit` 一起执行。
 
-> 详细说明见各子文档：入门见 [plugin-development-guide](plugin-development-guide)、运行时见 [plugin-runtime](plugin-runtime)、发布见 [plugin-release](plugin-release)、后台见 [plugin-background](plugin-background)。
+> 详细说明见各子文档：入门见 `plugin-development-guide`（已迁 code 仓库 docs/dev/）、运行时见 [plugin-runtime](plugin-runtime)、发布见 [plugin-release](plugin-release)、后台见 [plugin-background](plugin-background)。

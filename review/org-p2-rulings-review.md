@@ -4,7 +4,7 @@
 > 被评审改动：§10.1 stub pmeta.ts=0 + §10.2 对账触发收紧（`code/` 未提交
 > 增量；P2 主体以 [org-p2-channel-review](org-p2-channel-review.md) 为准）。
 > 裁决依据：[org-member-split-and-legacy-retirement](../architecture/sync/org-member-split-and-legacy-retirement.md) §10 ｜
-> 规范：[coding-standards](coding-standards.md)
+> 规范：`coding-standards`（已迁 code 仓库 docs/dev/）
 
 ## 1. 评审范围
 

@@ -4,7 +4,7 @@
 > 被评审改动：阶段三·功能补全批（`code/` 工作区最新未提交部分）——
 > F4 回执可靠性双层、org:invitations@v1 管理面集合、QuickJS data.online\*。
 > 设计依据：[org-followups-batch3](../architecture/sync/org-followups-batch3.md) ｜
-> 规范：[coding-standards](coding-standards.md) ｜ 前轮：
+> 规范：`coding-standards`（已迁 code 仓库 docs/dev/） ｜ 前轮：
 > [org-batch2b-review](org-batch2b-review.md) 等七轮。
 
 ## 1. 评审范围

@@ -68,10 +68,6 @@
 
 - [测试体系](testing)
 
-### 代码规范（代码评审）
-
-- [代码规范](coding-standards)
-
 ### 调试（调试排障）
 
 - [Android 真机调试](android_debug)

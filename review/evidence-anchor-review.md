@@ -5,7 +5,7 @@
 > 设计依据：[evidence-anchoring-export](../architecture/sync/evidence-anchoring-export.md) ｜
 > 字节级权威：`sync-evidence §6–§10`（已迁 code 仓库 docs/protocol/）（publicKey
 > 内嵌偏差已会签 org/evidence-anchor-cosign）｜ 规范：
-> [coding-standards](coding-standards.md)
+> `coding-standards`（已迁 code 仓库 docs/dev/）
 
 ## 1. 评审范围
 

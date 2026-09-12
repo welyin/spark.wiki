@@ -5,7 +5,7 @@
 > 纯逻辑 + 网关代收存储 + 直连两 op + 内核编排 + 向量与集成测试。
 > 设计依据：[org-gateway-mailbox](../architecture/p2p/org-gateway-mailbox.md) ｜
 > 字节级权威：`p2p-org-mail §21`（已迁 code 仓库 docs/protocol/p2p/） ｜
-> 规范：[coding-standards](coding-standards.md)
+> 规范：`coding-standards`（已迁 code 仓库 docs/dev/）
 
 ## 1. 评审范围
 

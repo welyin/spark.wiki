@@ -4,7 +4,7 @@
 > 被评审改动：阶段二·代码卫生批（`code/` 工作区最新未提交部分）——
 > 两个超限文件拆分、overview 记账切 orgsync 平面、wm/seen 键清理、
 > 两项普查结论。
-> 规范：[coding-standards](coding-standards.md) ｜ 前轮：
+> 规范：`coding-standards`（已迁 code 仓库 docs/dev/） ｜ 前轮：
 > [org-batch1-review](org-batch1-review.md) 等五轮。
 
 ## 1. 评审范围

@@ -12,15 +12,15 @@
 | 角色 | 目录 | 产出物 |
 |---|---|---|
 | 产品制作人 | [product/](product) | 开发计划、Agent 角色定义、插件创意设计、需求梳理、优先级与排期、验收标准 |
-| 系统架构师 | [architecture/](architecture) | 系统设计文档（整体架构、空间/插件/同步/寻址/DHT/组织/设备信任等）+ 插件开发指南 |
+| 系统架构师 | [architecture/](architecture) | 系统设计文档（整体架构、空间/插件/同步/寻址/DHT/组织/设备信任等；插件开发指南已迁 code 仓库 `docs/dev/`） |
 | UI 设计与开发 | [ui/](ui) | UI 设计定稿文档（导航栏、消息、通讯录、应用市场）+ 交互决策、组件拆分 |
 | 执行开发 | —（无独立区） | 改动落代码，交还报告随提交 |
-| 代码评审 | [review/](review) | 代码规范、评审记录、打回原因归档 |
-| 协议守护 | [protocol/](protocol) | 五份协议规格（字节级权威）+ 一致性核对记录、漂移登记 |
-| 测试工程师 | [testing/](testing) | 测试体系文档、测试覆盖清单、向量用例登记 |
+| 代码评审 | [review/](review) | 评审记录、打回原因归档（代码规范已迁 code 仓库 `docs/dev/`） |
+| 协议守护 | [protocol/](protocol) | 协议过程稿与历史档案（已定稿规格迁 code 仓库 `docs/protocol/`）+ 一致性核对记录、漂移登记 |
+| 测试工程师 | [testing/](testing) | 测试执行记录与验收报告（测试体系规范已迁 code 仓库 `docs/testing/`） |
 | 发布工程师 | [release/](release) | 发版记录、流程变更、密钥轮换登记 |
 | 调试/排障 | [troubleshooting/](troubleshooting) | Android 真机调试指南、疑难杂症案例库（现象/根因/修复） |
-| 安全评审 | [security/](security) | 发版前安全评审报告 |
+| 安全评审 | [security/](security) | 发版前安全评审报告（威胁模型/安全规范归 code 仓库 `docs/security/`） |
 
 > 执行开发不设独立工作区：它的产出是代码本身，交还报告随提交走，不需要
 > 单独归档目录。其余角色按需建子目录——空目录先建 `README.md` 占位说明用途。

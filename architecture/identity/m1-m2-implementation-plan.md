@@ -2,7 +2,7 @@
 
 > 状态：设计定稿（2026-08-11，决策点已拍板），实施中（kernel-dev / ui-dev 并行）。
 > 契约：[device-revocation-and-recovery-contracts](device-revocation-and-recovery-contracts) §2.1（新设备通知）、§2.2（设备撤销：授权集 + 断连）。不含 §2.3 密钥轮换。
-> 关联：[personal-data-sync](../sync/personal-data-sync)（pdsync 自设备管道）、[peer-rediscovery](../p2p/peer-rediscovery)（优先类目/重拨）、[device-trust-and-biometric](device-trust-and-biometric)、[android-notifications](../p2p/android-notifications)（系统通知薄壳）、[coding-standards](../../review/coding-standards)（分层与收敛点）。
+> 关联：[personal-data-sync](../sync/personal-data-sync)（pdsync 自设备管道）、[peer-rediscovery](../p2p/peer-rediscovery)（优先类目/重拨）、[device-trust-and-biometric](device-trust-and-biometric)、[android-notifications](../p2p/android-notifications)（系统通知薄壳）、`coding-standards`（已迁 code 仓库 docs/dev/）（分层与收敛点）。
 
 ## 1. 问题定义与范围
 

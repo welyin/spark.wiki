@@ -1,7 +1,7 @@
 # 共同体与公共事务：总体技术方案
 
 > 状态：设计定稿候选（技术可行性评估 + 总体方案）。对应产品文档：[共同体模型](../product/community-model)、[公共议题平台](../product/public-topics)（v2）。
-> 关联：[整体架构](architecture)、[组织与网络设计](identity/organization)、[组织数据同步](sync/org-data-sync)、[同步与存证](sync/sync-and-evidence)、[插件体系](plugins/plugin_system)、[自认证组织寻址](p2p/self-certifying-addressing)、[M3 epoch 轮换](identity/m3-epoch-rotation-plan)、[代码规范](../review/coding-standards)。
+> 关联：[整体架构](architecture)、[组织与网络设计](identity/organization)、[组织数据同步](sync/org-data-sync)、[同步与存证](sync/sync-and-evidence)、[插件体系](plugins/plugin_system)、[自认证组织寻址](p2p/self-certifying-addressing)、[M3 epoch 轮换](identity/m3-epoch-rotation-plan)、`代码规范`（已迁 code 仓库 docs/dev/）。
 > 本文只做设计判断与方案，不写实现代码；实施拆分见末节，交执行 Agent 按步推进。
 >
 > ⚠️ 决策变更（2026-09-10）：组织与共同体已合并为统一概念（成员分个人/组织两类，加入类型由创世策略声明；副本按全副本设备计数）。本篇涉及"叶组织/共同体域"二分的规则以 [docs/product/community/model.md](../code/docs/product/community/model.md) 修订为准，全量改写见架构任务 A53。

@@ -11,7 +11,7 @@
 > `affair-sync`（已迁 code 仓库 docs/protocol/community/）、
 > `affair-metadata`（已迁 code 仓库 docs/protocol/community/） ｜
 > 设计：[community-affairs](../architecture/community-affairs) §4/§6/§9 ｜
-> 规范：[coding-standards](coding-standards.md)
+> 规范：`coding-standards`（已迁 code 仓库 docs/dev/）
 
 ## 1. 评审范围
 

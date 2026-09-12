@@ -2,7 +2,7 @@
 
 > 状态：设计定稿（2026-08-12，架构师），决策点已拍板（2026-08-12 team-lead，§8），待派工实施。
 > 契约：[device-revocation-and-recovery-contracts](device-revocation-and-recovery-contracts) §1（生物识别解锁）、§3（延迟恢复通道）。
-> 关联：[device-trust-and-biometric](device-trust-and-biometric) §2（安全模型依据）、[m1-m2-implementation-plan](m1-m2-implementation-plan)（M1/M2 已落地，本文大量复用其先例）、[coding-standards](../../review/coding-standards)（分层与收敛点）。
+> 关联：[device-trust-and-biometric](device-trust-and-biometric) §2（安全模型依据）、[m1-m2-implementation-plan](m1-m2-implementation-plan)（M1/M2 已落地，本文大量复用其先例）、`coding-standards`（已迁 code 仓库 docs/dev/）（分层与收敛点）。
 
 ## 1. 问题定义与范围
 

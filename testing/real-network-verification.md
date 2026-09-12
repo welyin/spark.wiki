@@ -1,13 +1,6 @@
 # 真实网络验证（试点前一次即可）
 
-> 本文档从 [testing.md](testing.md) 拆分出来，独立覆盖真实网络环境验证。
-
-以下能力无法在 localhost 验证，试点前用 2~3 台真机 + 手机热点/VPS 做一次：
-
-- UPnP 端口映射（真实家用路由器）；
-- DCUtR 打洞（两个 NAT 后节点，手机热点 + 家庭宽带即可）；
-- AutoNAT 公网可达性确认（一台 VPS 常驻节点）；
-- IPv6 GUA 可达（手机热点通常直接给真前缀）。
+> 本清单已迁 code 仓库 docs/testing/real-network-checklist.md，本文留存 2026-08 真机实测记录（档案）。
 
 ## 实测记录
 

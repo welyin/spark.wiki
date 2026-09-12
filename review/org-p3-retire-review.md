@@ -5,7 +5,7 @@
 > PushOrg 语义改即时 hello、能力探测拆除、wipe 账号级传播、dm 限流豁免
 > 修正、测试换骨。
 > 设计依据：[org-member-split-and-legacy-retirement](../architecture/sync/org-member-split-and-legacy-retirement.md) §P3+§11 ｜
-> 规范：[coding-standards](coding-standards.md) ｜ 前轮：
+> 规范：`coding-standards`（已迁 code 仓库 docs/dev/） ｜ 前轮：
 > [org-p2-rulings-review](org-p2-rulings-review.md) 等。
 
 ## 1. 评审范围

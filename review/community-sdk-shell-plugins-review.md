@@ -16,7 +16,7 @@
 > @spark/plugin-sdk、壳层不 import 插件模块）；规格：
 > [community 协议区](../protocol/community/README)（affair / credential /
 > policy / read-gate / org-genesis / org-signature / affair-sync）。
-> 规范：[coding-standards](coding-standards.md) ｜ 前轮：
+> 规范：`coding-standards`（已迁 code 仓库 docs/dev/） ｜ 前轮：
 > [community-affair-review](community-affair-review.md)（C1/C6 内核容器）、
 > [community-credential-policy-review](community-credential-policy-review.md)
 >（C2/C5/C9 内核门面）——本区域为同变更集的壳层/插件侧续审。

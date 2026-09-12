@@ -1,22 +1,22 @@
 # 安全评审工作区
 
-> 归属角色：**安全评审**。本区文档类型为发版前安全评审报告、威胁面分析、已知风险登记。
-> 不归属本区：代码规范（→ `review/`）、功能设计（→ `architecture/`）、协议规格（→ `protocol/`）。
+> 归属角色：**安全评审**。本区文档类型为发版前安全评审报告、已知风险登记（评审报告与风险登记等记录类）。
+> 威胁模型与安全规范归 code 仓库 `docs/security/`（权威）；本区不再收威胁面分析本体。
+> 不归属本区：代码规范（→ code 仓库 `docs/dev/`）、功能设计（→ `architecture/`）、协议规格（→ code 仓库 `docs/protocol/`）。
 > 判定依据见 [文档归属标准](document-ownership)。
 
 ---
 
 ## 一、文档类型
 
-本分区按角色职责收三类文档：
+本分区按角色职责收两类文档：
 
 | 类型 | 说明 | 何时产出 |
 |---|---|---|
 | **发版前安全评审报告** | 按版本建档，覆盖威胁面（插件沙箱/身份密钥/消息同步/链接预览 SSRF/市场更新），输出风险分级与发版结论 | 每次发版前 |
-| **威胁面分析** | 对新增能力或架构变更的专项威胁建模，描述攻击面、信任边界、关键守卫 | 新能力落地时 |
 | **已知风险登记** | 集中登记已知残余风险（如链接预览不防 DNS rebinding），跟踪处置计划与期限 | 持续更新 |
 
-> 规范类与记录类的边界：安全评审报告是**记录类**（记录了这次发版的安全状态）；威胁面分析是**分析类**（介于规范与记录之间，以分析结论为主）。按 [文档归属标准 § 规则 4](document-ownership#规则-4规范-vs-记录)，记录类归执行者。
+> 规范类与记录类的边界：安全评审报告是**记录类**（记录了这次发版的安全状态）。威胁面分析/威胁模型为**规范与分析类**，归 code 仓库 `docs/security/`（已迁先例：`password-unify-auto-trigger`）。按 [文档归属标准 § 规则 4](document-ownership#规则-4规范-vs-记录)，记录类归执行者。
 
 ---
 
@@ -27,8 +27,8 @@
 ### 当前已有
 
 - README.md —— 本页（分区入口与索引）
-- [password-unify-auto-trigger](password-unify-auto-trigger) —— 自动密码统一
-  触发的威胁面分析（2026-08-31，待评审；背景：recover_mnemonic/逃逸舱场景
+- `password-unify-auto-trigger`（威胁模型已迁 code 仓库 `docs/security/`）—— 自动密码统一
+  触发的威胁面分析（2026-08-31；背景：recover_mnemonic/逃逸舱场景
   的 D′ 门控常闭致加密兜底退化，方案 a 前置安全评审）
 
 ### 后续需要补充
@@ -36,18 +36,14 @@
 | 文档 | 类型 | 说明 |
 |---|---|---|
 | `reports/vX.Y.Z.md` | 发版前安全评审报告 | 每个正式发版对应一篇，按模板输出风险分级与结论 |
-| `threat-model/plugin-sandbox.md` | 威胁面分析 | 插件沙箱与权限桥的威胁面专项分析 |
-| `threat-model/identity-keys.md` | 威胁面分析 | 身份与密钥体系的威胁面（助记词加密、生物识别边界、签名私钥隔离） |
-| `threat-model/message-sync.md` | 威胁面分析 | 消息与同步的威胁面（dm 验签、时间窗防重放、pdsync 白名单） |
-| `threat-model/link-preview-ssrf.md` | 威胁面分析 | 链接预览 SSRF 攻击面（scheme/IP 守卫、重定向逐跳、DNS rebinding 残余） |
-| `threat-model/market-updates.md` | 威胁面分析 | 市场与更新的威胁面（插件 Ed25519 验签、仓库锁定、minisign 验签） |
+| `threat-model/*`（归 code 仓库 `docs/security/`） | 威胁模型 | 插件沙箱、身份密钥、消息同步、链接预览 SSRF、市场更新等威胁面专项，落在 code 仓库 `docs/security/` |
 | `known-risks.md` | 已知风险登记 | 集中登记所有已知残余风险及处置状态 |
 
 ### 组织说明
 
 - 当前只有 1 篇文档（本 README），按 [文档归属标准 § 六](document-ownership#六分区内文档组织) 不需要建子目录，保持平铺即可。
 - 当发版报告累积到 **5 篇及以上**时，建 `reports/` 子目录归类，并在其下放 `reports/README.md` 索引。
-- 威胁面分析按 `threat-model/` 子目录提前预留，第一篇落进去时就建。
+- 威胁模型文档归 code 仓库 `docs/security/`，不在本区建 `threat-model/`。
 
 ---
 
@@ -88,6 +84,6 @@
 ## 四、相关资源
 
 - 安全评审提示词：`.codebuddy/agents/安全评审.md`
-- 代码规范（权威副本）：[coding-standards](../review/coding-standards)
+- 代码规范（权威副本）：`coding-standards`（已迁 code 仓库 docs/dev/）
 - 文档归属标准：[document-ownership](document-ownership)
 - 文档粒度标准：[document-ownership 第五节](document-ownership#五文档粒度标准)

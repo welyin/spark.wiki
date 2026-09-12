@@ -4,7 +4,7 @@
 > 被评审改动：阶段二补漏批（`code/` 工作区最新未提交部分）——overview
 > K 口径细分 + friend 两点补记账。
 > 裁决依据：[org-followups-batch2](../architecture/sync/org-followups-batch2.md) ｜
-> 规范：[coding-standards](coding-standards.md) ｜ 前轮：
+> 规范：`coding-standards`（已迁 code 仓库 docs/dev/） ｜ 前轮：
 > [org-batch2-review](org-batch2-review.md) 等六轮。
 
 ## 1. 评审范围

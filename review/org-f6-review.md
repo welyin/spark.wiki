@@ -5,7 +5,7 @@
 > 注入合并 + tick 四阶段超时预算 + p2p api 裸 await 超时硬化 + org-pull
 > 黑洞故障注入。
 > 设计依据：[org-sync-stall-fix](../architecture/sync/org-sync-stall-fix.md) ｜
-> 规范：[coding-standards](coding-standards.md) ｜ 前轮：
+> 规范：`coding-standards`（已迁 code 仓库 docs/dev/） ｜ 前轮：
 > [org-vv-fix-review](org-vv-fix-review.md)、[org-f123-review](org-f123-review.md)、
 > [org-f7-review](org-f7-review.md)
 

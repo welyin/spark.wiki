@@ -5,7 +5,7 @@
 > 防护、acl 验签读最新成员表、F7 迁移墓碑化、orgkey/acl golden vectors、
 > reconcile 预算检查、P2pError::Timeout、10 文件 rustfmt。
 > 裁决依据：[org-followups-batch1](../architecture/sync/org-followups-batch1.md) ｜
-> 规范：[coding-standards](coding-standards.md) ｜ 前轮：
+> 规范：`coding-standards`（已迁 code 仓库 docs/dev/） ｜ 前轮：
 > [org-f8-review](org-f8-review.md) 等四轮。
 
 ## 1. 评审范围

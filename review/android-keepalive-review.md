@@ -4,7 +4,7 @@
 > 被评审改动：Android 前台服务 + 系统通知 + 原生网络回调（Kotlin/JNI/
 > Rust 命令层/前端 TS 四层）。
 > 设计依据：[android-notifications](../architecture/p2p/android-notifications.md) ｜
-> 规范：[coding-standards](coding-standards.md)（Rust §三 / TS §四 分语言适用）｜
+> 规范：`coding-standards`（已迁 code 仓库 docs/dev/）（Rust §三 / TS §四 分语言适用）｜
 > 前轮：[sqlite-backend-review](sqlite-backend-review.md) 等。
 
 ## 1. 评审范围

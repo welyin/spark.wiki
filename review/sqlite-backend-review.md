@@ -6,7 +6,7 @@
 > 测试。
 > 设计依据：[sqlite-backend](../architecture/sqlite-backend.md)（含实施偏差
 > 注记：rusqlite → libsqlite3-sys 直封装）｜ 规范：
-> [coding-standards](coding-standards.md) ｜ 前轮：
+> `coding-standards`（已迁 code 仓库 docs/dev/） ｜ 前轮：
 > [org-p3-retire-review](org-p3-retire-review.md) 等。
 
 ## 1. 评审范围

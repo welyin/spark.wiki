@@ -4,7 +4,7 @@
 > 被评审改动：P1-a 双写 + P1-b 读切装配视图（`code/` 工作区最新未提交
 > 部分；前轮批次已入库）。
 > 设计依据：[org-member-split-and-legacy-retirement](../architecture/sync/org-member-split-and-legacy-retirement.md) ｜
-> 规范：[coding-standards](coding-standards.md) ｜ 前轮：
+> 规范：`coding-standards`（已迁 code 仓库 docs/dev/） ｜ 前轮：
 > [org-batch3-review](org-batch3-review.md) 等八轮。
 
 ## 1. 评审范围

@@ -2,7 +2,7 @@
 
 > 状态：设计定稿（2026-08-12 决策点拍板；2026-08-13 §5.10 补定方案 X；**2026-08-14 定稿方案 Y（主从收敛）取代方案 X 为最终收敛方案**——方案 X 的 `rotated_by` 收敛在真机「两端各自 `rotate(Init)` 且 epoch:state 未互灌前各自提前短路、都不采用对方密钥」而永不收敛，改用主从：单主导设备 init，恢复加入方被动获取。零 wire 变更（恢复标记为本地键）。方案 X 的代码改动按其形态回退/保留，见 §5.11.6）。
 > 契约：[device-revocation-and-recovery-contracts](device-revocation-and-recovery-contracts) §2.3（选择性密钥轮换）。
-> 关联：[m1-m2-implementation-plan](m1-m2-implementation-plan)（M2 授权集+断连，本文机制的前置）、[spaces-and-plugins §6.4](../plugins/spaces-and-plugins)（敏感度分类定稿来源）、[personal-data-sync](../sync/personal-data-sync)（pdsync 反熵管道）、[device-trust-and-biometric](device-trust-and-biometric)、org-orgsync §20.6（orgkey-deliver/crypto_box 机械层先例）、[coding-standards](../../review/coding-standards)。
+> 关联：[m1-m2-implementation-plan](m1-m2-implementation-plan)（M2 授权集+断连，本文机制的前置）、[spaces-and-plugins §6.4](../plugins/spaces-and-plugins)（敏感度分类定稿来源）、[personal-data-sync](../sync/personal-data-sync)（pdsync 反熵管道）、[device-trust-and-biometric](device-trust-and-biometric)、org-orgsync §20.6（orgkey-deliver/crypto_box 机械层先例）、`coding-standards`（已迁 code 仓库 docs/dev/）。
 
 ## 1. 问题定义与范围
 

@@ -6,7 +6,7 @@
 > F3 残余两项裁决（§7.1 收端暂存 / §7.2 pending 键迁出）。
 > 设计依据：[org-meta-lww-fix](../architecture/sync/org-meta-lww-fix.md)、
 > [org-acl-genesis-fix](../architecture/sync/org-acl-genesis-fix.md) ｜
-> 规范：[coding-standards](coding-standards.md) ｜ 前轮：[org-vv-fix-review](org-vv-fix-review.md)
+> 规范：`coding-standards`（已迁 code 仓库 docs/dev/） ｜ 前轮：[org-vv-fix-review](org-vv-fix-review.md)
 
 ## 1. 评审范围
 
