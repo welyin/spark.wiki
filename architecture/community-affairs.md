@@ -167,9 +167,10 @@ C9 已落地的最小命令层（内核 affair/credential/policy 门面薄壳 + 
 
 | 模块 | 接口面（已落地） | 权限 |
 | --- | --- | --- |
-| `sdk.affairs` | 关注/取关/列出已关注/提交操作/读日志/读决议/阶梯账龄状态 | `affairs:write`（关注/取关/提交操作，高级）、`affairs:read`（只读，高级） |
+| `sdk.affairs` | 关注/取关/列出已关注/提交操作/读日志/读决议/阶梯账龄状态；2026-09-07 增 5 个内核门面：`readRules(affairId)`（规则文档版本链：现行版本 + 未生效条目归宿）/`snapshotPayload(affairId, asOf?)`（§9 投票前阶梯快照 payload 生产助手，asOf 缺省 = 当前最大 opHash，未知/未锚定 fail-closed）/`readExec(affairId)`（执行型事务八态状态机读出口）/`orgEffects(orgId, affairId)`（决议组织效力钩子：逐声明 × 逐有效决议求值，产出待应用事件并标注回执状态，只产事件不做名册/策略应用）/`applyOrgEffects(orgId, affairId)`（消费编排：对判为 Apply 的事件写 `org:effectrcpt:` 回执并逐条存证，幂等；名册/策略实际变更不在内核，调用方须先完成内容应用再写回执） | `affairs:write`（关注/取关/提交操作/applyOrgEffects，高级）、`affairs:read`（只读，高级） |
 | `sdk.credentials` | 读持有凭证/呈现 holderProof（域身份签名，插件不自报）/查询验证人；**无签发接口**（签发走验证插件的人机流程） | `credentials:read`（高级） |
 | `sdk.policy` | 读本地策略草稿/提交草稿（结构+引擎校验 + §5 静态分析 findings） | `policy:write`（高级）、`policy:read`（高级） |
+| `sdk.content` | 内容面 blob 模块（内容寻址 cid = SHA-256 hex + Kad provider「持有即做种」）：`saveBlob`（base64 入、幂等、保存即声明 provider）/`readBlob`（仅本地，不触发网络）/`fetchBlob`（本地未命中经 Kad 检索 provider 后 `/spark/blob-fetch/1.0.0` 直连拉回，接收侧 CID 哈希校验）/`listBlobs`/`pinRoot`/`unpinRoot`（GC 根标记）/`gcSweep`（无根 blob 两段式回收，回收即停止做种）；仅 iframe 桥模式可用 | `storage:read`（readBlob/fetchBlob/listBlobs）、`storage:write`（saveBlob/pinRoot/unpinRoot/gcSweep） |
 | 既有模块 | docs/identity/evidence/p2p/runtime/messages 不变；`sdk.identity.sign` 承担一切签名（含组织签名集合的个人签名分量） | 现状 |
 
 > 权限名以本表为准（`affairs:*`/`credentials:read`/`policy:*`）；五个读/写位均为高级
