@@ -24,7 +24,6 @@
 | A30 | policy 求值器重排：`eval_disclosure` / `eval_gate` + 三接线点（保存静态分析 / 服务装配 / 城门验证）。2026-10-07 核实：eval_disclosure 已在（policy/disclosure.rs:159），eval_gate 无，三接线点未齐 | P#14 配套 | `plugins/interpretation.md`（code 仓库 docs/architecture/plugins/interpretation.md） §4.2–4.3 | A15 | 三 |
 | A31 | 插件间契约层：manifest provides/consumes 解析 + RPC 中介路由 + 版本协商降级。2026-10-07 核实：未启动——packages/plugin-sdk（src/bridge: client/host/protocol）、壳层 app/src/plugin（bridge-dispatcher 等）、各插件 manifest 均无 provides/consumes 踪迹。**2026-10-09 拍板：不阻塞阶段⑥验收，自举插件 MVP 降级口径先行** | P#9 | `plugins/plugin-types.md`（code 仓库 docs/architecture/plugins/plugin-types.md） §4.1 | 无 | 三·自举优先 |
 | A32 | 契约发布物 schema（snapshotV 线形）+ 求值器三验证（签名/哈希/时点）+ 监督驾驶舱首场景。2026-10-07 核实：snapshotV 线形无（evidence/export.rs 是导出包另一物），未启动。**2026-10-09 拍板：不阻塞阶段⑥验收，自举插件 MVP 降级口径先行** | P#23、#9 | 同上 §4.2–4.3 | A31（与 A23 弱相关：同触 rules 求值器） | 三 |
-| A33 | `spark-plugin-cli` 双产物构建 + manifest kind/dependencies + SBOM + 依赖哈希锁定。2026-10-07 核实：未启动——plugins/scripts/build-plugin-package.mjs 仅产出 .spkg 市场包+更新清单+签名（可作底座），无 CLI 双产物/SBOM/依赖锁定；spark-chat/manifest.json 无 kind/dependencies 字段。**2026-10-09 拍板：libraries 字段口径已拍板（档二-3：manifest 增 `libraries: [{ repo, commit, hash }]` 仓库哈希锚定 + 安装时 SBOM 渲染）** | P#25 | `plugins/runtime-and-trust.md`（code 仓库 docs/architecture/plugins/runtime-and-trust.md） §4.1 | 无 | 三·自举优先 |
 | A34 | 市场界面迁为默认内置插件（前置：market 12 命令等语义移植为 `sdk.market` 桥模块 + 权限位）+ blob API 插件命名空间隔离。2026-10-07 核实：945a525 落地的是市场外壳能力（sideload/Launchpad/拖拽导入等），市场界面仍内置 app/src/components/apps/（AppMarketPanel.vue、SpaceMarketView.vue 等），plugin-sdk 无 sdk.market，plugins/ 无市场插件——迁移未启动 | P#17、product runtime-and-trust 能力最小化节 | 同上 §4.2–4.3 | A18、A1 | 三·自举优先 |
 | A35 | 经济内核 `core/src/economy/`：fixed + types → issuance（策略触发 + 分流 + 形式合规校验）。2026-10-07 核实：core/src/ 无 economy/，未启动 | P#8 | `economy/credits.md`（code 仓库 docs/architecture/economy/credits.md） §4.1–4.2、§4.5 | A21（evi:resolution 授权锚，已落地）、A23（公示延迟校验） | 四（暂缓——2026-10-07 决策：经济内核推迟，自举插件先行） |
 | A36 | redemption 兑付单状态机 + supply 供给声明 + reserve 不可分割储备 + 生命周期（红冲/时效/退社/排队） | P#8 | 同上 §4.3–4.4 | A35 | 四（暂缓——2026-10-07 决策：经济内核推迟，自举插件先行） |
@@ -34,8 +33,7 @@
 | A40 | 经营账插件（模板层候选：法币收支留痕、分账、分配决议走事务） | product/economy/fiat-compliance §四 | `economy/fiat-compliance.md`（code 仓库 docs/architecture/economy/fiat-compliance.md） §4.2 | A31（契约层） | 五 |
 | A42 | 组织管理、文件两界面插件化（P#17 五界面中剩余两项；聊天/通讯录=A19 已插件化：plugins/spark-chat、spark-contacts；市场=A34 已登记）。2026-10-07 核实：组织管理界面仍内置 app/src/components/org/（OrgSettingsPanel.vue 等 11 组件），文件无独立界面（仅聊天文件消息 MessageBubble），两项均未插件化 | P#17 | `community/communication.md`（code 仓库 docs/architecture/community/communication.md） §4.2 同模式 | A18 | 三·自举优先 |
 | A43 | 组织域内容处置操作（#22②：本域折叠/移除 + 公示延迟 + 存证留痕 + 申诉复核） | P#22② | `affairs/public-topics.md`（code 仓库 docs/architecture/affairs/public-topics.md） §4.5 | A23（公示延迟适用范围） | 三 |
-| A54 | sdk.affairs 门面补齐：先核实 create 是否被「提交操作（创世操作）」覆盖，缺则内核补 create（affair-wire 线形已在）+ onChange 订阅；publicProfile 缺则不补（成员页降级口径已拍板） | decisions 档二-1（wiki/product/bootstrap-plugins/decisions.md） | plugin-sdk（packages/plugin-sdk src/bridge）、`core/src/affair/`（affair-wire） | 无 | 三·自举优先 |
-| A55 | 公开发布声明位：sdk.affairs.create 增公开发布参数（或独立 publish 接口），复用 C10 indexer_publish_meta 通路；community-affairs §8 已定参数化扩展口径 | decisions 档二-2 | `wiki/architecture/community-affairs.md` §8、`core/src/index/`（indexer_publish_meta，C10 已落地） | A54 | 三·自举优先 |
+| A55 | 公开发布声明位：sdk.affairs.create 增公开发布参数（或独立 publish 接口），复用 C10 indexer_publish_meta 通路；community-affairs §8 已定参数化扩展口径；**A54 已核实 create 全链路落地（client.ts:639-655），本项仅需在 create 上增公开声明位** | decisions 档二-2 | `wiki/architecture/community-affairs.md` §8、`core/src/index/`（indexer_publish_meta，C10 已落地） | A54 | 三·自举优先 |
 | A56 | background 视图类型线形合法化：manifest 视图类型 app/message-card 之外增 background（QuickJS 后台运行时已有先例） | decisions 档二-4 | `plugins/runtime-and-trust.md`（code 仓库 docs/architecture/plugins/runtime-and-trust.md） | 无 | 三·自举优先 |
 | A57 | 桥握手 ctx 注入 appVersion/platform/壳版本（壳层小改；注入前 MVP 用户手填版本号） | decisions 档二-9 | 壳层插件宿主（`code/app/src-tauri`）、plugin-sdk bridge | 无 | 三·自举优先 |
 | A58 | 组织策略「预置插件清单」机制（组织管理/壳层；机制落地前 MVP 安装引导文案缓解，公告验收按「已装插件成员」口径） | decisions 档二-10 | 组织策略线形（`core/src/org/`）、组织管理应用/壳层 | 无 | 三（不标自举优先，MVP 有降级路径） |
@@ -106,3 +104,11 @@
 - **A31 / A32**：补注「2026-10-09 拍板：不阻塞阶段⑥验收，自举插件 MVP 降级口径先行」。
 - **A28**：补注「产品设计已拍板（git-repo.md v0.2），可立项实施」。
 - **A33**：补注「libraries 字段口径已拍板（档二-3）」。
+
+---
+
+## 2026-10-09 完成记录（A33 / A54）
+
+- **A54 移出**：核实结论——`sdk.affairs.create` 已全链路落地（`packages/plugin-sdk/src/bridge/client.ts:639-655` → 内核 `affair_ops.rs:397` 创世校验），onChange 等价物存在（AffairChanged 事件），无需内核补门面；实际补齐的是 AffairChanged 转发的 `affairs:read` 门控缺口（fail-closed，bridge-dispatcher + PluginIframeHost，测试 8/8）。文档回写：`code/docs/dev/plugin-development-guide.md` affairs 段、本 wiki `architecture/community-affairs.md` §7.2。评审 `wiki/review/A54-review.md`（通过），回归 `wiki/review/20261009-a54-a33-regression.md`（全绿）。commit `01b0636`。
+- **A33 移出**：`packages/spark-plugin-cli/` 交付——lock（vendor 树哈希锁定 + 回填 manifest）/ build 双产物（app 全量打进 + SBOM + 签名材料，悬空引用 fail-closed 校验；library 库包）/ manifest `kind`+`libraries` 线形校验；文档 `docs/protocol/plugins/plugin-dist.md`、`docs/architecture/plugins/runtime-and-trust.md` §4.1 同步。评审 `wiki/review/A33-review.md`（1 硬伤：样例未真打进依赖 + 零校验——已修复并补负例测试），回归同上全绿（CLI 22 测试 + fixtures 实测可复现）。commit `84a292e`。
+- **联动**：壳层对新 manifest 字段（kind/libraries）的安装期识别与依赖树渲染为后续集成项（随 A34 或插件群立项）；chat/contacts/minichat 插件 `npm test` 脚本路径 bug（`../app`→`../../app`）为既有问题，待顺修。
