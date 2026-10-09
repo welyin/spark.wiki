@@ -116,3 +116,10 @@
 
 1. **threshold 关闭条件不支持 payload.kind filter**：内核 `core/src/org/rules.rs` 约 L242 只读 base/ratio，无法表达「赞成票比例」语义；内核不复算 result，恶意提案者可伪造 result 字节（诚实客户端可识别）。
 2. **op-count 法定人数门槛不按操作者去重**：单投票者刷票可满足内核门槛（插件侧 tally 已按名册去重兜底）。
+
+---
+
+## 实施期补录（2026-10-09，主账号拍板）
+
+- **feedback 台账集合改 lww-record**：评审发现设计稿 §3.2（append-only）与 §3.3（可删除）在内核层面互斥（append-only 集合内核拒删）。拍板：台账改 lww-record——它只是个人侧指针（数据主权口径），真正的留痕在事务面子事务，append-only 对个人台账无审计价值。设计稿已同步 v0.3。
+- **forum 读侧加固**：评审发现的抢链缺口（authorRootId 变更即断链）与治理事件读侧管理员鉴权（非管理员事件留痕但不参与派生）已作为 MVP 内含实现，不另立项。

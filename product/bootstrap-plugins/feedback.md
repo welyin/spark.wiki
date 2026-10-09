@@ -1,6 +1,6 @@
 # 问题反馈插件 产品设计（自举）
 
-> 状态：草案 v0.2（2026-10-09 拍板后修订，待评审）
+> 状态：草案 v0.3（2026-10-09 拍板后修订 v0.2；实现评审修复：台账集合 append-only → lww-record，见 §3.2 口径说明）
 >
 > 本文是里程碑一（Spark 自举，阶段⑥）基础插件「问题反馈」的产品设计。机制依据：`code/docs/product/plugins/catalog.md`（自举清单行：对运行版本提交反馈、回流为开发事务）、`code/docs/product/roadmap.md` 第三节（阶段⑥验收第 5 条：运行反馈在 Spark 内提交并回流为开发事务）、`wiki/architecture/community-affairs.md`（事务容器与 SDK 分界）、`code/packages/plugin-sdk/src/affair-wire.ts`（创世记录与父子引用线形）、`code/docs/protocol/foundation/p2p/p2p-app-messages.md` §20（应用会话）、`wiki/architecture/plugins/plugin-interop.md`（插件间契约，设计草案未实现）、同目录 [project.md](project.md)（「项目」插件的子事务 schema 与其 §5.2 / §8⑤ 的回流降级口径）。本文为产品设计，不含实现代码；权威文档未覆盖的空白一律记入 §9 开放问题，不做编造。
 
@@ -51,7 +51,9 @@
 | 集合（逻辑名） | merge / 策略 | scope | 内容 |
 | --- | --- | --- | --- |
 | 反馈草稿 `feedback_drafts` | lww-record | local | 未提交的表单草稿（含未上传附件的本地引用），多设备不同步——草稿是设备现场 |
-| 反馈台账 `feedback_ledger` | append-only | sync（个人空间，自设备间） | `{ id, targetAffairId, childAffairId, type, title, submittedAt, lastSeenStatus }`——「我提交过什么」跨设备可见 |
+| 反馈台账 `feedback_ledger` | lww-record | sync（个人空间，自设备间） | `{ id, targetAffairId, childAffairId, type, title, submittedAt, lastSeenStatus }`——「我提交过什么」跨设备可见 |
+
+> 台账合并策略口径（v0.3 修订）：台账只是「我提交过什么」的个人侧指针，真正的留痕在事务面子事务（数据主权，§5.2）——append-only 对个人台账无审计价值，且内核 plugindata 拒绝 append-only 集合的删除/覆盖，会使「删除台账条目」不可实现；lww-record 删除即墓碑传播，与 §3.3 的删除语义（解除 pinRoot 走两段式回收）配套成立。
 | 偏好配置 | lww-record | sync（个人空间） | 默认目标议题 affairId、环境信息附带开关、附件默认开关（默认关） |
 
 ### 3.3 附件（内容面）
