@@ -4,7 +4,8 @@
 > 备服务器配置」口径已被 [relay-strategy](relay-strategy.md)（2026-09-01 设
 > 计定稿）取代——relay 是**公网 spark 节点的自然属性 + 全网共享池**（AutoNAT
 > 自动当选、`spark:relay` DHT 发现、零配置、内核全栈、与插件零关系）。本文
-> 仅作历史沿革保留，产品与设计口径一律以 relay-strategy.md 为准。
+> 仅作历史沿革保留，产品与设计口径一律以 relay-strategy.md 为准；
+> 产品权威定义见 code 仓库 `docs/product/foundation/network.md` 中继节。
 > （注意区分：[notify-relay](notify-relay.md) 是第三方 IM 提醒插件，仍有效。）
 
 > 插件创意：解决「跨运营商 / NAT 后 P2P 直连不可达」的保底连通。用户自备一台**公网可达的服务器**跑 Spark，作为中继节点，让自己的多设备（或与好友）在直连失败时经它转发。这是完全去中心化定位下的中继方案——**内核不内置、不绑定任何中继节点**，中继以插件形态由用户自选自建。

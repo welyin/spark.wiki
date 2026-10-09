@@ -11,28 +11,69 @@
 | A51 | 副本健康度按全副本设备计数：全副本设备集合 = 成员资格 ∩ 设备全副本声明 ∩ 在线证据；health.rs/presence.rs 计数输入换集合，K 不足提示按设备口径；域密钥随资格下发机制重建（orgkey 族，C7 退役后） | P#27 | `community/membership.md`（code 仓库 docs/architecture/community/membership.md） §七 | A50 弱相关（成员资格判定复用名册口径） | 三 |
 | A52 | 创世策略 `acceptedMemberTypes` 字段线形与默认模板（叶=仅个人、共同体=仅组织，缺失按 domainType 推断）＋创建/设置 UI（CreateOrgDialog 二选一改为成员类型组合，非默认组合版本门控提示） | P#28 | `community/model.md`（code 仓库 docs/architecture/community/model.md） §7.4 | A50 | 三 |
 | A53 | wiki 协议规格全量改写：org-join / org-invite / org-record / org-orgsync / community 各篇按合并模型修订（二分假设清单见 model §7.3） | 架构师差距分析（community/model §7.2–7.3） | `community/model.md`（code 仓库 docs/architecture/community/model.md） §七 | A50–A52 设计冻结 | 三 |
-| A49 | 副本健康度体验增强：presence 变化实时推送（现打开设置页才拉取）+ 配对/迁移流程 onboarding 副本数告知（A3 遗留） | 架构师差距分析（personal-data §4.5） | `foundation/personal-data.md`（code 仓库 docs/architecture/foundation/personal-data.md） §4.5 | 无（A3 已完成） | 三 |
-| A46 | dlogAck 收敛：hello 未携带 dlogAck，未全员确认的墓碑每轮 hello Equal 分支重推一轮——评估收敛方案（hello 携带 dlogAck 水位或重推节流） | 架构师差距分析（A1 边界外发现，personal-data-sync dlog 节） | `foundation/personal-data.md`（code 仓库 docs/architecture/foundation/personal-data.md） §二 | 无 | 三 |
-| A48 | leaf 空域显式判定与提示（A13 遗留：现靠「无成员即无 admin」自然封死，如需显式空域提示位） | 架构师差距分析（model §三） | `community/model.md`（code 仓库 docs/architecture/community/model.md） §4.3 | 无（A13 已完成） | 三 |
-| A21 | `evi:resolution` 存证条目（生效判定路径各节点确定性自写：先写条目后锚）+ 效力相关组织反查 | P#7 | `affairs/affair-model.md`（code 仓库 docs/architecture/affairs/affair-model.md） §4.1 | 无（锚定 API 已有，affair 侧触发为新增接线） | 三 |
-| A22 | 事务 `retention` 保留策略字段（followers / org-pinned，公示延迟约束） | P#7 | 同上 §4.2 | A21 | 三 |
-| A23 | rules.rs 校验改写：删 m<2 拒绝 + delayMs>0 全机制强制；vote/multisig 补公示窗字段；存量规则 grandfathered（UI 提示补窗）；exec 核查三形态与规则声明对齐核验 | P#20 | `affairs/governance.md`（code 仓库 docs/architecture/affairs/governance.md） §4.1、`affairs/affair-model.md`（code 仓库 docs/architecture/affairs/affair-model.md） §4.3 | 无 | 三 |
-| A24 | `org:policy:` 策略修订链生产方接线（ruleChange 联动 policyHash） | P#20 配套 | 同上 §4.2 / §五 | A23 | 三 |
-| A25 | 门限签名选型评估（可识别门限 vs 多签聚合位图；先答"如何逐分量识别签名者"）→ sigSetV=2 设计 | P#21 | 同上 §4.3 | 无（signingPolicy 面，与 A23 弱相关） | 四（独立排期） |
-| A26 | 策略配置 UI 中心化密钥保管提示（m=1 / 分片集中 ≤2 人检测） | P#19 | 同上 §4.4 | A23 | 三 |
-| A27 | org-card 扩展字段线形（名片插件）+ 发布通路（spark-affair-meta 发布侧）+ indexer 前端设置界面 + 启用态持久化（intake 与 Tauri 命令已于 186f7a2 落地） | C11 剩余、零调用清单（09-08 部分已消） | `affairs/public-topics.md`（code 仓库 docs/architecture/affairs/public-topics.md） §4.1–4.2 | 无 | 三 |
-| A28 | Git 工作流落地：只读镜像分发 + PR 子事务（bundle/patch blob）+ 维护者合并 + git CLI 工具链；wiki 旧传输层标作废 | P#24 | 同上 §4.3 | A1（blob 层） | 三 |
-| A29 | indexer 索引侧过滤规则（运营者本地配置，不入协议） | P#22③ | 同上 §4.4 | A27 | 三 |
-| A30 | policy 求值器重排：`eval_disclosure` / `eval_gate` + 三接线点（保存静态分析 / 服务装配 / 城门验证） | P#14 配套 | `plugins/interpretation.md`（code 仓库 docs/architecture/plugins/interpretation.md） §4.2–4.3 | A15 | 三 |
-| A31 | 插件间契约层：manifest provides/consumes 解析 + RPC 中介路由 + 版本协商降级 | P#9 | `plugins/plugin-types.md`（code 仓库 docs/architecture/plugins/plugin-types.md） §4.1 | 无 | 三 |
-| A32 | 契约发布物 schema（snapshotV 线形）+ 求值器三验证（签名/哈希/时点）+ 监督驾驶舱首场景 | P#23、#9 | 同上 §4.2–4.3 | A31（与 A23 弱相关：同触 rules 求值器） | 三 |
-| A33 | `spark-plugin-cli` 双产物构建 + manifest kind/dependencies + SBOM + 依赖哈希锁定 | P#25 | `plugins/runtime-and-trust.md`（code 仓库 docs/architecture/plugins/runtime-and-trust.md） §4.1 | 无 | 三 |
-| A34 | 市场界面迁为默认内置插件（前置：market 12 命令等语义移植为 `sdk.market` 桥模块 + 权限位）+ blob API 插件命名空间隔离 | P#17、product runtime-and-trust 能力最小化节 | 同上 §4.2–4.3 | A18、A1 | 三 |
-| A35 | 经济内核 `core/src/economy/`：fixed + types → issuance（策略触发 + 分流 + 形式合规校验） | P#8 | `economy/credits.md`（code 仓库 docs/architecture/economy/credits.md） §4.1–4.2、§4.5 | A21（evi:resolution 授权锚）、A23（公示延迟校验） | 四（里程碑一前置） |
-| A36 | redemption 兑付单状态机 + supply 供给声明 + reserve 不可分割储备 + 生命周期（红冲/时效/退社/排队） | P#8 | 同上 §4.3–4.4 | A35 | 四 |
-| A37 | 恒等式独立复算工具 + 导出包积分流水核验扩展（evidence 篇导出包扩展随本项补设计） | P#8 | 同上 §六、`foundation/evidence.md`（code 仓库 docs/architecture/foundation/evidence.md） §六 | A36 | 四 |
+| A49 | 副本健康度体验增强：presence 变化实时推送（现打开设置页才拉取）+ 配对/迁移流程 onboarding 副本数告知（A3 遗留）。2026-10-07 核实：底座已在（sync/blob/presence.rs 账本、health.rs 域级聚合），推送与 onboarding 告知未做 | 架构师差距分析（personal-data §4.5） | `foundation/personal-data.md`（code 仓库 docs/architecture/foundation/personal-data.md） §4.5 | 无（A3 已完成） | 三 |
+| A48 | leaf 空域显式判定与提示（A13 遗留：现靠「无成员即无 admin」自然封死，如需显式空域提示位）。2026-10-07 核实：OrgSettingsPanel 已有「末员退出即成空域」提示文案（部分缓解），显式空域状态位仍无 | 架构师差距分析（model §三） | `community/model.md`（code 仓库 docs/architecture/community/model.md） §4.3 | 无（A13 已完成） | 三 |
+| A22 | 事务 `retention` 保留策略字段（followers / org-pinned，公示延迟约束）。2026-10-07 核实：core 仓零匹配，未启动 | P#7 | `affairs/affair-model.md`（code 仓库 docs/architecture/affairs/affair-model.md） §4.2 | 无（A21 已于 186f7a2 完成移出） | 三·自举优先 |
+| A23 | rules.rs 校验改写：删 m<2 拒绝 + delayMs>0 全机制强制；vote/multisig 补公示窗字段；存量规则 grandfathered（UI 提示补窗）；exec 核查三形态与规则声明对齐核验。2026-10-07 核实：未启动，现状仍旧语义——multisig m<2 拒绝（affair/rules.rs:325）、公示期下限 24h 已在（:448）、delayed-veto 仅 ruleChange | P#20 | `affairs/governance.md`（code 仓库 docs/architecture/affairs/governance.md） §4.1、`affairs/affair-model.md`（code 仓库 docs/architecture/affairs/affair-model.md） §4.3 | 无 | 三 |
+| A24 | `org:policy:` 策略修订链生产方接线（ruleChange 联动 policyHash）。2026-10-07 核实：规则修订链已在（affair/rulechain.rs 逐版求值），生产方接线未做（kernel/policy_ops.rs:298 policyHash 定位缺口自述「如实报错」） | P#20 配套 | 同上 §4.2 / §五 | A23 | 三 |
+| A25 | 门限签名选型评估（可识别门限 vs 多签聚合位图；先答"如何逐分量识别签名者"）→ sigSetV=2 设计。2026-10-07 核实：sigset.rs 仅 sigSetV=1（:155 拒绝其他版本），未启动 | P#21 | 同上 §4.3 | 无（signingPolicy 面，与 A23 弱相关） | 四（独立排期） |
+| A26 | 策略配置 UI 中心化密钥保管提示（m=1 / 分片集中 ≤2 人检测）。2026-10-07 核实：插件侧无此提示，未启动 | P#19 | 同上 §4.4 | A23 | 三 |
+| A27 | org-card 扩展字段线形（名片插件）+ 发布通路（spark-affair-meta 发布侧）+ indexer 前端设置界面 + 启用态持久化（intake 与 Tauri 命令已于 186f7a2 落地：kernel/index_ops.rs、core/src/index/*）。2026-10-07 核实：剩余四面均未做——全仓无 org-card 踪迹、plugins/ 无 spark-affair-meta、app 与插件均无 indexer 设置界面（spark-affairs/AffairsView.vue:9 自述 sdk.affairs 无 indexer 目录面） | C11 剩余、零调用清单（09-08 部分已消） | `affairs/public-topics.md`（code 仓库 docs/architecture/affairs/public-topics.md） §4.1–4.2 | 无 | 三·自举优先 |
+| A28 | Git 工作流落地：只读镜像分发 + PR 子事务（bundle/patch blob）+ 维护者合并 + git CLI 工具链；wiki 旧传输层标作废。2026-10-07 核实：**产品设计完成**（wiki/product/bootstrap-plugins/git-repo.md），**实现未启动**——core/src/sync/blob 仅通用 blob 层（evict/fetch/health/migrate/presence/quota，无 git 分发），plugins/ 无 git 插件 | P#24 | 同上 §4.3 | A1（blob 层） | 三·自举优先 |
+| A29 | indexer 索引侧过滤规则（运营者本地配置，不入协议）。2026-10-07 核实：index/directory.rs 已有覆盖维度收录过滤（协议内覆盖声明，另一物），运营者本地过滤规则未做 | P#22③ | 同上 §4.4 | A27 | 三 |
+| A30 | policy 求值器重排：`eval_disclosure` / `eval_gate` + 三接线点（保存静态分析 / 服务装配 / 城门验证）。2026-10-07 核实：eval_disclosure 已在（policy/disclosure.rs:159），eval_gate 无，三接线点未齐 | P#14 配套 | `plugins/interpretation.md`（code 仓库 docs/architecture/plugins/interpretation.md） §4.2–4.3 | A15 | 三 |
+| A31 | 插件间契约层：manifest provides/consumes 解析 + RPC 中介路由 + 版本协商降级。2026-10-07 核实：未启动——packages/plugin-sdk（src/bridge: client/host/protocol）、壳层 app/src/plugin（bridge-dispatcher 等）、各插件 manifest 均无 provides/consumes 踪迹 | P#9 | `plugins/plugin-types.md`（code 仓库 docs/architecture/plugins/plugin-types.md） §4.1 | 无 | 三·自举优先 |
+| A32 | 契约发布物 schema（snapshotV 线形）+ 求值器三验证（签名/哈希/时点）+ 监督驾驶舱首场景。2026-10-07 核实：snapshotV 线形无（evidence/export.rs 是导出包另一物），未启动 | P#23、#9 | 同上 §4.2–4.3 | A31（与 A23 弱相关：同触 rules 求值器） | 三 |
+| A33 | `spark-plugin-cli` 双产物构建 + manifest kind/dependencies + SBOM + 依赖哈希锁定。2026-10-07 核实：未启动——plugins/scripts/build-plugin-package.mjs 仅产出 .spkg 市场包+更新清单+签名（可作底座），无 CLI 双产物/SBOM/依赖锁定；spark-chat/manifest.json 无 kind/dependencies 字段 | P#25 | `plugins/runtime-and-trust.md`（code 仓库 docs/architecture/plugins/runtime-and-trust.md） §4.1 | 无 | 三·自举优先 |
+| A34 | 市场界面迁为默认内置插件（前置：market 12 命令等语义移植为 `sdk.market` 桥模块 + 权限位）+ blob API 插件命名空间隔离。2026-10-07 核实：945a525 落地的是市场外壳能力（sideload/Launchpad/拖拽导入等），市场界面仍内置 app/src/components/apps/（AppMarketPanel.vue、SpaceMarketView.vue 等），plugin-sdk 无 sdk.market，plugins/ 无市场插件——迁移未启动 | P#17、product runtime-and-trust 能力最小化节 | 同上 §4.2–4.3 | A18、A1 | 三·自举优先 |
+| A35 | 经济内核 `core/src/economy/`：fixed + types → issuance（策略触发 + 分流 + 形式合规校验）。2026-10-07 核实：core/src/ 无 economy/，未启动 | P#8 | `economy/credits.md`（code 仓库 docs/architecture/economy/credits.md） §4.1–4.2、§4.5 | A21（evi:resolution 授权锚，已落地）、A23（公示延迟校验） | 四（暂缓——2026-10-07 决策：经济内核推迟，自举插件先行） |
+| A36 | redemption 兑付单状态机 + supply 供给声明 + reserve 不可分割储备 + 生命周期（红冲/时效/退社/排队） | P#8 | 同上 §4.3–4.4 | A35 | 四（暂缓——2026-10-07 决策：经济内核推迟，自举插件先行） |
+| A37 | 恒等式独立复算工具 + 导出包积分流水核验扩展（evidence 篇导出包扩展随本项补设计） | P#8 | 同上 §六、`foundation/evidence.md`（code 仓库 docs/architecture/foundation/evidence.md） §六 | A36 | 四（暂缓——2026-10-07 决策：经济内核推迟，自举插件先行） |
 | A38 | inter-org：agreements/ledger 线形 + 两阶段实报实销 + 平仓/解除 + 定点汇率 | P#8、Q13 后段 | `economy/inter-org.md`（code 仓库 docs/architecture/economy/inter-org.md） §4 | A36（里程碑二后启动） | 五 |
 | A39 | 健康度指标 `health.rs` + 出清原语 `winddown.rs` + 枢纽/重叠度（在外/可兑比可随 A36 先行） | P#8、Q13 后段 | `economy/capital-defense.md`（code 仓库 docs/architecture/economy/capital-defense.md） §4 | A38 | 五 |
 | A40 | 经营账插件（模板层候选：法币收支留痕、分账、分配决议走事务） | product/economy/fiat-compliance §四 | `economy/fiat-compliance.md`（code 仓库 docs/architecture/economy/fiat-compliance.md） §4.2 | A31（契约层） | 五 |
-| A42 | 组织管理、文件两界面插件化（P#17 五界面中剩余两项；聊天/通讯录=A19、市场=A34 已登记） | P#17 | `community/communication.md`（code 仓库 docs/architecture/community/communication.md） §4.2 同模式 | A18 | 三 |
+| A42 | 组织管理、文件两界面插件化（P#17 五界面中剩余两项；聊天/通讯录=A19 已插件化：plugins/spark-chat、spark-contacts；市场=A34 已登记）。2026-10-07 核实：组织管理界面仍内置 app/src/components/org/（OrgSettingsPanel.vue 等 11 组件），文件无独立界面（仅聊天文件消息 MessageBubble），两项均未插件化 | P#17 | `community/communication.md`（code 仓库 docs/architecture/community/communication.md） §4.2 同模式 | A18 | 三·自举优先 |
 | A43 | 组织域内容处置操作（#22②：本域折叠/移除 + 公示延迟 + 存证留痕 + 申诉复核） | P#22② | `affairs/public-topics.md`（code 仓库 docs/architecture/affairs/public-topics.md） §4.5 | A23（公示延迟适用范围） | 三 |
+
+## 2026-10-07 校对记录
+
+校对口径：code/docs/ 为权威定义，代码状态到 code 仓逐项核实（只读）。本次仅校对本表，架构文档状态联动更新未做（清单见文末）。
+
+### 移出项（已完成，整行移出，未重新编号）
+
+- **A21 `evi:resolution` 存证条目**：已落地。`core/src/affair/effect.rs`（`RESOLUTION_ENTRY_KIND` 线形、载荷确定性构造）、`core/src/kernel/affair_ops.rs:1001`（生效判定路径「先条目后锚」接线）、`core/src/kernel/affair_evi_ops.rs`（`seal_resolution_entries` 幂等自写 + 效力相关组织反查）。commit 186f7a2。
+- **A46 dlogAck 收敛**：已落地，且即本项评估的首选方案——hello/need 已携带 `dlogAck` 水位（`core/src/sync/dlog.rs:218` `parse_dlog_ack`、`core/src/sync/pdsync.rs:555/563` need body 构造），墓碑推送按 `seq > ack` 选取收敛（pdsync.rs:310/405）。commit 6dd78c9。
+
+### 批次调整（2026-10-07 项目决策）
+
+- A35/A36/A37（经济内核）：批次四改注「暂缓——2026-10-07 决策：经济内核推迟，自举插件先行」。
+- 批次三中与自举直接相关项改注「三·自举优先」：A22、A27、A28、A31、A33、A34、A42（A21 已完成移出）。
+
+### 状态核实明细（保留项）
+
+- A22 retention：core 仓零匹配，未启动。
+- A23：未启动，现状仍旧语义（m<2 拒绝、公示期 24h 下限已在、delayed-veto 仅 ruleChange）。
+- A27：intake/Tauri 已落地（186f7a2），org-card 线形 / spark-affair-meta 发布侧 / indexer 前端设置界面 / 启用态持久化四面均未做。
+- A28：产品设计完成（wiki/product/bootstrap-plugins/git-repo.md），实现未启动（core 无 git 分发、plugins 无 git 插件）。
+- A31：未启动（SDK/壳层 bridge/各 manifest 均无 provides/consumes）。
+- A33：未启动（仅 .spkg 市场包构建脚本，无 CLI 双产物/SBOM/依赖锁定）。
+- A34：945a525 落地市场外壳能力，界面仍内置 app/src/components/apps/，未迁插件。
+- A42：组织管理仍内置 app/src/components/org/；文件无独立界面；均未插件化。
+- A48：部分缓解（末员退出空域提示文案已在 OrgSettingsPanel.vue:485），显式空域状态位未做。
+- A49：底座已在（presence 账本 + health.rs 聚合），实时推送与 onboarding 告知未做。
+- A50：表述准确——kind 线形在（org/types/member.rs:384），enforce_member_kind 仍 domainType 硬矩阵（org/genesis.rs:327），acceptedMemberTypes 零匹配。
+- A51：health.rs 现为个人域设备口径；组织域「成员资格∩全副本声明∩在线证据」集合口径未做。
+- A52：依赖 A50，未启动。
+- A24：规则修订链已在（rulechain.rs），org:policy: 生产方接线未做。
+- A25/A26/A29/A30/A32：均未启动或仅部分底座在位（明细见表内各行注记）。
+- A35–A40：经济内核全线未启动（core/src/ 无 economy/），与暂缓决策一致。
+- A43：未启动（core 内无内容处置/申诉复核机制）。
+
+### 待联动更新的架构文档清单（本次未做）
+
+- code `docs/architecture/affairs/affair-model.md` §4.1/§6.3——A21 已落地，文档状态需标已实现。
+- code `docs/architecture/foundation/personal-data.md` §二——A46 dlogAck 水位已落地。
+- code `docs/architecture/foundation/personal-data.md` §4.5——A49 底座（presence/health）已落地、体验面未做。
+- code `docs/architecture/affairs/public-topics.md` §4.1–4.2——A27 intake 部分已落地。
+- code `docs/architecture/community/model.md` §7.3–7.4——A50 的 kind 线形部分已落地。
+- wiki 旧传输层文档标作废——A28 设计稿（wiki/product/bootstrap-plugins/git-repo.md）已要求，随实现推进处理。
