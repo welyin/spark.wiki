@@ -19,7 +19,6 @@
 | A25 | 门限签名选型评估（可识别门限 vs 多签聚合位图；先答"如何逐分量识别签名者"）→ sigSetV=2 设计。2026-10-07 核实：sigset.rs 仅 sigSetV=1（:155 拒绝其他版本），未启动 | P#21 | 同上 §4.3 | 无（signingPolicy 面，与 A23 弱相关） | 四（独立排期） |
 | A26 | 策略配置 UI 中心化密钥保管提示（m=1 / 分片集中 ≤2 人检测）。2026-10-07 核实：插件侧无此提示，未启动 | P#19 | 同上 §4.4 | A23 | 三 |
 | A27 | org-card 扩展字段线形（名片插件）+ 发布通路（spark-affair-meta 发布侧）+ indexer 前端设置界面 + 启用态持久化（intake 与 Tauri 命令已于 186f7a2 落地：kernel/index_ops.rs、core/src/index/*）。2026-10-07 核实：剩余四面均未做——全仓无 org-card 踪迹、plugins/ 无 spark-affair-meta、app 与插件均无 indexer 设置界面（spark-affairs/AffairsView.vue:9 自述 sdk.affairs 无 indexer 目录面） | C11 剩余、零调用清单（09-08 部分已消） | `affairs/public-topics.md`（code 仓库 docs/architecture/affairs/public-topics.md） §4.1–4.2 | 无 | 三·自举优先 |
-| A28 | Git 工作流落地：只读镜像分发 + PR 子事务（bundle/patch blob）+ 维护者合并 + git CLI 工具链；wiki 旧传输层标作废。2026-10-07 核实：**产品设计完成**（wiki/product/bootstrap-plugins/git-repo.md），**实现未启动**——core/src/sync/blob 仅通用 blob 层（evict/fetch/health/migrate/presence/quota，无 git 分发），plugins/ 无 git 插件。**2026-10-09 拍板：产品设计已拍板（git-repo.md v0.2），可立项实施** | P#24 | 同上 §4.3 | A1（blob 层） | 三·自举优先 |
 | A29 | indexer 索引侧过滤规则（运营者本地配置，不入协议）。2026-10-07 核实：index/directory.rs 已有覆盖维度收录过滤（协议内覆盖声明，另一物），运营者本地过滤规则未做 | P#22③ | 同上 §4.4 | A27 | 三 |
 | A30 | policy 求值器重排：`eval_disclosure` / `eval_gate` + 三接线点（保存静态分析 / 服务装配 / 城门验证）。2026-10-07 核实：eval_disclosure 已在（policy/disclosure.rs:159），eval_gate 无，三接线点未齐 | P#14 配套 | `plugins/interpretation.md`（code 仓库 docs/architecture/plugins/interpretation.md） §4.2–4.3 | A15 | 三 |
 | A31 | 插件间契约层：manifest provides/consumes 解析 + RPC 中介路由 + 版本协商降级。2026-10-07 核实：未启动——packages/plugin-sdk（src/bridge: client/host/protocol）、壳层 app/src/plugin（bridge-dispatcher 等）、各插件 manifest 均无 provides/consumes 踪迹。**2026-10-09 拍板：不阻塞阶段⑥验收，自举插件 MVP 降级口径先行** | P#9 | `plugins/plugin-types.md`（code 仓库 docs/architecture/plugins/plugin-types.md） §4.1 | 无 | 三·自举优先 |
@@ -33,7 +32,6 @@
 | A40 | 经营账插件（模板层候选：法币收支留痕、分账、分配决议走事务） | product/economy/fiat-compliance §四 | `economy/fiat-compliance.md`（code 仓库 docs/architecture/economy/fiat-compliance.md） §4.2 | A31（契约层） | 五 |
 | A42 | 组织管理、文件两界面插件化（P#17 五界面中剩余两项；聊天/通讯录=A19 已插件化：plugins/spark-chat、spark-contacts；市场=A34 已登记）。2026-10-07 核实：组织管理界面仍内置 app/src/components/org/（OrgSettingsPanel.vue 等 11 组件），文件无独立界面（仅聊天文件消息 MessageBubble），两项均未插件化 | P#17 | `community/communication.md`（code 仓库 docs/architecture/community/communication.md） §4.2 同模式 | A18 | 三·自举优先 |
 | A43 | 组织域内容处置操作（#22②：本域折叠/移除 + 公示延迟 + 存证留痕 + 申诉复核） | P#22② | `affairs/public-topics.md`（code 仓库 docs/architecture/affairs/public-topics.md） §4.5 | A23（公示延迟适用范围） | 三 |
-| A57 | 桥握手 ctx 注入 appVersion/platform/壳版本（壳层小改；注入前 MVP 用户手填版本号） | decisions 档二-9 | 壳层插件宿主（`code/app/src-tauri`）、plugin-sdk bridge | 无 | 三·自举优先 |
 | A58 | 组织策略「预置插件清单」机制（组织管理/壳层；机制落地前 MVP 安装引导文案缓解，公告验收按「已装插件成员」口径） | decisions 档二-10 | 组织策略线形（`core/src/org/`）、组织管理应用/壳层 | 无 | 三（不标自举优先，MVP 有降级路径） |
 | A59 | 仓库锚定通路更新探测补全（plugin-release checkForUpdates/upgrade 只认内置目录的已知限制） | decisions 档二-11 | `plugin-dist/plugin-release.md`（code 仓库 docs/architecture/plugin-dist/plugin-release.md） | 无 | backlog（验收④已拍板走内置目录链路） |
 | A60 | 内核 threshold 关闭条件支持 payload.kind filter + op-count 按操作者去重（2026-10-07 投票闭环修复时发现的两个内核缺口：rules.rs 约 L242 只读 base/ratio 无法表达赞成票比例、op-count 不去重可刷票） | decisions.md 内核 backlog | `core/src/affair/rules.rs`、`affairs/affair-model.md`（code 仓库 docs/architecture/affairs/affair-model.md） | 无 | 四 |
@@ -116,3 +114,8 @@
 - **A55 移出**：create 增 `publish?: boolean` 公开发布声明位（参数化扩展、显式 true 才入创世记录、严格布尔 fail-closed、复用 C10 indexer_publish_meta）；四层测试（内核单测 + kernel_indexer e2e + 壳层命令 + SDK）全绿；协议线形登记 `docs/protocol/affairs/affair.md` / `affair-metadata.md`。评审 `wiki/review/A55-review.md`（通过）；权限语义补录见 decisions.md 档二-2。commit `0c0f333`。
 - **A56 移出**：manifest 视图类型合法化 `background`（配对顶层入口 fail-closed、历史线形反向兼容、9 存量插件逐一过规则无误伤）；新增 `app/src/plugin/manifest.ts` 校验模块 + 测试；runtime-and-trust §4.4 与开发指南同步。评审 `wiki/review/A56-review.md`（本体通过）。commit `74ddf88`。
 - **顺手修复**：`packages/plugin-sdk/tests/bridge.test.ts` 补 vitest 导入（186f7a2 引入的存量红）。
+
+### 追加（同日第三轮）
+
+- **A28 移出**：`plugins/spark-git-repo/` MVP 交付——只读镜像浏览（提交/分支/文件树/diff）+ PR 子事务流（pr.open/update/review/merged/closed）+ 单维护者合并回执 + 禁非快进 + 镜像清单签名事务操作；80 测试全绿。评审 `wiki/review/A28-review.md`（通过，1 硬伤 pr.merged/closed 写权校验缺失——已修复 fail-closed + 正反用例；cat-file 全量枚举做种面与 option-injection 已修）。commit `3e308d5`。
+- **A57 移出**：桥握手 ctx 注入 appVersion/platform/shellVersion（壳层生成、插件只读、旧壳层兼容降级）；评审 `wiki/review/A57-review.md`（通过，shellVersion 双源漂移与 UA 边界文档已修）。commit `a1c616a`。
