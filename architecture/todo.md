@@ -13,7 +13,6 @@
 | A53 | wiki 协议规格全量改写：org-join / org-invite / org-record / org-orgsync / community 各篇按合并模型修订（二分假设清单见 model §7.3） | 架构师差距分析（community/model §7.2–7.3） | `community/model.md`（code 仓库 docs/architecture/community/model.md） §七 | A50–A52 设计冻结 | 三 |
 | A49 | 副本健康度体验增强：presence 变化实时推送（现打开设置页才拉取）+ 配对/迁移流程 onboarding 副本数告知（A3 遗留）。2026-10-07 核实：底座已在（sync/blob/presence.rs 账本、health.rs 域级聚合），推送与 onboarding 告知未做 | 架构师差距分析（personal-data §4.5） | `foundation/personal-data.md`（code 仓库 docs/architecture/foundation/personal-data.md） §4.5 | 无（A3 已完成） | 三 |
 | A48 | leaf 空域显式判定与提示（A13 遗留：现靠「无成员即无 admin」自然封死，如需显式空域提示位）。2026-10-07 核实：OrgSettingsPanel 已有「末员退出即成空域」提示文案（部分缓解），显式空域状态位仍无 | 架构师差距分析（model §三） | `community/model.md`（code 仓库 docs/architecture/community/model.md） §4.3 | 无（A13 已完成） | 三 |
-| A22 | 事务 `retention` 保留策略字段（followers / org-pinned，公示延迟约束）。2026-10-07 核实：core 仓零匹配，未启动 | P#7 | `affairs/affair-model.md`（code 仓库 docs/architecture/affairs/affair-model.md） §4.2 | 无（A21 已于 186f7a2 完成移出） | 三·自举优先 |
 | A23 | rules.rs 校验改写：删 m<2 拒绝 + delayMs>0 全机制强制；vote/multisig 补公示窗字段；存量规则 grandfathered（UI 提示补窗）；exec 核查三形态与规则声明对齐核验。2026-10-07 核实：未启动，现状仍旧语义——multisig m<2 拒绝（affair/rules.rs:325）、公示期下限 24h 已在（:448）、delayed-veto 仅 ruleChange | P#20 | `affairs/governance.md`（code 仓库 docs/architecture/affairs/governance.md） §4.1、`affairs/affair-model.md`（code 仓库 docs/architecture/affairs/affair-model.md） §4.3 | 无 | 三 |
 | A24 | `org:policy:` 策略修订链生产方接线（ruleChange 联动 policyHash）。2026-10-07 核实：规则修订链已在（affair/rulechain.rs 逐版求值），生产方接线未做（kernel/policy_ops.rs:298 policyHash 定位缺口自述「如实报错」） | P#20 配套 | 同上 §4.2 / §五 | A23 | 三 |
 | A25 | 门限签名选型评估（可识别门限 vs 多签聚合位图；先答"如何逐分量识别签名者"）→ sigSetV=2 设计。2026-10-07 核实：sigset.rs 仅 sigSetV=1（:155 拒绝其他版本），未启动 | P#21 | 同上 §4.3 | 无（signingPolicy 面，与 A23 弱相关） | 四（独立排期） |
@@ -119,3 +118,8 @@
 
 - **A28 移出**：`plugins/spark-git-repo/` MVP 交付——只读镜像浏览（提交/分支/文件树/diff）+ PR 子事务流（pr.open/update/review/merged/closed）+ 单维护者合并回执 + 禁非快进 + 镜像清单签名事务操作；80 测试全绿。评审 `wiki/review/A28-review.md`（通过，1 硬伤 pr.merged/closed 写权校验缺失——已修复 fail-closed + 正反用例；cat-file 全量枚举做种面与 option-injection 已修）。commit `3e308d5`。
 - **A57 移出**：桥握手 ctx 注入 appVersion/platform/shellVersion（壳层生成、插件只读、旧壳层兼容降级）；评审 `wiki/review/A57-review.md`（通过，shellVersion 双源漂移与 UA 边界文档已修）。commit `a1c616a`。
+
+### 追加（同日第四轮）
+
+- **A22 移出**：事务 retention 保留策略落地——规则文档 `retention: {policy: followers|org-pinned, orgs}` 线形（静态检查 fail-closed）+ `org:pin:` 组织接受声明（公示延迟 24h、OrgSigSet 背书、version 单调 LWW、并入 orgsync 内建集合）+ 双条件并集生效 + `affair_body_hold` 清理挂钩（不杀最后副本）；21 新测试 + core 全量绿。遗留：SDK/插件侧命令暴露与 app 接线为后续任务。commit `d6db781`。
+- **A34 进行中**：sdk.market 桥模块 + 权限位 + blob 命名空间隔离 + plugins/spark-market 组件迁移 + BuiltinAppHost 灰度开关已大体完成（账号额度中断于测试编写前），待额度恢复后续跑测试与收尾。
