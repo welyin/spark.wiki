@@ -123,3 +123,7 @@
 
 - **feedback 台账集合改 lww-record**：评审发现设计稿 §3.2（append-only）与 §3.3（可删除）在内核层面互斥（append-only 集合内核拒删）。拍板：台账改 lww-record——它只是个人侧指针（数据主权口径），真正的留痕在事务面子事务，append-only 对个人台账无审计价值。设计稿已同步 v0.3。
 - **forum 读侧加固**：评审发现的抢链缺口（authorRootId 变更即断链）与治理事件读侧管理员鉴权（非管理员事件留痕但不参与派生）已作为 MVP 内含实现，不另立项。
+
+- **announcement 送达台账载体**：localStorage 在沙箱 iframe（opaque origin）恒不可用，台账一律走 sdk.data scope:'local' 集合（localStorage 仅兜底）。插件群统一口径，存量同范式插件迁移见架构 A61。
+- **kanban 状态操作排序键**：因果序（prevOpHash 祖先闭包）+ opHash 字典序 tie-break；declaredAt 永不参与排序（事务协议 §7.2-4 红线）。
+- **maintainers 登记口径跨插件统一**：议题规则 maintainers 登记各维护者的**插件域身份 id**（非个人 rootId）；spark-project 创建议题时按此初始化，git-repo/kanban 已同口径。

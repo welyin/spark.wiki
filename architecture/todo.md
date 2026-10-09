@@ -33,6 +33,7 @@
 | A58 | 组织策略「预置插件清单」机制（组织管理/壳层；机制落地前 MVP 安装引导文案缓解，公告验收按「已装插件成员」口径） | decisions 档二-10 | 组织策略线形（`core/src/org/`）、组织管理应用/壳层 | 无 | 三（不标自举优先，MVP 有降级路径） |
 | A59 | 仓库锚定通路更新探测补全（plugin-release checkForUpdates/upgrade 只认内置目录的已知限制） | decisions 档二-11 | `plugin-dist/plugin-release.md`（code 仓库 docs/architecture/plugin-dist/plugin-release.md） | 无 | backlog（验收④已拍板走内置目录链路） |
 | A60 | 内核 threshold 关闭条件支持 payload.kind filter + op-count 按操作者去重（2026-10-07 投票闭环修复时发现的两个内核缺口：rules.rs 约 L242 只读 base/ratio 无法表达赞成票比例、op-count 不去重可刷票） | decisions.md 内核 backlog | `core/src/affair/rules.rs`、`affairs/affair-model.md`（code 仓库 docs/architecture/affairs/affair-model.md） | 无 | 四 |
+| A61 | 插件群 localStorage 台账迁移：沙箱 iframe 为 opaque origin，localStorage 恒不可用——spark-forum/spark-moments/spark-example 的通知/送达台账需统一迁 sdk.data scope:local 集合（spark-announcement 已按此范式实现，可参照） | 评审发现（wiki/review/spark-announcement-review.md 硬伤 1） | plugins/spark-forum、spark-moments、spark-example | 无 | 三·自举优先 |
 
 ## 2026-10-07 校对记录
 
@@ -126,3 +127,7 @@
 ### 追加（同日第四轮收尾）
 
 - **A34 移出**：市场界面迁为默认内置插件 spark-market 完成——sdk.market 桥模块 + market:read/write 权限位 + blob 归属命名空间隔离（`spark:blob-registry` 结构性防冒名）+ BuiltinAppHost 灰度开关 + initial-view 直达；评审 wiki/review/A34-review.md（需修复 2 项均已修）；回归 vitest 1092 + cargo 7/7 + typecheck 全绿。遗留（设计内）：空间市场恒 legacy、QuickJS host_env blob 面仍全局池（待内核侧排期）、旧内置 UI 并存一版本。commit `0afc513`。
+
+### 追加（同日第五/六轮，主账号执行）
+
+- **A34 已于白天由主账号闭环**（见上条完成记录）。**插件开发推进**：spark-feedback（commit 5f0f1aa）、spark-forum（a3b4d26）、spark-announcement（059bd33）、spark-kanban（9e8c876）MVP 已实现并评审合入；评审报告 wiki/review/spark-{feedback,forum,announcement,kanban}-review.md。回归 vitest 1282 全绿 + typecheck 干净。
