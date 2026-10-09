@@ -38,6 +38,8 @@
 
 拍板：sdk.affairs.create 增公开发布声明位（或独立 publish 接口），复用已落地的 indexer_publish_meta 通路。
 
+> 补录（2026-10-09 A55 评审建议-1，主账号确认）：**不新增 `affairs:publish` 权限位**——publish 缺省 false、严格布尔 fail-closed、显式声明才公开，与 affairs:write 同路径属最小必要；但 publish:true 会把 title/summary/tags 洪泛进全网公共目录（隐私语义升级），故约定**插件创建流在 UI 层对 publish:true 做显式用户确认**（告知公开后果），实现于 spark-project 等插件创建表单。落地：A55 已实现（commit 0c0f333）。
+
 **档二-3 ★ ｜ manifest 库依赖声明字段 + SBOM 线形 + 库包双产物工具链**
 
 拍板：manifest 增 libraries: [{ repo, commit, hash }]（仓库哈希锚定），安装时渲染 SBOM；monorepo 双产物构建约定随工具链一期落地（架构任务 A33）。
