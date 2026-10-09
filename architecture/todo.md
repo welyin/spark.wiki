@@ -22,7 +22,6 @@
 | A30 | policy 求值器重排：`eval_disclosure` / `eval_gate` + 三接线点（保存静态分析 / 服务装配 / 城门验证）。2026-10-07 核实：eval_disclosure 已在（policy/disclosure.rs:159），eval_gate 无，三接线点未齐 | P#14 配套 | `plugins/interpretation.md`（code 仓库 docs/architecture/plugins/interpretation.md） §4.2–4.3 | A15 | 三 |
 | A31 | 插件间契约层：manifest provides/consumes 解析 + RPC 中介路由 + 版本协商降级。2026-10-07 核实：未启动——packages/plugin-sdk（src/bridge: client/host/protocol）、壳层 app/src/plugin（bridge-dispatcher 等）、各插件 manifest 均无 provides/consumes 踪迹。**2026-10-09 拍板：不阻塞阶段⑥验收，自举插件 MVP 降级口径先行** | P#9 | `plugins/plugin-types.md`（code 仓库 docs/architecture/plugins/plugin-types.md） §4.1 | 无 | 三·自举优先 |
 | A32 | 契约发布物 schema（snapshotV 线形）+ 求值器三验证（签名/哈希/时点）+ 监督驾驶舱首场景。2026-10-07 核实：snapshotV 线形无（evidence/export.rs 是导出包另一物），未启动。**2026-10-09 拍板：不阻塞阶段⑥验收，自举插件 MVP 降级口径先行** | P#23、#9 | 同上 §4.2–4.3 | A31（与 A23 弱相关：同触 rules 求值器） | 三 |
-| A34 | 市场界面迁为默认内置插件（前置：market 12 命令等语义移植为 `sdk.market` 桥模块 + 权限位）+ blob API 插件命名空间隔离。2026-10-07 核实：945a525 落地的是市场外壳能力（sideload/Launchpad/拖拽导入等），市场界面仍内置 app/src/components/apps/（AppMarketPanel.vue、SpaceMarketView.vue 等），plugin-sdk 无 sdk.market，plugins/ 无市场插件——迁移未启动 | P#17、product runtime-and-trust 能力最小化节 | 同上 §4.2–4.3 | A18、A1 | 三·自举优先 |
 | A35 | 经济内核 `core/src/economy/`：fixed + types → issuance（策略触发 + 分流 + 形式合规校验）。2026-10-07 核实：core/src/ 无 economy/，未启动 | P#8 | `economy/credits.md`（code 仓库 docs/architecture/economy/credits.md） §4.1–4.2、§4.5 | A21（evi:resolution 授权锚，已落地）、A23（公示延迟校验） | 四（暂缓——2026-10-07 决策：经济内核推迟，自举插件先行） |
 | A36 | redemption 兑付单状态机 + supply 供给声明 + reserve 不可分割储备 + 生命周期（红冲/时效/退社/排队） | P#8 | 同上 §4.3–4.4 | A35 | 四（暂缓——2026-10-07 决策：经济内核推迟，自举插件先行） |
 | A37 | 恒等式独立复算工具 + 导出包积分流水核验扩展（evidence 篇导出包扩展随本项补设计） | P#8 | 同上 §六、`foundation/evidence.md`（code 仓库 docs/architecture/foundation/evidence.md） §六 | A36 | 四（暂缓——2026-10-07 决策：经济内核推迟，自举插件先行） |
@@ -123,3 +122,7 @@
 
 - **A22 移出**：事务 retention 保留策略落地——规则文档 `retention: {policy: followers|org-pinned, orgs}` 线形（静态检查 fail-closed）+ `org:pin:` 组织接受声明（公示延迟 24h、OrgSigSet 背书、version 单调 LWW、并入 orgsync 内建集合）+ 双条件并集生效 + `affair_body_hold` 清理挂钩（不杀最后副本）；21 新测试 + core 全量绿。遗留：SDK/插件侧命令暴露与 app 接线为后续任务。commit `d6db781`。
 - **A34 进行中**：sdk.market 桥模块 + 权限位 + blob 命名空间隔离 + plugins/spark-market 组件迁移 + BuiltinAppHost 灰度开关已大体完成（账号额度中断于测试编写前），待额度恢复后续跑测试与收尾。
+
+### 追加（同日第四轮收尾）
+
+- **A34 移出**：市场界面迁为默认内置插件 spark-market 完成——sdk.market 桥模块 + market:read/write 权限位 + blob 归属命名空间隔离（`spark:blob-registry` 结构性防冒名）+ BuiltinAppHost 灰度开关 + initial-view 直达；评审 wiki/review/A34-review.md（需修复 2 项均已修）；回归 vitest 1092 + cargo 7/7 + typecheck 全绿。遗留（设计内）：空间市场恒 legacy、QuickJS host_env blob 面仍全局池（待内核侧排期）、旧内置 UI 并存一版本。commit `0afc513`。
