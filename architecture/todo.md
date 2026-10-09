@@ -19,12 +19,12 @@
 | A25 | 门限签名选型评估（可识别门限 vs 多签聚合位图；先答"如何逐分量识别签名者"）→ sigSetV=2 设计。2026-10-07 核实：sigset.rs 仅 sigSetV=1（:155 拒绝其他版本），未启动 | P#21 | 同上 §4.3 | 无（signingPolicy 面，与 A23 弱相关） | 四（独立排期） |
 | A26 | 策略配置 UI 中心化密钥保管提示（m=1 / 分片集中 ≤2 人检测）。2026-10-07 核实：插件侧无此提示，未启动 | P#19 | 同上 §4.4 | A23 | 三 |
 | A27 | org-card 扩展字段线形（名片插件）+ 发布通路（spark-affair-meta 发布侧）+ indexer 前端设置界面 + 启用态持久化（intake 与 Tauri 命令已于 186f7a2 落地：kernel/index_ops.rs、core/src/index/*）。2026-10-07 核实：剩余四面均未做——全仓无 org-card 踪迹、plugins/ 无 spark-affair-meta、app 与插件均无 indexer 设置界面（spark-affairs/AffairsView.vue:9 自述 sdk.affairs 无 indexer 目录面） | C11 剩余、零调用清单（09-08 部分已消） | `affairs/public-topics.md`（code 仓库 docs/architecture/affairs/public-topics.md） §4.1–4.2 | 无 | 三·自举优先 |
-| A28 | Git 工作流落地：只读镜像分发 + PR 子事务（bundle/patch blob）+ 维护者合并 + git CLI 工具链；wiki 旧传输层标作废。2026-10-07 核实：**产品设计完成**（wiki/product/bootstrap-plugins/git-repo.md），**实现未启动**——core/src/sync/blob 仅通用 blob 层（evict/fetch/health/migrate/presence/quota，无 git 分发），plugins/ 无 git 插件 | P#24 | 同上 §4.3 | A1（blob 层） | 三·自举优先 |
+| A28 | Git 工作流落地：只读镜像分发 + PR 子事务（bundle/patch blob）+ 维护者合并 + git CLI 工具链；wiki 旧传输层标作废。2026-10-07 核实：**产品设计完成**（wiki/product/bootstrap-plugins/git-repo.md），**实现未启动**——core/src/sync/blob 仅通用 blob 层（evict/fetch/health/migrate/presence/quota，无 git 分发），plugins/ 无 git 插件。**2026-10-09 拍板：产品设计已拍板（git-repo.md v0.2），可立项实施** | P#24 | 同上 §4.3 | A1（blob 层） | 三·自举优先 |
 | A29 | indexer 索引侧过滤规则（运营者本地配置，不入协议）。2026-10-07 核实：index/directory.rs 已有覆盖维度收录过滤（协议内覆盖声明，另一物），运营者本地过滤规则未做 | P#22③ | 同上 §4.4 | A27 | 三 |
 | A30 | policy 求值器重排：`eval_disclosure` / `eval_gate` + 三接线点（保存静态分析 / 服务装配 / 城门验证）。2026-10-07 核实：eval_disclosure 已在（policy/disclosure.rs:159），eval_gate 无，三接线点未齐 | P#14 配套 | `plugins/interpretation.md`（code 仓库 docs/architecture/plugins/interpretation.md） §4.2–4.3 | A15 | 三 |
-| A31 | 插件间契约层：manifest provides/consumes 解析 + RPC 中介路由 + 版本协商降级。2026-10-07 核实：未启动——packages/plugin-sdk（src/bridge: client/host/protocol）、壳层 app/src/plugin（bridge-dispatcher 等）、各插件 manifest 均无 provides/consumes 踪迹 | P#9 | `plugins/plugin-types.md`（code 仓库 docs/architecture/plugins/plugin-types.md） §4.1 | 无 | 三·自举优先 |
-| A32 | 契约发布物 schema（snapshotV 线形）+ 求值器三验证（签名/哈希/时点）+ 监督驾驶舱首场景。2026-10-07 核实：snapshotV 线形无（evidence/export.rs 是导出包另一物），未启动 | P#23、#9 | 同上 §4.2–4.3 | A31（与 A23 弱相关：同触 rules 求值器） | 三 |
-| A33 | `spark-plugin-cli` 双产物构建 + manifest kind/dependencies + SBOM + 依赖哈希锁定。2026-10-07 核实：未启动——plugins/scripts/build-plugin-package.mjs 仅产出 .spkg 市场包+更新清单+签名（可作底座），无 CLI 双产物/SBOM/依赖锁定；spark-chat/manifest.json 无 kind/dependencies 字段 | P#25 | `plugins/runtime-and-trust.md`（code 仓库 docs/architecture/plugins/runtime-and-trust.md） §4.1 | 无 | 三·自举优先 |
+| A31 | 插件间契约层：manifest provides/consumes 解析 + RPC 中介路由 + 版本协商降级。2026-10-07 核实：未启动——packages/plugin-sdk（src/bridge: client/host/protocol）、壳层 app/src/plugin（bridge-dispatcher 等）、各插件 manifest 均无 provides/consumes 踪迹。**2026-10-09 拍板：不阻塞阶段⑥验收，自举插件 MVP 降级口径先行** | P#9 | `plugins/plugin-types.md`（code 仓库 docs/architecture/plugins/plugin-types.md） §4.1 | 无 | 三·自举优先 |
+| A32 | 契约发布物 schema（snapshotV 线形）+ 求值器三验证（签名/哈希/时点）+ 监督驾驶舱首场景。2026-10-07 核实：snapshotV 线形无（evidence/export.rs 是导出包另一物），未启动。**2026-10-09 拍板：不阻塞阶段⑥验收，自举插件 MVP 降级口径先行** | P#23、#9 | 同上 §4.2–4.3 | A31（与 A23 弱相关：同触 rules 求值器） | 三 |
+| A33 | `spark-plugin-cli` 双产物构建 + manifest kind/dependencies + SBOM + 依赖哈希锁定。2026-10-07 核实：未启动——plugins/scripts/build-plugin-package.mjs 仅产出 .spkg 市场包+更新清单+签名（可作底座），无 CLI 双产物/SBOM/依赖锁定；spark-chat/manifest.json 无 kind/dependencies 字段。**2026-10-09 拍板：libraries 字段口径已拍板（档二-3：manifest 增 `libraries: [{ repo, commit, hash }]` 仓库哈希锚定 + 安装时 SBOM 渲染）** | P#25 | `plugins/runtime-and-trust.md`（code 仓库 docs/architecture/plugins/runtime-and-trust.md） §4.1 | 无 | 三·自举优先 |
 | A34 | 市场界面迁为默认内置插件（前置：market 12 命令等语义移植为 `sdk.market` 桥模块 + 权限位）+ blob API 插件命名空间隔离。2026-10-07 核实：945a525 落地的是市场外壳能力（sideload/Launchpad/拖拽导入等），市场界面仍内置 app/src/components/apps/（AppMarketPanel.vue、SpaceMarketView.vue 等），plugin-sdk 无 sdk.market，plugins/ 无市场插件——迁移未启动 | P#17、product runtime-and-trust 能力最小化节 | 同上 §4.2–4.3 | A18、A1 | 三·自举优先 |
 | A35 | 经济内核 `core/src/economy/`：fixed + types → issuance（策略触发 + 分流 + 形式合规校验）。2026-10-07 核实：core/src/ 无 economy/，未启动 | P#8 | `economy/credits.md`（code 仓库 docs/architecture/economy/credits.md） §4.1–4.2、§4.5 | A21（evi:resolution 授权锚，已落地）、A23（公示延迟校验） | 四（暂缓——2026-10-07 决策：经济内核推迟，自举插件先行） |
 | A36 | redemption 兑付单状态机 + supply 供给声明 + reserve 不可分割储备 + 生命周期（红冲/时效/退社/排队） | P#8 | 同上 §4.3–4.4 | A35 | 四（暂缓——2026-10-07 决策：经济内核推迟，自举插件先行） |
@@ -34,6 +34,13 @@
 | A40 | 经营账插件（模板层候选：法币收支留痕、分账、分配决议走事务） | product/economy/fiat-compliance §四 | `economy/fiat-compliance.md`（code 仓库 docs/architecture/economy/fiat-compliance.md） §4.2 | A31（契约层） | 五 |
 | A42 | 组织管理、文件两界面插件化（P#17 五界面中剩余两项；聊天/通讯录=A19 已插件化：plugins/spark-chat、spark-contacts；市场=A34 已登记）。2026-10-07 核实：组织管理界面仍内置 app/src/components/org/（OrgSettingsPanel.vue 等 11 组件），文件无独立界面（仅聊天文件消息 MessageBubble），两项均未插件化 | P#17 | `community/communication.md`（code 仓库 docs/architecture/community/communication.md） §4.2 同模式 | A18 | 三·自举优先 |
 | A43 | 组织域内容处置操作（#22②：本域折叠/移除 + 公示延迟 + 存证留痕 + 申诉复核） | P#22② | `affairs/public-topics.md`（code 仓库 docs/architecture/affairs/public-topics.md） §4.5 | A23（公示延迟适用范围） | 三 |
+| A54 | sdk.affairs 门面补齐：先核实 create 是否被「提交操作（创世操作）」覆盖，缺则内核补 create（affair-wire 线形已在）+ onChange 订阅；publicProfile 缺则不补（成员页降级口径已拍板） | decisions 档二-1（wiki/product/bootstrap-plugins/decisions.md） | plugin-sdk（packages/plugin-sdk src/bridge）、`core/src/affair/`（affair-wire） | 无 | 三·自举优先 |
+| A55 | 公开发布声明位：sdk.affairs.create 增公开发布参数（或独立 publish 接口），复用 C10 indexer_publish_meta 通路；community-affairs §8 已定参数化扩展口径 | decisions 档二-2 | `wiki/architecture/community-affairs.md` §8、`core/src/index/`（indexer_publish_meta，C10 已落地） | A54 | 三·自举优先 |
+| A56 | background 视图类型线形合法化：manifest 视图类型 app/message-card 之外增 background（QuickJS 后台运行时已有先例） | decisions 档二-4 | `plugins/runtime-and-trust.md`（code 仓库 docs/architecture/plugins/runtime-and-trust.md） | 无 | 三·自举优先 |
+| A57 | 桥握手 ctx 注入 appVersion/platform/壳版本（壳层小改；注入前 MVP 用户手填版本号） | decisions 档二-9 | 壳层插件宿主（`code/app/src-tauri`）、plugin-sdk bridge | 无 | 三·自举优先 |
+| A58 | 组织策略「预置插件清单」机制（组织管理/壳层；机制落地前 MVP 安装引导文案缓解，公告验收按「已装插件成员」口径） | decisions 档二-10 | 组织策略线形（`core/src/org/`）、组织管理应用/壳层 | 无 | 三（不标自举优先，MVP 有降级路径） |
+| A59 | 仓库锚定通路更新探测补全（plugin-release checkForUpdates/upgrade 只认内置目录的已知限制） | decisions 档二-11 | `plugin-dist/plugin-release.md`（code 仓库 docs/architecture/plugin-dist/plugin-release.md） | 无 | backlog（验收④已拍板走内置目录链路） |
+| A60 | 内核 threshold 关闭条件支持 payload.kind filter + op-count 按操作者去重（2026-10-07 投票闭环修复时发现的两个内核缺口：rules.rs 约 L242 只读 base/ratio 无法表达赞成票比例、op-count 不去重可刷票） | decisions.md 内核 backlog | `core/src/affair/rules.rs`、`affairs/affair-model.md`（code 仓库 docs/architecture/affairs/affair-model.md） | 无 | 四 |
 
 ## 2026-10-07 校对记录
 
@@ -77,3 +84,25 @@
 - code `docs/architecture/affairs/public-topics.md` §4.1–4.2——A27 intake 部分已落地。
 - code `docs/architecture/community/model.md` §7.3–7.4——A50 的 kind 线形部分已落地。
 - wiki 旧传输层文档标作废——A28 设计稿（wiki/product/bootstrap-plugins/git-repo.md）已要求，随实现推进处理。
+
+---
+
+## 2026-10-09 拍板同步记录
+
+> 来源：项目所有者对「自举插件设计稿待拍板清单」（wiki/review/bootstrap-plugins-cross-review.md §3，44 条）全部拍板完毕（评审推荐口径全部确认），留痕于 wiki/product/bootstrap-plugins/decisions.md。编号未重排、批次体系未动。
+
+### 新增任务（编号顺延 A54–A60）
+
+- **A54** sdk.affairs 门面补齐（先核实 create 覆盖情况，缺则补 create + onChange；publicProfile 缺则不补）——档二-1，批次三·自举优先，无依赖。
+- **A55** 公开发布声明位（sdk.affairs.create 增公开发布参数 / 独立 publish 接口，复用 C10 indexer_publish_meta）——档二-2，批次三·自举优先，依赖 A54。
+- **A56** background 视图类型线形合法化——档二-4，批次三·自举优先，无依赖。
+- **A57** 桥握手 ctx 注入 appVersion/platform/壳版本——档二-9，批次三·自举优先，无依赖。
+- **A58** 组织策略「预置插件清单」机制——档二-10，批次三（不标自举优先，MVP 有降级路径），无依赖。
+- **A59** 仓库锚定通路更新探测补全——档二-11，批次 backlog（验收④已拍板走内置目录链路）。
+- **A60** 内核 threshold 关闭条件 payload.kind filter + op-count 按操作者去重——decisions.md 内核 backlog，批次四。
+
+### 行内补注
+
+- **A31 / A32**：补注「2026-10-09 拍板：不阻塞阶段⑥验收，自举插件 MVP 降级口径先行」。
+- **A28**：补注「产品设计已拍板（git-repo.md v0.2），可立项实施」。
+- **A33**：补注「libraries 字段口径已拍板（档二-3）」。

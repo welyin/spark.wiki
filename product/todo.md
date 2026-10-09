@@ -40,12 +40,15 @@
 
 | # | 事项 | 产品定义出处 | 当前实现状态 | 登记 |
 | --- | --- | --- | --- | --- |
-| 9 | **插件间契约**（业务插件只读接口 + 监督驾驶舱聚合） | `plugin-types.md`（code 仓库 docs/product/plugins/plugin-types.md）（自承设计草案） | 未实现，第一版单插件闭环 | 2026-09-06 |
+| 9 | **插件间契约**（业务插件只读接口 + 监督驾驶舱聚合） | `plugin-types.md`（code 仓库 docs/product/plugins/plugin-types.md）（自承设计草案） | 未实现，第一版单插件闭环；**2026-10-09 拍板**：契约不作为阶段⑥验收前置，自举插件 MVP 全部按降级口径（直建子事务 / 手动公告 / 本机复算）先行，契约层排后续迭代（对应架构 A31/A32） | 2026-09-06 |
 | 23 | **治理策略引用插件契约发布物**：数据持有插件按契约发布可锚定数据快照（插件签名 + 存证锚 + 时点），策略文本声明引用为资格 / 权重输入（股权加权等）；求值器验证来源 / 完整性 / 时点（快照须早于决议开始），不理解数据语义。**不设"求值器直接读插件集合"的通道**（2026-09-07 拍板） | `governance.md`（code 仓库 docs/product/affairs/governance.md） 决策结构条；`plugin-types.md`（code 仓库 docs/product/plugins/plugin-types.md） 契约节 | 未做；依赖插件间契约（#9）与策略引擎接线（#20） | 2026-09-07 |
-| 24 | **代码仓库工作流落地（取消独立 Git 协议层）**：项目仓库经内核文件同步分发为**只读镜像**；桌面随代码仓库应用安装本地 git CLI、移动端 isomorphic-git 只读；PR = 子事务 + bundle / patch 附件（blob）；维护者本地合并、串行约定；**wiki 侧 Git over P2P 独立协议层设计作废重订** | `public-topics.md`（code 仓库 docs/product/affairs/public-topics.md）（2026-09-07 拍板：写从协议问题变为制度问题） | 未做（代码仓库应用插件 / PR 子事务 / git CLI 工具链落地未做）；wiki 侧已按新口径重订完毕——`wiki/product/bootstrap-plugins/git-repo.md`（无独立 Git 协议层），旧传输层设计文档已不存（2026-10-09 核实） | 2026-09-07 |
-| 25 | **插件库包机制与构建工具链**：库包角色（纯代码、无数据域、不单独运行）；manifest 依赖声明以仓库地址 + commit/哈希为准（不以包注册中心名为准）；构建工具链双产物（安装包 = 全量依赖打进 + SBOM + 锚定签名；库包 = npm 包 / git 仓库引用，Spark 不自建包仓库）；安装时依赖树展示 | `plugin-types.md`（code 仓库 docs/product/plugins/plugin-types.md） 组合节（2026-09-07 拍板：组合 = 构建期代码复用，不是 iframe 拼装） | 未做 | 2026-09-07 |
-| 10 | **里程碑业务插件**：自举 6 个 + 小区自治 10 个（MVP 铁三角 = 签名表决 + 公共账本 + 信息公示优先） | `plugins/catalog.md`（code 仓库 docs/product/plugins/catalog.md） | 全部"计划"状态 | 2026-09-06 |
+| 24 | **代码仓库工作流落地（取消独立 Git 协议层）**：项目仓库经内核文件同步分发为**只读镜像**；桌面随代码仓库应用安装本地 git CLI、移动端 isomorphic-git 只读；PR = 子事务 + bundle / patch 附件（blob）；维护者本地合并、串行约定；**wiki 侧 Git over P2P 独立协议层设计作废重订** | `public-topics.md`（code 仓库 docs/product/affairs/public-topics.md）（2026-09-07 拍板：写从协议问题变为制度问题） | **产品设计已拍板**（wiki/product/bootstrap-plugins/git-repo.md v0.2 + decisions.md 档一-3/档一-4/档二-5：单维护者回执合并、一次性导入+哈希入创世、镜像清单=签名事务操作）；实现未启动（代码仓库应用插件 / PR 子事务 / git CLI 工具链落地未做） | 2026-09-07 |
+| 25 | **插件库包机制与构建工具链**：库包角色（纯代码、无数据域、不单独运行）；manifest 依赖声明以仓库地址 + commit/哈希为准（不以包注册中心名为准）；构建工具链双产物（安装包 = 全量依赖打进 + SBOM + 锚定签名；库包 = npm 包 / git 仓库引用，Spark 不自建包仓库）；安装时依赖树展示 | `plugin-types.md`（code 仓库 docs/product/plugins/plugin-types.md） 组合节（2026-09-07 拍板：组合 = 构建期代码复用，不是 iframe 拼装） | 未做；**2026-10-09 拍板**：manifest 增 libraries 仓库哈希锚定 + SBOM 渲染（档二-3），随架构 A33 落地 | 2026-09-07 |
+| 10 | **里程碑业务插件**：自举 6 个 + 小区自治 10 个（MVP 铁三角 = 签名表决 + 公共账本 + 信息公示优先） | `plugins/catalog.md`（code 仓库 docs/product/plugins/catalog.md） | 自举 6+1 个插件**设计定稿、待开发**（wiki/product/bootstrap-plugins/ v0.2，2026-10-09 拍板）；七插件 id 已转正：spark-project / spark-git-repo / spark-forum / spark-announcement / spark-feedback / spark-kanban / spark-release-manager；小区自治 10 个仍"计划"状态 | 2026-09-06 |
 | 11 | **手机屏幕手写签字**：投票 / 签名征集场景在手机屏上手写签名并随事务存证（MVP 签名表决插件的组成部分；业委会场景实名签字的配套） | Q05 拍板时用户提出（2026-09-06） | 未做 | 2026-09-06 |
+| 29 | **公开发布开关对插件暴露**：`sdk.affairs.create` 增公开发布声明位（或独立 publish 接口），复用已落地的 C10 `indexer_publish_meta` 通路；community-affairs §8 已定「declareCollection 增公开发布开关为参数化扩展」口径 | `bootstrap-plugins/decisions.md` 档二-2（2026-10-09 拍板） | 未做（对应架构 A55） | 2026-10-09 |
+| 30 | **组织预置插件清单机制**：组织策略增「预置插件清单」（组织管理 / 壳层能力），解决公告全员可达边界；机制落地前 MVP 以组织内安装引导文案缓解，公告验收按「已装插件成员」口径执行 | `bootstrap-plugins/decisions.md` 档二-10（2026-10-09 拍板） | 未做（对应架构 A58） | 2026-10-09 |
+| 31 | **SDK 运行信息注入**：桥握手 ctx 注入 appVersion / platform / 壳版本（壳层小改）；注入前 MVP 用户手填版本号 | `bootstrap-plugins/decisions.md` 档二-9（2026-10-09 拍板） | 未做（对应架构 A57） | 2026-10-09 |
 
 ## 文档治理（决定已做出、清理未执行）
 
@@ -105,6 +108,9 @@
 | 26 | `core/src/org/types/member.rs`（kind 已有）、`org/genesis.rs`（enforce_member_kind 已有）；成员列表 UI 类型标记（`code/app/src` / spark-contacts） |
 | 27 | `core/src/org/replica.rs`（计数口径迁移）、组织管理应用 UI 提示口径 |
 | 28 | `core/src/org/genesis.rs`（GenesisPolicyRecord 增声明字段）、创建 / 设置 UI |
+| 29 | plugin-sdk `sdk.affairs` 门面（packages/plugin-sdk src/bridge）、`core/src/index/`（C10 indexer_publish_meta 通路已落地，复用） |
+| 30 | 组织策略线形（`core/src/org/`）、组织管理应用（`code/app/src`）/ 壳层预置安装流程 |
+| 31 | 壳层插件宿主（`code/app/src-tauri`）、plugin-sdk 桥握手 ctx |
 
 ---
 
@@ -144,3 +150,18 @@
 
 - `roadmap.md` 内部口径未同步：§二总览表与 §三「前置」段仍写「经济内核是里程碑一（阶段⑥）前置」，§七（2026-10-07 决策）已改为「暂缓、不再作为阶段⑥自举的前置」——以 §七最新决策为准；
 - `plugins/catalog.md`「已有可复用插件」表滞后于代码：spark-affairs / spark-verify-hoa / spark-threshold-vouch / spark-minichat 已开发未登记；聊天 / 通讯录行仍标「内置（插件化重构中）」，而 spark-chat / spark-contacts 已以默认内置插件（.spkg）形态分发。
+
+---
+
+## 2026-10-09 拍板同步记录
+
+> 来源：项目所有者对「自举插件设计稿待拍板清单」（review/bootstrap-plugins-cross-review.md §3，44 条）全部拍板完毕（评审推荐口径全部确认），留痕于 `bootstrap-plugins/decisions.md`。本次同步仅更新状态与登记，编号未重排、附一 / 附二结构未动。
+
+- **#9**：补注 2026-10-09 拍板——契约不作为阶段⑥验收前置，自举插件 MVP 全部按降级口径（直建子事务 / 手动公告 / 本机复算）先行，契约层排后续迭代（对应架构 A31/A32）。
+- **#24**：状态更新为「产品设计已拍板（git-repo.md v0.2 + decisions.md 档一-3/档一-4/档二-5：单维护者回执合并、一次性导入+哈希入创世、镜像清单=签名事务操作）；实现未启动」。
+- **#25**：补注 2026-10-09 拍板——manifest 增 libraries 仓库哈希锚定 + SBOM 渲染（档二-3），随架构 A33 落地。
+- **#10**：状态更新为「设计定稿、待开发」（自举 6+1 个插件 bootstrap-plugins/ v0.2）；七插件 id 已转正（spark-project / spark-git-repo / spark-forum / spark-announcement / spark-feedback / spark-kanban / spark-release-manager）。
+- **新增 #29**：公开发布开关对插件暴露（档二-2，`sdk.affairs.create` 增公开发布声明位，复用 C10 indexer_publish_meta 通路；对应架构 A55）。
+- **新增 #30**：组织预置插件清单机制（档二-10，组织策略增预置清单；落地前 MVP 安装引导文案缓解；对应架构 A58）。
+- **新增 #31**：SDK 运行信息注入（档二-9，桥握手 ctx 注入 appVersion / platform / 壳版本；对应架构 A57）。
+- 附二同步补 #29 / #30 / #31 影响面映射行。
