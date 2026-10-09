@@ -127,3 +127,5 @@
 - **announcement 送达台账载体**：localStorage 在沙箱 iframe（opaque origin）恒不可用，台账一律走 sdk.data scope:'local' 集合（localStorage 仅兜底）。插件群统一口径，存量同范式插件迁移见架构 A61。
 - **kanban 状态操作排序键**：因果序（prevOpHash 祖先闭包）+ opHash 字典序 tie-break；declaredAt 永不参与排序（事务协议 §7.2-4 红线）。
 - **maintainers 登记口径跨插件统一**：议题规则 maintainers 登记各维护者的**插件域身份 id**（非个人 rootId）；spark-project 创建议题时按此初始化，git-repo/kanban 已同口径。
+
+- **project 子事务处置走内核决议公示期**（spark-project 评审 R1，主账号拍板选 a）：bug/proposal/通用处置 = 动议+决议操作两步入公示期（closeConditions=op-count 内核可判定，公示期徽标真实可达）；PR 维持档一-3 回执即生效。档一-3「即生效」不推广到其他类型。

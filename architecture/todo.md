@@ -32,7 +32,6 @@
 | A58 | 组织策略「预置插件清单」机制（组织管理/壳层；机制落地前 MVP 安装引导文案缓解，公告验收按「已装插件成员」口径） | decisions 档二-10 | 组织策略线形（`core/src/org/`）、组织管理应用/壳层 | 无 | 三（不标自举优先，MVP 有降级路径） |
 | A59 | 仓库锚定通路更新探测补全（plugin-release checkForUpdates/upgrade 只认内置目录的已知限制） | decisions 档二-11 | `plugin-dist/plugin-release.md`（code 仓库 docs/architecture/plugin-dist/plugin-release.md） | 无 | backlog（验收④已拍板走内置目录链路） |
 | A60 | 内核 threshold 关闭条件支持 payload.kind filter + op-count 按操作者去重（2026-10-07 投票闭环修复时发现的两个内核缺口：rules.rs 约 L242 只读 base/ratio 无法表达赞成票比例、op-count 不去重可刷票） | decisions.md 内核 backlog | `core/src/affair/rules.rs`、`affairs/affair-model.md`（code 仓库 docs/architecture/affairs/affair-model.md） | 无 | 四 |
-| A61 | 插件群 localStorage 台账迁移：沙箱 iframe 为 opaque origin，localStorage 恒不可用——spark-forum/spark-moments/spark-example 的通知/送达台账需统一迁 sdk.data scope:local 集合（spark-announcement 已按此范式实现，可参照） | 评审发现（wiki/review/spark-announcement-review.md 硬伤 1） | plugins/spark-forum、spark-moments、spark-example | 无 | 三·自举优先 |
 
 ## 2026-10-07 校对记录
 
@@ -135,3 +134,9 @@
 
 - **A42 移出**：组织管理（spark-org-admin）+ 文件（spark-files）两界面插件化完成——sdk.org 桥模块 + org:write 权限位 + 空间门控 + 壳层灰度三处接线；P#17 五界面插件化全部收尾（聊天/通讯录/市场/组织管理/文件）。评审 wiki/review/A42-review.md（2 项已修：listMine 口径统一、files 下载改壳层代存）；回归 vitest 1386 全绿。commit `b5cd1e9`。
 - **插件开发**：spark-release-manager MVP 完成并评审合入（wiki/review/spark-release-manager-review.md，红线「只验不签、发布单入存证链」核验成立）。commit `f2b3bed`。
+
+### 追加（同日最终轮）
+
+- **A61 移出**：forum/example 台账迁 sdk.data local 集合完成（moments 核查无台账无需迁移；kanban 指派台账同日随 spark-project 评审顺手迁移）。commit `45c3bda` + `35c0d18`。
+- **七插件开发完成**：spark-project MVP 交付（commit `7af6557`，评审 wiki/review/spark-project-review.md 无硬伤，R1 拍板=处置走内核决议公示期）；git-repo 补库包形态（`ec0a6b2`）。至此自举插件群七件全部 MVP 落地并评审合入，整仓回归 1464 测试全绿。
+- **遗留**（验收阶段/后续迭代）：两节点真机联调、公共目录可搜实测、moments 互动通知去重台账缺口（A61 连带发现）、project 的 PR 合并回执字段待 git-repo 库件接入。
