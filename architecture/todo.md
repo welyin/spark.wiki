@@ -28,7 +28,6 @@
 | A38 | inter-org：agreements/ledger 线形 + 两阶段实报实销 + 平仓/解除 + 定点汇率 | P#8、Q13 后段 | `economy/inter-org.md`（code 仓库 docs/architecture/economy/inter-org.md） §4 | A36（里程碑二后启动） | 五 |
 | A39 | 健康度指标 `health.rs` + 出清原语 `winddown.rs` + 枢纽/重叠度（在外/可兑比可随 A36 先行） | P#8、Q13 后段 | `economy/capital-defense.md`（code 仓库 docs/architecture/economy/capital-defense.md） §4 | A38 | 五 |
 | A40 | 经营账插件（模板层候选：法币收支留痕、分账、分配决议走事务） | product/economy/fiat-compliance §四 | `economy/fiat-compliance.md`（code 仓库 docs/architecture/economy/fiat-compliance.md） §4.2 | A31（契约层） | 五 |
-| A42 | 组织管理、文件两界面插件化（P#17 五界面中剩余两项；聊天/通讯录=A19 已插件化：plugins/spark-chat、spark-contacts；市场=A34 已登记）。2026-10-07 核实：组织管理界面仍内置 app/src/components/org/（OrgSettingsPanel.vue 等 11 组件），文件无独立界面（仅聊天文件消息 MessageBubble），两项均未插件化 | P#17 | `community/communication.md`（code 仓库 docs/architecture/community/communication.md） §4.2 同模式 | A18 | 三·自举优先 |
 | A43 | 组织域内容处置操作（#22②：本域折叠/移除 + 公示延迟 + 存证留痕 + 申诉复核） | P#22② | `affairs/public-topics.md`（code 仓库 docs/architecture/affairs/public-topics.md） §4.5 | A23（公示延迟适用范围） | 三 |
 | A58 | 组织策略「预置插件清单」机制（组织管理/壳层；机制落地前 MVP 安装引导文案缓解，公告验收按「已装插件成员」口径） | decisions 档二-10 | 组织策略线形（`core/src/org/`）、组织管理应用/壳层 | 无 | 三（不标自举优先，MVP 有降级路径） |
 | A59 | 仓库锚定通路更新探测补全（plugin-release checkForUpdates/upgrade 只认内置目录的已知限制） | decisions 档二-11 | `plugin-dist/plugin-release.md`（code 仓库 docs/architecture/plugin-dist/plugin-release.md） | 无 | backlog（验收④已拍板走内置目录链路） |
@@ -131,3 +130,8 @@
 ### 追加（同日第五/六轮，主账号执行）
 
 - **A34 已于白天由主账号闭环**（见上条完成记录）。**插件开发推进**：spark-feedback（commit 5f0f1aa）、spark-forum（a3b4d26）、spark-announcement（059bd33）、spark-kanban（9e8c876）MVP 已实现并评审合入；评审报告 wiki/review/spark-{feedback,forum,announcement,kanban}-review.md。回归 vitest 1282 全绿 + typecheck 干净。
+
+### 追加（同日第七轮）
+
+- **A42 移出**：组织管理（spark-org-admin）+ 文件（spark-files）两界面插件化完成——sdk.org 桥模块 + org:write 权限位 + 空间门控 + 壳层灰度三处接线；P#17 五界面插件化全部收尾（聊天/通讯录/市场/组织管理/文件）。评审 wiki/review/A42-review.md（2 项已修：listMine 口径统一、files 下载改壳层代存）；回归 vitest 1386 全绿。commit `b5cd1e9`。
+- **插件开发**：spark-release-manager MVP 完成并评审合入（wiki/review/spark-release-manager-review.md，红线「只验不签、发布单入存证链」核验成立）。commit `f2b3bed`。
