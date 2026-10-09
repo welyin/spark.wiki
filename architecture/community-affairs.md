@@ -167,7 +167,7 @@ C9 已落地的最小命令层（内核 affair/credential/policy 门面薄壳 + 
 
 | 模块 | 接口面（已落地） | 权限 |
 | --- | --- | --- |
-| `sdk.affairs` | 关注/取关/列出已关注/提交操作/读日志/读决议/阶梯账龄状态；2026-09-07 增 5 个内核门面：`readRules(affairId)`（规则文档版本链：现行版本 + 未生效条目归宿）/`snapshotPayload(affairId, asOf?)`（§9 投票前阶梯快照 payload 生产助手，asOf 缺省 = 当前最大 opHash，未知/未锚定 fail-closed）/`readExec(affairId)`（执行型事务八态状态机读出口）/`orgEffects(orgId, affairId)`（决议组织效力钩子：逐声明 × 逐有效决议求值，产出待应用事件并标注回执状态，只产事件不做名册/策略应用）/`applyOrgEffects(orgId, affairId)`（消费编排：对判为 Apply 的事件写 `org:effectrcpt:` 回执并逐条存证，幂等；名册/策略实际变更不在内核，调用方须先完成内容应用再写回执） | `affairs:write`（关注/取关/提交操作/applyOrgEffects，高级）、`affairs:read`（只读，高级） |
+| `sdk.affairs` | 关注/取关/列出已关注/提交操作/读日志/读决议/阶梯账龄状态；2026-09-07 增 5 个内核门面：`readRules(affairId)`（规则文档版本链：现行版本 + 未生效条目归宿）/`snapshotPayload(affairId, asOf?)`（§9 投票前阶梯快照 payload 生产助手，asOf 缺省 = 当前最大 opHash，未知/未锚定 fail-closed）/`readExec(affairId)`（执行型事务八态状态机读出口）/`orgEffects(orgId, affairId)`（决议组织效力钩子：逐声明 × 逐有效决议求值，产出待应用事件并标注回执状态，只产事件不做名册/策略应用）/`applyOrgEffects(orgId, affairId)`（消费编排：对判为 Apply 的事件写 `org:effectrcpt:` 回执并逐条存证，幂等；名册/策略实际变更不在内核，调用方须先完成内容应用再写回执）；2026-10-09 增 `create(input)`（插件内嵌创建流的 SDK 承载：桥 client 侧组合，本地构造创世记录 → 两次 identity.sign → follow，affairId 内核自认证复算）/`publicProfile(identity)`（公共身份跨事务聚合履历，内核确定性推导）/`onChange(handler)`（订阅 AffairChanged 副本变更轻量通知，载荷 = affairId + 变更类别 + 哈希/计数，收到后重读 readLog 收敛；门控在宿主桥转发点强制） | `affairs:write`（关注/取关/提交操作/applyOrgEffects/create，高级；create 另须 `identity:sign`）、`affairs:read`（只读查询与 onChange 订阅，高级） |
 | `sdk.credentials` | 读持有凭证/呈现 holderProof（域身份签名，插件不自报）/查询验证人；**无签发接口**（签发走验证插件的人机流程） | `credentials:read`（高级） |
 | `sdk.policy` | 读本地策略草稿/提交草稿（结构+引擎校验 + §5 静态分析 findings） | `policy:write`（高级）、`policy:read`（高级） |
 | `sdk.content` | 内容面 blob 模块（内容寻址 cid = SHA-256 hex + Kad provider「持有即做种」）：`saveBlob`（base64 入、幂等、保存即声明 provider）/`readBlob`（仅本地，不触发网络）/`fetchBlob`（本地未命中经 Kad 检索 provider 后 `/spark/blob-fetch/1.0.0` 直连拉回，接收侧 CID 哈希校验）/`listBlobs`/`pinRoot`/`unpinRoot`（GC 根标记）/`gcSweep`（无根 blob 两段式回收，回收即停止做种）；仅 iframe 桥模式可用 | `storage:read`（readBlob/fetchBlob/listBlobs）、`storage:write`（saveBlob/pinRoot/unpinRoot/gcSweep） |
@@ -175,8 +175,9 @@ C9 已落地的最小命令层（内核 affair/credential/policy 门面薄壳 + 
 
 > 权限名以本表为准（`affairs:*`/`credentials:read`/`policy:*`）；五个读/写位均为高级
 > 权限（manifest 声明 + 安装授权，src-tauri `market/permissions.rs` 与桥 dispatcher
-> `CALL_PERMISSIONS` 逐字对齐）。未落地项（创建事务内嵌 UI 流、订阅变更事件、
-> 凭证验证/注销查询、策略发布合入）归后续波次。
+> `CALL_PERMISSIONS` 逐字对齐）。`affairs.onChange` 事件订阅归 `affairs:read`（读面
+> 权限位，订阅不经 call 表，门控在宿主桥 AffairChanged 转发处强制，2026-10-09 拍板）。
+> 未落地项（凭证验证/注销查询、策略发布合入）归后续波次。
 
 ### 7.3 插件
 
