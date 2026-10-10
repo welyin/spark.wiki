@@ -22,9 +22,9 @@
 | A30 | policy 求值器重排：`eval_disclosure` / `eval_gate` + 三接线点（保存静态分析 / 服务装配 / 城门验证）。2026-10-07 核实：eval_disclosure 已在（policy/disclosure.rs:159），eval_gate 无，三接线点未齐 | P#14 配套 | `plugins/interpretation.md`（code 仓库 docs/architecture/plugins/interpretation.md） §4.2–4.3 | A15 | 三 |
 | A31 | 插件间契约层：manifest provides/consumes 解析 + RPC 中介路由 + 版本协商降级。2026-10-07 核实：未启动——packages/plugin-sdk（src/bridge: client/host/protocol）、壳层 app/src/plugin（bridge-dispatcher 等）、各插件 manifest 均无 provides/consumes 踪迹。**2026-10-09 拍板：不阻塞阶段⑥验收，自举插件 MVP 降级口径先行** | P#9 | `plugins/plugin-types.md`（code 仓库 docs/architecture/plugins/plugin-types.md） §4.1 | 无 | 三·自举优先 |
 | A32 | 契约发布物 schema（snapshotV 线形）+ 求值器三验证（签名/哈希/时点）+ 监督驾驶舱首场景。2026-10-07 核实：snapshotV 线形无（evidence/export.rs 是导出包另一物），未启动。**2026-10-09 拍板：不阻塞阶段⑥验收，自举插件 MVP 降级口径先行** | P#23、#9 | 同上 §4.2–4.3 | A31（与 A23 弱相关：同触 rules 求值器） | 三 |
-| A35 | 经济内核 `core/src/economy/`：fixed + types → issuance（策略触发 + 分流 + 形式合规校验）。2026-10-07 核实：core/src/ 无 economy/，未启动 | P#8 | `economy/credits.md`（code 仓库 docs/architecture/economy/credits.md） §4.1–4.2、§4.5 | A21（evi:resolution 授权锚，已落地）、A23（公示延迟校验） | 四（暂缓——2026-10-07 决策：经济内核推迟，自举插件先行） |
-| A36 | redemption 兑付单状态机 + supply 供给声明 + reserve 不可分割储备 + 生命周期（红冲/时效/退社/排队） | P#8 | 同上 §4.3–4.4 | A35 | 四（暂缓——2026-10-07 决策：经济内核推迟，自举插件先行） |
-| A37 | 恒等式独立复算工具 + 导出包积分流水核验扩展（evidence 篇导出包扩展随本项补设计） | P#8 | 同上 §六、`foundation/evidence.md`（code 仓库 docs/architecture/foundation/evidence.md） §六 | A36 | 四（暂缓——2026-10-07 决策：经济内核推迟，自举插件先行） |
+| A35 | 经济内核 `core/src/economy/`：fixed + types → issuance（策略触发 + 分流 + 形式合规校验）。2026-10-07 核实：core/src/ 无 economy/，未启动 | P#8 | `economy/credits.md`（code 仓库 docs/architecture/economy/credits.md） §4.1–4.2、§4.5 | A21（evi:resolution 授权锚，已落地）、A23（公示延迟校验） | 四（2026-10-10 拍板重启：与自举线并行推进） |
+| A36 | redemption 兑付单状态机 + supply 供给声明 + reserve 不可分割储备 + 生命周期（红冲/时效/退社/排队） | P#8 | 同上 §4.3–4.4 | A35 | 四（2026-10-10 拍板重启：与自举线并行推进） |
+| A37 | 恒等式独立复算工具 + 导出包积分流水核验扩展（evidence 篇导出包扩展随本项补设计） | P#8 | 同上 §六、`foundation/evidence.md`（code 仓库 docs/architecture/foundation/evidence.md） §六 | A36 | 四（2026-10-10 拍板重启：与自举线并行推进） |
 | A38 | inter-org：agreements/ledger 线形 + 两阶段实报实销 + 平仓/解除 + 定点汇率 | P#8、Q13 后段 | `economy/inter-org.md`（code 仓库 docs/architecture/economy/inter-org.md） §4 | A36（里程碑二后启动） | 五 |
 | A39 | 健康度指标 `health.rs` + 出清原语 `winddown.rs` + 枢纽/重叠度（在外/可兑比可随 A36 先行） | P#8、Q13 后段 | `economy/capital-defense.md`（code 仓库 docs/architecture/economy/capital-defense.md） §4 | A38 | 五 |
 | A40 | 经营账插件（模板层候选：法币收支留痕、分账、分配决议走事务） | product/economy/fiat-compliance §四 | `economy/fiat-compliance.md`（code 仓库 docs/architecture/economy/fiat-compliance.md） §4.2 | A31（契约层） | 五 |
@@ -188,3 +188,7 @@ A28/A33/A34/A42/A54/A55/A56/A57 八份评审与两份回归报告逐项核对完
 - **已接受不修的观察项不登记**：mobile-leaf 的 dial.rs sort key / presence helper 近亲重复（评审明示不修）、batch2b 履职观测键无老化（明示接受）、affair ladderDerive 向量自产自销（评审已人工对照 §13 逐条，备查）、relay 实测 §五遗留观察（纯口径备忘）。
 - **文档层吸收两处**：`architecture/p2p/org-gateway-mailbox.md` §5 补纵深观察项（org-mail 建议 1）；`architecture/plugins/plugin-background.md` 在线 API 行补「denied 不 reject」口径（org-batch3 建议 2）。
 - **与既有条目有交叠的不再重复登记**：community-sdk-shell-plugins-review 阻塞 3（签名主体）已由 product/todo #36 覆盖；org-card 收录面由 A27 覆盖；threshold/op-count 内核缺口由 A60 覆盖。
+
+### 追加（2026-10-10 范围拍板）
+
+- 用户拍板：架构 todo **全部 39 项**执行到底——含经济内核 A35-A37（撤销 10-07 暂缓）、批次五 A38-A40（提前启动）、A25 门限签名选型。roadmap/product todo 的暂缓口径随实现进度同步修订。
