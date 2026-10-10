@@ -4,10 +4,11 @@
 > 阶段一批）。§1 判定细化经评审核实前提勘误（「reset 必升 epoch」不成
 > 立）后按**评审修正版**（叠加 `deliver.ts ≤ acl.updatedAt` 条件）落地，
 > 架构师会签认可——见 §1 前提勘误；治本建议（reset_epoch 并入
-> acl.epoch 取 max）列 §1 末可后续项。来源：[review/org-f123-review](../../review/org-f123-review)
-> 建议 1/2、[review/org-f7-review](../../review/org-f7-review) 建议 1、
-> [review/org-f8-review](../../review/org-f8-review) 建议 1，外加两项口径确认
-> （§4/§5，无需裁决，开发直接做）。
+> acl.epoch 取 max）列 §1 末可后续项。来源：评审 org-f123-review
+> 建议 1/2、org-f7-review 建议 1、
+> org-f8-review 建议 1，外加两项口径确认
+> （§4/§5，无需裁决，开发直接做）。（评审报告为临时工件，已随 2026-10
+> 清理删除，原文留 git 历史。）
 
 ## 1. orgkey 暂存 DoS 面（f123 建议 1 / f8 建议 1）
 

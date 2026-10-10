@@ -1,7 +1,7 @@
 # org:meta 读-改-写脱节修复设计（F8：vv/内容脱节覆盖丢成员）
 
 > 状态：**已收口**（2026-09 落地，1184 测试全绿；评审
-> [org-f8-review](../../review/org-f8-review.md) 通过；联调收口 2026-09-03：
+> org-f8-review 通过；联调收口 2026-09-03：
 > org_orgq 连跑 15 轮全绿 + 8 场景全量 8/8，收侧「members 减少」WARN 观测
 > 归零，见 [testing/org-o2-acceptance](../../testing/org-o2-acceptance) §3 F8）。
 > 实施后回写：§2.3/§4 自愈链描述已按现实通道修正（orgsync 回推被信封

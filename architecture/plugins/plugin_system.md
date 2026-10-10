@@ -47,10 +47,10 @@
 - **事件模型**：内核 → 插件为 mpsc 事件入队（会话消息 / 异步能力结果 / 宿主查询）；插件 → 内核为同步 host 调用（`__spark_host_call` 分发 capability）；长时能力（sys.exec/fetch）启动即返、结果经事件队列回流兑现 JS Promise；
 - **bot 消息路由**：归属判定取会话落库的权威 `peerId`（`bot:{pluginId}:{botId}` 前缀），发送者即 bot 本人的消息不回投（防 echo 自激）；两条到达路径——本机发送在 `message_send_text` 显式 dispatch（该路径不发广播），多设备回同步 echo 由路由任务订阅 ChatReceived 广播转发；
 - **bot 在线状态的权威来源** = 后台运行时是否存活（`plugin-background-running` 命令）；
-- **能力安全**：`message.reply` 的 bot 身份由会话权威 `peer_root_id` 推导（插件不可伪造），且强制会话归属校验（`bot:{pluginId}:` 前缀），等价于桥层的 `assertOwnsContact`；docs 能力的域恒为插件 id；
+- **能力安全**：`message.reply` 的 bot 身份由会话权威 `peer_root_id` 推导（插件不可伪造），且强制会话归属校验（`bot:{pluginId}:` 前缀），等价于桥层的 `assertOwnsContact`；docs 能力的域恒为插件自身域（唯一兼容口：`plugin:{pluginId}` 根域——壳层 UI 桥历史数据面——可读写；空间根域、他插件域、组织域一律拒绝。ai-chat 曾享有的 `ai_chat_bots` 空间根域只读白名单已于 2026-10-10 退役：存量文档由内核一次性迁移器在插件后台启动前搬入插件自身域并删除旧档，见 `core/src/plugin/host_env/docs.rs` LEGACY_DOC_MIGRATIONS）；
 - **宿主反向查询**：`plugin_host_query`（2s 超时）→ 插件 `spark.onQuery(kind, fn)`，用于删除联系人守卫等「问插件」场景。
 
-**后台 JS API**（`PRELUDE` 注入，`spark-example/background.ts` 与 `ai-chat/background.ts` 为参考）：`spark.onMessage` / `spark.onQuery` / `spark.reply` / `spark.ensureBot` / `spark.log` / `spark.docs.{get,put,delete,query,defineCollection}` / `spark.sys.{exec,fetch}`（Promise）/ **`spark.feed.{deliver,pull,onReceive}`**（社交定向投递，与 iframe 侧 `sdk.feed` 同构；权限映射 `feed.deliver→feed:deliver`、出站 topic 前缀校验、onReceive 经 FeedReceived 按 topic 前缀过滤派发，见 [social-feed](social-feed) S9），`console.*` 映射宿主日志。
+**后台 JS API**（`PRELUDE` 注入，`spark-example/background.ts` 与 `ai-chat/background.ts` 为参考）：`spark.onMessage` / `spark.onQuery` / `spark.reply` / `spark.replyStream{Start,Chunk,End}`（流式回复） / `spark.ensureBot` / `spark.log` / `spark.docs.{get,put,delete,query,defineCollection}` / `spark.sys.{exec,fetch}`（Promise）+ `spark.sys.{execStream,fetchStream}`（流式变体，逐块经事件回流）/ **`spark.feed.{deliver,pull,onReceive}`**（社交定向投递，与 iframe 侧 `sdk.feed` 同构；权限映射 `feed.deliver→feed:deliver`、出站 topic 前缀校验、onReceive 经 FeedReceived 按 topic 前缀过滤派发，见 [social-feed](social-feed) S9），`console.*` 映射宿主日志。
 
 **脚本约束**：宿主直接 eval 脚本，**无模块解析**——后台入口必须是零依赖纯脚本（vite lib 模式多入口会把共享代码切 chunk，后台入口不得 import 任何运行时模块；`import type` 可用）。
 
@@ -107,7 +107,7 @@ assets/icon.svg        ← 静态资源
 | 运行时模块 | 根身份状态、我的空间列表、主动同步 | ✅ `sdk.runtime`（listMineOrganizations 等；`sdk.space` 上下文已实现（type/id/orgId，见 [空间与插件](spaces-and-plugins) 9.2）） |
 | 事件模块 | 订阅/取消订阅系统事件 | ✅ `sdk.events`（subscribe/unsubscribe，桥事件通道已落地） |
 | 消息模块 | 应用会话读写、卡片交互回调 | ✅ `sdk.messages`（sendAppMessage/listAppMessages/markRead/onCardAction + 卡片侧 triggerCardAction/requestCardHeight；`message:app` 高级权限，内核限流 10 条/60s） |
-| 系统代理模块 | 内核代理执行外部命令 / HTTP 请求（含流式） | ✅ `sdk.sys`（exec/fetch 整包 + fetchStream 流式——iframe 桥通路，五层管道见 [插件流式输出管道](plugin-streaming)；`system:exec` / `network:fetch` 高危权限，desktop 限定；QuickJS 后台侧仅非流式 exec/fetch） |
+| 系统代理模块 | 内核代理执行外部命令 / HTTP 请求（含流式） | ✅ `sdk.sys`（exec/fetch 整包 + fetchStream 流式——iframe 桥通路，五层管道见 [插件流式输出管道](plugin-streaming)；`system:exec` / `network:fetch` 高危权限，desktop 限定；QuickJS 后台侧整包与流式均已实现：`spark.sys.exec/fetch` + `spark.sys.execStream/fetchStream`，见 `core/src/plugin/runtime_data_hooks.rs`） |
 | 社交投递模块 | 定向投递、订阅收件、补读收件箱 | ✅ `sdk.feed`（deliver/onReceive/pull；`feed:deliver` 高级权限，内核限流 10 次/60s；接收侧 onReceive/pull 免权限）——权威设计见 [social-feed](social-feed) |
 | 通讯录只读模块 | 读通讯录（朋友/分组/标签） | ✅ `sdk.contacts`（listFriends/listGroups/listTags；映射 `contact:read` 高级权限，使用时询问）——为朋友圈「谁可以看」选择器等服务 |
 

@@ -193,8 +193,8 @@ legacy 平面 = org-share（推送）+ org-pull（反熵对账）+ 其 sync-stat
 
 ## 10. P2 评审疑点裁决（2026-09，org-p2-channel-review 建议 1/2）
 
-> 来源：[review/org-p2-channel-review](../../review/org-p2-channel-review)
-> §2.1 / §2.5。两项均为实施后回写，代码侧回归用例评审已补。
+> 来源：评审 org-p2-channel-review（临时工件，已随 2026-10 清理删除，
+> 留 git 历史）§2.1 / §2.5。两项均为实施后回写，代码侧回归用例评审已补。
 
 ### 10.1 stub 自举的 pdsync ts 覆盖窗口 → 裁决：压低 stub pmeta.ts = 0
 

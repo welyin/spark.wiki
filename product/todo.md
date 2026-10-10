@@ -18,6 +18,7 @@
 | 26 | **成员记录加类型字段（个人 / 组织）+ 加入协议按创世策略声明验证成员类型**（内核改造，含 UI 成员列表类型标记、邀请流程分流）；架构任务 A50 | `model.md`（code 仓库 docs/product/community/model.md） 修订节（2026-09-10 组织 / 共同体合并决策） | **部分完成**：内核已落地——`org/types/member.rs` `kind` 字段（org-genesis §3.2）+ `genesis.rs` `enforce_member_kind` 加入 / 共同体邀请验证（35d665b / 186f7a2）；UI 成员列表类型标记未见（app 侧无 memberKind 引用，2026-10-09 核实） | 2026-09-10 |
 | 27 | **副本健康度改按全副本设备计数**：内核 replica / health 计算与 UI 提示口径迁移，组织成员代理口径退役；架构任务 A51 | `membership.md`（code 仓库 docs/product/community/membership.md） §四修订（2026-09-10 拍板） | 未做（2026-10-09 核实：`core/src/org/replica.rs` 仍按（成员 × PC 设备）履职对计数，未迁移到 docs 的全副本设备口径） | 2026-09-10 |
 | 28 | **创世策略新增"接受的成员类型"声明字段与默认模板**（叶 = 仅个人、共同体 = 仅组织）、创建 / 设置 UI；架构任务 A52 | `model.md`（code 仓库 docs/product/community/model.md） 修订节（2026-09-10 组织 / 共同体合并决策） | 未做（2026-10-09 核实：GenesisPolicyRecord 无"接受的成员类型"声明字段，现为 domain_type 硬编码矩阵 `genesis.rs` `enforce_member_kind`；创建 / 设置 UI 未做） | 2026-09-10 |
+| 38 | **系统未读徽标 / 标题前缀聚合面上移壳层**：壳层基于内核会话快照（`messages.*` 命令域已有的会话列表 / 未读字段）自行聚合未读并维护系统徽标与窗口标题，不依赖任一聊天插件在场（换插件角标语义不变）；落地前插件版聊天迁移期无系统角标（communication §三缺口清单已补记） | spark-chat 评审（2026-10-07，U3 / R5）；`communication.md` §7.1 | 未做 | 2026-10-10 |
 
 ## affairs 事务
 
@@ -28,6 +29,8 @@
 | 20 | **治理模型重构：单点禁令 → 公示延迟禁令**：内核从"章程级必须集体决策"改为"公示 + 延迟生效 + 留痕（唯一硬约束）"，决策结构由组织策略声明、内核确定性求值；wiki 规格与代码同步重构（`wiki/architecture/community-affairs.md` §4.5"单点禁令/延迟否决解锁硬校验"、`org-signature`、`affair` 规格；代码 `org/sigset.rs` 策略求值与合入侧校验） | `governance.md`（code 仓库 docs/product/affairs/governance.md） 透明与延迟禁令节（2026-09-07 拍板 = A） | 未做；现状代码按单点禁令硬校验实现（2026-10-09 核实：`core/src/affair/rules.rs:143/324` multisig m<2 拒绝仍在，与 governance.md"决策结构自由声明、独断亦可"口径冲突，待重构） | 2026-09-07 |
 | 21 | **门限签名设计与实现**：可识别门限方案选型（**签名者可溯 = 硬前提**：谁参与了签名必须可查，不满足宁可不做）→ 设计一次到位 → 实现 + 向量测试。核心价值 = 组织对外单一稳定公钥（外部系统不懂 Spark 语义也能验签，对外交互场景）；策略语言需支持**分片分布声明**（哪些人持有分片、阈值多少）。签名形式集合 = anyAdmin / mOfN / threshold，组织策略自选 | `governance.md`（code 仓库 docs/product/affairs/governance.md） 组织签名节（2026-09-07 拍板：保留并做出来，不搞远期预留） | 未做；现状仅 `sigSetV` 版本字段预留（`credential/types.rs:188`；spark-threshold-vouch 是插件层门限担保，非内核门限签名） | 2026-09-07 |
 | 22 | **自我审查机制落地**：① 个人内容过滤规则（关键词 / 来源屏蔽 / 分类）——客户端 / 插件实现，内核零改动；② 组织域内容处置操作（折叠 / 移除本域内容，公示 + 留痕 + 可申诉）；③ indexer 索引侧过滤 | `public-topics.md`（code 仓库 docs/product/affairs/public-topics.md） 自我审查节（2026-09-07 拍板：内核不做内容理解，判断归人 / 组织 / 插件） | **部分完成**：① 个人内容过滤规则已落地（spark-chat `filter-rules.ts` + FilterSettings.vue，35d665b A20）；② 折叠已有（affair Moderate/fold op + 主持人展示层折叠）、移除本域内容未做；③ indexer 索引侧过滤未做 | 2026-09-07 |
+| 32 | **participation 阶梯门槛的内核强制**：内核 op 入站链与关闭条件计数路径均不按阶梯门槛过滤（仅 ladderParams 静态检查），门槛只靠客户端收敛——绕过 UI 的客户端可任意投票入日志，§5.5「门槛必须可验证」落空一半；spark-affairs 侧已先在计票层按名册过滤缓解（planResolution，21322b2），内核强制点需单独立项 | `wiki/architecture/community-affairs.md` §5.5；spark-affairs 评审（2026-10-07，待核 1 / S10） | 未做（2026-10-10 核实：`core/src/affair/rules.rs:400-402` 仅静态检查，op 入站链无阶梯卡点） | 2026-10-10 |
+| 33 | **applyOrgEffects 回执写入门禁口径拍板**：回执写入是否要求调用方为目标 org 的成员 / 管理员（当前仅 affairs:write 桥权限 + 本机 `org:effectrcpt:` 留痕）；维持现状则回执对外证明力文案统一按「本机受理留痕」降级（wiki/community-affairs §7.2 注记与 spark-affairs UI 已先行降级，2026-10-10） | spark-affairs 评审（2026-10-07，待核 5 / P5） | 待拍板 | 2026-10-10 |
 
 ## economy 经济
 
@@ -48,6 +51,30 @@
 | 29 | **公开发布开关对插件暴露**：`sdk.affairs.create` 增公开发布声明位（或独立 publish 接口），复用已落地的 C10 `indexer_publish_meta` 通路；community-affairs §8 已定「declareCollection 增公开发布开关为参数化扩展」口径 | `bootstrap-plugins/decisions.md` 档二-2（2026-10-09 拍板） | 未做（对应架构 A55） | 2026-10-09 |
 | 30 | **组织预置插件清单机制**：组织策略增「预置插件清单」（组织管理 / 壳层能力），解决公告全员可达边界；机制落地前 MVP 以组织内安装引导文案缓解，公告验收按「已装插件成员」口径执行 | `bootstrap-plugins/decisions.md` 档二-10（2026-10-09 拍板） | 未做（对应架构 A58） | 2026-10-09 |
 | 31 | **SDK 运行信息注入**：桥握手 ctx 注入 appVersion / platform / 壳版本（壳层小改）；注入前 MVP 用户手填版本号 | `bootstrap-plugins/decisions.md` 档二-9（2026-10-09 拍板） | 未做（对应架构 A57） | 2026-10-09 |
+| 34 | **SDK 补 `identity.publicKey` 只读查询面**：消除 spark-affairs `ensureActor` 以一次签名调用（`spark-affairs:actor-probe`）探测公钥的副作用（多触发一次 identity:sign 使用时询问语义） | spark-affairs 评审（2026-10-07，S8 / §2.4） | 未做 | 2026-10-10 |
+| 35 | **indexer 目录查询面进桥 / SDK**：`plugin_affairs_indexer_directory/query` 已注册 Tauri 命令（`app/src-tauri/src/lib.rs`）但未进桥 dispatcher / `sdk.affairs`，公共目录「能查的命令在内、插件够不着」；与 #29 发布开关配套（发布 + 搜索才构成公共目录闭环） | spark-affairs 评审（2026-10-07，S9 / 待核 4）；`bootstrap-plugins/project.md` §9.3 | 未做 | 2026-10-10 |
+| 36 | **个人 / 公共身份签名面（平台拍板）**：插件以用户个人身份签名（而非插件域身份）的 SDK / 内核面；决定「一人一票 = 一人」语义与公共履历承诺能否成立。spark-affairs 的 identityMode 开关已于 2026-10-10 移除（名不副实，载荷自报标签无密码学效力），本面落地前各插件不得再引入同类开关 | spark-affairs 评审（2026-10-07，P3 / 待核 3）；前轮评审 community-sdk-shell-plugins-review 阻塞 3 遗留 | 待拍板 | 2026-10-10 |
+| 37 | **affair-ui 共享库件抽取**：讨论流时间线、阶梯名册、决议状态呈现、按创世关注等展示层按 plugin-types 库依赖机制抽为共享库包（纯代码无数据域），spark-affairs 与 spark-project 构建期复用，防两套平行实现漂移；spark-affairs 的 model.ts 视图映射与子组件（AffairLadderCard / AffairResolutionCard 等，2026-10-10 已拆分）是首批候选内容 | spark-affairs 评审（2026-10-07，R3.2）；依赖 #25 库包机制 | 未做 | 2026-10-10 |
+| 39 | **应用会话迁入聊天插件的 SDK 契约**：SDK 需补「聊天应用代管全部应用会话」数据面（appList / appMarkRead / appDeleteConversation 等；现有 listAppMessages 只服务本插件自己的服务号），先补契约再按 communication §4.2 把应用会话列表从壳层挂载区迁入 spark-chat | spark-chat 评审（2026-10-07，U4 / R6.2）；`communication.md` §4.2 | 未做 | 2026-10-10 |
+| 40 | **SDK 通讯录事件面带空间标识**：`sdk.contacts.onChanged` 载荷增 `{scope:'personal'} \| {scope:'org',orgId}`（或拆 onPersonalChanged / onOrgChanged），桥侧按内核事件来源填充；spark-contacts sdk-host 的一变双发伪事件合成（ContactsSynced + OrgSynced 双重全量重拉）随之删除 | spark-contacts 评审（2026-10-07，U2 / R5） | 未做 | 2026-10-10 |
+| 41 | **名片解析内核化**：SDK 增 `contacts.parseCard(text)`（四种格式解析 + 地址裁剪 + 签名名片验签，复用内核 `sort_addresses` / `trim_qr_addresses` 唯一权威实现）；spark-contacts card.ts 解析面届时删除，`sendRequest` 入参 peerId / addresses 由内核从名片原文自行提取（插件只递原文）；落地前需拍板内核 `contact_send_request` 对插件上行寻址的信任 / 校验口径（评审待核 2） | spark-contacts 评审（2026-10-07，U3 / R3） | 未做 | 2026-10-10 |
+| 42 | **插件与壳层的构建期 / 类型双漂移面收敛**：plugins/* 的 vite alias 与 package.json 锚定 `app/node_modules` 深路径（app 依赖升级静默击穿全部插件构建）+ 壳层 DTO 本地同形拷贝双写（各插件 host-types.ts）；随 #25 库包机制 / 构建工具链一并收敛 | spark-chat 评审 S4、spark-contacts 评审 U5（2026-10-07）；依赖 #25 | 未做 | 2026-10-10 |
+| 43 | **内置插件发行口径拍板**：内置插件是否约定随壳层升级、不走插件自更新通道——拍板后统一处理 manifest `package.updateManifestUrl` 空串（spark-chat / spark-contacts；ai-chat / spark-moments 已填仓库清单 URL） | spark-chat 评审（2026-10-07，S3 / 待核 4） | 待拍板 | 2026-10-10 |
+| 44 | **沙箱 iframe 平台能力实测清单**：`sandbox="allow-scripts"` 下 `navigator.clipboard.writeText` 与 Blob `anchor.download` 在 WebView2（Windows）/ WKWebView（macOS）/ Android WebView 的实际放行行为（spark-chat FilterSettings「沙箱内可用」注释断言需实测背书；spark-contacts 复制邀请码已有 try/catch 兜底）；含 spark-contacts 移动壳加载路径走查 | spark-chat 评审待核 1、spark-contacts 评审待核 1 / 4（2026-10-07） | 未做（待实测） | 2026-10-10 |
+| 45 | **消息 id 前端生成的碰撞口径**：多设备同毫秒并发发送的 `m{ts}-{seq}` 碰撞下，内核幂等去重对「同 id 不同内容」的处理（丢弃 / 拒绝 / 覆盖）需核实并视危害升级（seq 每页面会话复位）；必要时 id 生成改 uuid 或内核分配 | spark-chat 评审（2026-10-07，S1 / 待核 5） | 待核 | 2026-10-10 |
+| 46 | **插件实例跨账号生命周期核实 + 插件分类体系文档**：① 壳层登出 / 切换账号是否保证销毁全部插件 iframe——若是，`resetMessagesCache` / `resetFilterRulesCache` 无运行态调用方不构成跨账号泄漏；若否，则为跨账号消息缓存残留（隐私问题，需升硬伤）；② `foundation` 分类预期用途无文档定义，spark-chat 等内置基础应用是否归 `foundation` 待分类体系文档确认 | spark-chat 评审（2026-10-07，S6 / 待核 2、S8 / 待核 6） | 待核 | 2026-10-10 |
+| 47 | **spark-minichat 端到端验收补全**：以真实 .spkg 走完「市场 / 侧载安装 → 读写同一数据」整链路（目前仅渲染进程双桥单测 builtin-chat-data-sharing）；打包脚本入口核实（plugins/scripts 通用 build-plugin-package.mjs 是否支持 minichat）；组织空间会话在样例 UI 的实机走查 | spark-minichat 评审（2026-10-07，待核 1 / 2 / 3） | 未做 | 2026-10-10 |
+| 48 | **spark-contacts bundle 瘦身**：产物 2.1 MB（Element Plus + jsQR 全量打进）按需引入或评估轻量组件库 | spark-contacts 评审（2026-10-07，S2） | 未做（低优先级） | 2026-10-10 |
+| 49 | **ai-chat 双实现收敛与记忆口径统一（U2/R4 全量）**：插件内聊天改为复用 bot 会话（收发都走内核消息），`service.ts` 的 provider 注册表退役（消除与 background.ts 的双份后端调用实现）；主聊天窗口路径从内核会话历史取最近 N 条构建 messages 上下文（openai/ollama 记忆对齐 codebuddy 的 session resume），需内核向 QuickJS 后台暴露会话历史只读面。UX 形态与内核 API 面均需拍板。**已做部分**（2026-10-10）：两侧 SSE/Ollama 解析器口径由 `plugins/ai-chat/tests/backend-parity.test.ts` 双端锚定；codebuddy 会话续接改 resume-first 自愈（S5 消化） | ai-chat 评审（2026-10-07，U2 / R4） | 待拍板 | 2026-10-10 |
+| 50 | **SDK 内核加密 secret 存储能力（平台级）**：插件持引用、内核保管明文、使用时由内核注入请求头；ai-chat 为首个消费方（现状兜底：apiKey 拆 `scope:"local"` 机密集合 + https 强制 + 日志纪律，评审 R1.1–1.5 已落地） | ai-chat 评审（2026-10-07，R1.6） | 待拍板 | 2026-10-10 |
+| 51 | **org 空间 bot 会话可达性核实（一般化）**：其他成员能否向 `bot:{pluginId}:*` 会话投递消息——个人空间已证不可（`core/src/message/inbound_dm/chat.rs:186-194`，对端消息一律按 from 推导会话），org 空间会话模型未逐行核实；若可达，codebuddy 类 exec 后端构成对 bot 宿主机的远程 prompt-injection→exec 驱动面。对一切在 org 空间跑后台 bot 的插件普遍成立（ai-chat 已收敛 personal 空间而豁免，spark-example 等仍在 org） | ai-chat 评审（2026-10-07，待核 1） | 待核 | 2026-10-10 |
+| 52 | **sled 静态加密（平台级）**：插件文档与 local scope 机密集合落盘为明文（仅身份文件有 scrypt 加密）；apiKey 已保证不出本机（#50 前置兜底已落地），静态加密属纵深防御，若有内核计划可重估优先级 | ai-chat 评审（2026-10-07，待核 4） | 待拍板 | 2026-10-10 |
+| 53 | **spark-feedback 内置 Spark 议题创世与常量回填**：`BUILTIN_SPARK_AFFAIR_ID` 现为占位空串（`code/plugins/spark-feedback/model.ts:33`），档三-15 三路兜底的「内置路」生效前提 = Spark 自身议题创世后回填常量；回填前自动降级到「已关注议题 / 公共目录搜索」两路（搜索路待 #35） | `bootstrap-plugins/decisions.md` 档三-15；spark-feedback 评审遗留 | 未做（占位空串，内置路空转） | 2026-10-10 |
+| 54 | **spark-forum 后续项**：① 回复验签入口（主题验签徽标已有，回复楼层缺验签 UI 入口；forum.md 主题详情页口径含验签徽标）；② 通知台账「发送 ↔ 标记已送达」双轮并发瑕疵复核（A61 迁 sdk.data local 后仍需核并发安全） | `bootstrap-plugins/forum.md`；spark-forum 评审建议 | 未做 | 2026-10-10 |
+| 55 | **spark-kanban 后续项**：① `listAffairCards` O(N) 全日志读 → 提 SDK backlog（readGenesis / 创世摘要查询出口）；② 多终态列映射（档三-21 列—状态映射的扩展，设计迭代）；③ 状态操作排序冗余简化（代码质量项）；④ 查询上限的分页 / 检索（forum / release-manager 同口径，当前视图层已加「仅显示最近 N 条」如实标注兜底） | `bootstrap-plugins/kanban.md`；spark-kanban 评审建议 | 未做（截断标注已落地） | 2026-10-10 |
+| 56 | **spark-project 库件锚定提升与代码视图接入**：git-repo 库件已就位（lib.ts + namespace 参数化，commit ec0a6b2），project 侧提升 vendor 锚定 commit 即可接入代码视图；顺带：PR 处置载荷的合并回执字段回接（档一-3「回执即生效」的展示闭环）；vendor kanban 副本旧式 localStorage 台账随锚定提升自然更新（上游已修） | `bootstrap-plugins/project.md` §9；spark-project 评审遗留 | 未做 | 2026-10-10 |
+| 57 | **公开议题的子事务可发现性拍板**：子事务不带 publish 位，公开议题下子事务的公共目录可发现性未见权威口径（与 #29 发布开关语义相关） | spark-project 评审遗留；`bootstrap-plugins/decisions.md` 档二-2 | 待拍板 | 2026-10-10 |
+| 58 | **插件验签的 publicKey 与声称身份绑定校验（域身份目录前置）**：forum / announcement / release-manager 的验签均不校验签名 publicKey 与声称的 author / publisher rootId 绑定（插件群同姿态的既定缺口）；域身份目录能力落地后统一补 | 三插件评审遗留确认（2026-10-09） | 待拍板（依赖域身份目录） | 2026-10-10 |
 
 ## 文档治理（决定已做出、清理未执行）
 
@@ -110,6 +137,33 @@
 | 29 | plugin-sdk `sdk.affairs` 门面（packages/plugin-sdk src/bridge）、`core/src/index/`（C10 indexer_publish_meta 通路已落地，复用） |
 | 30 | 组织策略线形（`core/src/org/`）、组织管理应用（`code/app/src`）/ 壳层预置安装流程 |
 | 31 | 壳层插件宿主（`code/app/src-tauri`）、plugin-sdk 桥握手 ctx |
+| 32 | `core/src/affair/rules.rs`（ladderParams 静态检查处）、op 入站链（`kernel/op.rs` / `affair_ops.rs`）、关闭条件计数（`affair/close.rs`） |
+| 33 | `core/src/kernel/affair_ops.rs`（affair_apply_org_effects 门禁）、`wiki/architecture/community-affairs.md` §7.2 回执口径 |
+| 34 | plugin-sdk `sdk.identity` 模块（packages/plugin-sdk）、桥 dispatcher identity 面 |
+| 35 | `app/src-tauri/src/lib.rs`（已注册命令）、桥 dispatcher、`sdk.affairs` 门面、`core/src/index/` |
+| 36 | 平台身份 / 签名面（`core/src/identity/`、plugin-sdk `sdk.identity`）；各事务插件投票语义 |
+| 37 | `plugins/spark-affairs`（model.ts 视图映射 + 卡片子组件）、`plugins/spark-project`、plugin-types 库包机制（#25） |
+| 38 | 壳层未读聚合（`code/app/src` 标题 / 徽标面、`app/src-tauri` system-set-badge）；`core` message 模块会话快照（已有） |
+| 39 | plugin-sdk `sdk.messages`（packages/plugin-sdk）、桥 dispatcher、spark-chat（应用会话列表 UI 迁入） |
+| 40 | plugin-sdk `sdk.contacts` 事件面、`core/src/contact/`（事件来源标识）、spark-contacts sdk-host（伪事件合成删除） |
+| 41 | `core/src/contact/`（parseCard + 验签 + send_request 校验口径）、plugin-sdk `sdk.contacts`、spark-contacts card.ts（届时删除） |
+| 42 | `code/plugins/*/vite.config.ts` 与 package.json、各插件 host-types.ts、#25 构建工具链 |
+| 43 | 各内置插件 manifest `package.updateManifestUrl`、壳层升级 / 插件自更新通道（`app/src-tauri` market） |
+| 44 | `PluginIframeHost.vue` 沙箱属性、spark-chat FilterSettings / spark-contacts NewFriendsPanel（clipboard / Blob 实测） |
+| 45 | spark-chat `store.ts`（消息 id 生成）、`core/src/message/`（幂等去重口径核实） |
+| 46 | 壳层插件宿主生命周期（`code/app/src`，登出 / 切账号 iframe 销毁）、`docs/product/plugins/`（category 分类体系定义） |
+| 47 | `code/plugins/spark-minichat`、`plugins/scripts/`（打包脚本）、`app/src-tauri` market 安装链路 |
+| 48 | `code/plugins/spark-contacts/vite.config.ts`（Element Plus / jsQR 打包面） |
+| 49 | `code/plugins/ai-chat`（ChatView / service.ts provider 注册表退役、background.ts）、`core/src/plugin/`（后台会话历史只读面）、`core/src/message/`（会话历史读取） |
+| 50 | plugin-sdk（secret 引用面）、`core/src/plugin/host_env/`（内核注入请求头）、`code/plugins/ai-chat`（首个消费方） |
+| 51 | `core/src/message/`（org 空间会话归属 / inbound 路由核实）、在 org 空间跑后台 bot 的插件（spark-example 等） |
+| 52 | `core/src/storage/`（sled 落盘层）、身份文件加密既有实现（`core/src/identity/`）参照 |
+| 53 | `code/plugins/spark-feedback/model.ts`（BUILTIN_SPARK_AFFAIR_ID 常量）、Spark 自身议题创世（运营动作） |
+| 54 | `code/plugins/spark-forum`（ForumView 回复楼层验签入口、service 通知台账两轮写入） |
+| 55 | plugin-sdk `sdk.affairs` 查询面（readGenesis / 创世摘要出口）、`code/plugins/spark-kanban`（model/service 排序与列映射） |
+| 56 | `code/plugins/spark-project`（vendor 锚定 + spark-libraries.lock.json + 代码视图）、`code/plugins/spark-git-repo`（库件） |
+| 57 | `wiki/product/bootstrap-plugins/project.md`、档二-2 发布开关语义（子事务可发现性） |
+| 58 | plugin-sdk `sdk.identity` 验签面、`core/src/identity/`（域身份目录）、forum / announcement / release-manager 验签入口 |
 
 ---
 
@@ -164,3 +218,58 @@
 - **新增 #30**：组织预置插件清单机制（档二-10，组织策略增预置清单；落地前 MVP 安装引导文案缓解；对应架构 A58）。
 - **新增 #31**：SDK 运行信息注入（档二-9，桥握手 ctx 注入 appVersion / platform / 壳版本；对应架构 A57）。
 - 附二同步补 #29 / #30 / #31 影响面映射行。
+
+---
+
+## 2026-10-10 登记记录
+
+> 来源：spark-affairs 评审（wiki/review/spark-affairs-review.md，2026-10-07）处置完毕——硬伤 H1（投票闭环）/ H2（message-card 白名单）已于当日修复（21322b2），插件侧剩余项（P3 identityMode 开关移除、P4 affairTypes 修正、P5 回执文案降级、S6 计票名册过滤、S7 详情组件拆分）本次全部落地，平台缺口 / 待拍板项登记如下，评审文件随之退役删除。
+
+- **新增 #32**：participation 阶梯门槛的内核强制（评审待核 1 / S10）。
+- **新增 #33**：applyOrgEffects 回执写入门禁口径拍板（评审待核 5 / P5 平台侧）。
+- **新增 #34**：SDK 补 identity.publicKey 只读查询面（评审 S8）。
+- **新增 #35**：indexer 目录查询面进桥 / SDK（评审 S9 / 待核 4，与 #29 配套）。
+- **新增 #36**：个人 / 公共身份签名面平台拍板（评审 P3 / 待核 3，前轮阻塞 3 遗留）。
+- **新增 #37**：affair-ui 共享库件抽取（评审 R3.2，依赖 #25）。
+- 评审待核 2（读授权门禁口径）核实结论：read-gate 落地在内核 orgsync 查询面，spark-affairs 零托管集合、零凭证消费，机制对本插件不适用，无待办。
+- 评审待核 6（message-card 白名单扩表）已随 21322b2 落地（桥白名单补 affairs 只读面），无待办。
+- 附二同步补 #32–#37 影响面映射行。
+
+---
+
+## 2026-10-10 登记记录（spark-chat / spark-contacts / spark-minichat 评审处置）
+
+> 来源：三份评审（wiki/review/spark-chat-review.md、spark-contacts-review.md、spark-minichat-review.md，2026-10-07）处置完毕——四处硬伤已于 10-07/09 修复（chat H1 friendOf 桩接 `contact:read` 只读面 / H2 链接 scheme 白名单；contacts H1 意图通道 sdk.navigation / H2 camera allow 按 manifest.deviceCapabilities 下发），本次插件侧剩余项落地（chat U1–U4、S2/S5/S6/S7；contacts U1/U3/U4/S4；minichat U1/U2、S1–S4），平台缺口 / 待核项登记如下，三份评审文件随之退役删除。
+
+- **新增 #38**：系统未读徽标 / 标题前缀聚合面上移壳层（chat 评审 U3 / R5；communication §三缺口清单已同步补记）。
+- **新增 #39**：应用会话迁入聊天插件的 SDK 契约（chat 评审 U4 / R6.2）。
+- **新增 #40**：SDK 通讯录事件面带空间标识（contacts 评审 U2 / R5）。
+- **新增 #41**：名片解析内核化（contacts 评审 U3 / R3，含内核 send_request 校验口径拍板 = 评审待核 2）。
+- **新增 #42**：插件与壳层的构建期 / 类型双漂移面收敛（chat 评审 S4 + contacts 评审 U5，依赖 #25）。
+- **新增 #43**：内置插件发行口径拍板（chat 评审 S3 / 待核 4）。
+- **新增 #44**：沙箱 iframe 平台能力实测清单（chat 评审待核 1 + contacts 评审待核 1 / 4）。
+- **新增 #45**：消息 id 前端生成的碰撞口径（chat 评审 S1 / 待核 5）。
+- **新增 #46**：插件实例跨账号生命周期核实 + 插件分类体系文档（chat 评审待核 2 / 6）。
+- **新增 #47**：spark-minichat 端到端验收补全（minichat 评审待核 1 / 2 / 3）。
+- **新增 #48**：spark-contacts bundle 瘦身（contacts 评审 S2，低优先级）。
+- contacts 评审 S1（organization 域 SDK 面）此前已登记（`code/app/TODO.md`「默认内置插件」节 + communication §三缺口清单），不重复建行；待核 3（「发消息」兜底路径）随 H1 修复（sdk.navigation 落地）消解，无待办。
+- 附二同步补 #38–#48 影响面映射行。
+
+---
+
+## 2026-10-10 登记记录（六个自举插件评审处置）
+
+> 来源：六份评审（wiki/review/spark-{feedback,forum,announcement,kanban,release-manager,project}-review.md，2026-10-09）处置完毕——硬伤与不合理项均已于合入前修复（见各评审「已修」节与对应 commit），本次落地插件侧建议项并登记遗留，六份评审文件随之退役删除。
+>
+> 本次落地（插件侧建议项，测试全绿）：feedback `isValidCid` 别名拆分；forum 板块名 / 简介服务层纵深校验 + 摘要 200 字符硬约束（板块名脏数据截断）+ 查询上限「仅显示最近 N 条」标注；announcement 撤回验签 UI 入口 + 撤回弹窗带标题 + 撤回 orgId 复核防御（`findApplicableRetraction`）；kanban statusKey 判重 + 绑定键 / 签名载荷分隔符消歧（`\n`）+ `submitStatusOp` 双 readLog 合并；release-manager 发布单 id 确定性派生（`releaseIdOf`，append-only 拒重兜底幂等）+ 「核验通过」标签改「哈希核验通过」+ 版本上报 trust 服务层枚举收敛 + 查询上限截断标注 + 登记向导补签名材料资产手工录入区（`extraArtifacts`）+ 移动端核验服务层拒绝（platform 注入，档二-8）。
+>
+> decisions.md 同步：档二-4 补录「插件加载时补发 = 用户打开插件视图时」口径澄清（验收按「已装且打开过插件的成员」执行）；档二-11 补录验收编号勘误（以 release-management.md §8 编号为准）。
+
+- **新增 #53**：spark-feedback 内置 Spark 议题常量回填（档三-15 内置路前提）。
+- **新增 #54**：spark-forum 回复验签入口 + 通知台账双轮并发瑕疵复核。
+- **新增 #55**：spark-kanban 后续项（listAffairCards 全日志读 SDK backlog、多终态列映射、排序冗余简化、查询上限分页）。
+- **新增 #56**：spark-project 库件锚定提升与代码视图接入（含 PR 合并回执字段回接、vendor 副本随锚定更新）。
+- **新增 #57**：公开议题的子事务可发现性拍板。
+- **新增 #58**：插件验签 publicKey 与声称身份绑定校验（域身份目录前置，插件群同姿态）。
+- 已登记不重复建行：公共目录搜索路（#35）、两节点真机验收（#10，含 release-manager 档二-11 实机流量观测）、SDK 运行信息注入（#31，release-manager 服务层 platform 参数已先行就位）、updateManifestUrl / package 字段随仓库锚定分发迁移补齐（各设计稿 manifest 节均已注明）、maintainers 插件域身份口径（decisions.md 实施期补录已在）。
+- 附二同步补 #53–#58 影响面映射行。

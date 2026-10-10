@@ -177,6 +177,10 @@ C9 已落地的最小命令层（内核 affair/credential/policy 门面薄壳 + 
 > 权限（manifest 声明 + 安装授权，src-tauri `market/permissions.rs` 与桥 dispatcher
 > `CALL_PERMISSIONS` 逐字对齐）。`affairs.onChange` 事件订阅归 `affairs:read`（读面
 > 权限位，订阅不经 call 表，门控在宿主桥 AffairChanged 转发处强制，2026-10-09 拍板）。
+> `applyOrgEffects` 回执口径（2026-10-10 明确）：`org:effectrcpt:` 是**本机受理留痕**——
+> 内核只按 `affairs:write` 桥权限放行，不校验调用方与目标组织的成员/管理员关系；
+> 其证明力为「本机已受理应用」，不是「组织确认生效」凭据。是否加组织关系门禁待协议层
+> 拍板（wiki/product/todo.md）；插件客户端的对外文案一律按此降级口径表述。
 > 未落地项（凭证验证/注销查询、策略发布合入）归后续波次。
 
 ### 7.3 插件

@@ -32,6 +32,20 @@
 | A58 | 组织策略「预置插件清单」机制（组织管理/壳层；机制落地前 MVP 安装引导文案缓解，公告验收按「已装插件成员」口径） | decisions 档二-10 | 组织策略线形（`core/src/org/`）、组织管理应用/壳层 | 无 | 三（不标自举优先，MVP 有降级路径） |
 | A59 | 仓库锚定通路更新探测补全（plugin-release checkForUpdates/upgrade 只认内置目录的已知限制） | decisions 档二-11 | `plugin-dist/plugin-release.md`（code 仓库 docs/architecture/plugin-dist/plugin-release.md） | 无 | backlog（验收④已拍板走内置目录链路） |
 | A60 | 内核 threshold 关闭条件支持 payload.kind filter + op-count 按操作者去重（2026-10-07 投票闭环修复时发现的两个内核缺口：rules.rs 约 L242 只读 base/ratio 无法表达赞成票比例、op-count 不去重可刷票） | decisions.md 内核 backlog | `core/src/affair/rules.rs`、`affairs/affair-model.md`（code 仓库 docs/architecture/affairs/affair-model.md） | 无 | 四 |
+| A62 | 平台权限裁剪与 `mobileReadonly` 字段线形补入分发规格（档二-6 残余：system:exec 声明位置已统一进 permissions 并随设计稿 v0.2 落实，剩余 = 按平台裁剪/拆包与 mobileReadonly 字段线形，随分发规格一并补） | decisions 档二-6 | `plugin-dist/`（code 仓库 docs/architecture/plugin-dist/）、manifest schema | A33（已落地，CLI 工具链可承载） | backlog |
+| A63 | `org:sync` 权限必要性统一口径：dev-guide §5 与新插件数据 API 文档对齐后，七插件统一加或统一去（forum / announcement / release-management 现声明，project / kanban / feedback 未声明） | decisions 档二-7 | `docs/dev/plugin-development-guide.md`（code 仓库）、插件数据 API 文档 | 无 | backlog |
+| A64 | 测试补强合集：① C9 凭证/策略内核门面五方法（credential_list_held / present_holder_proof / query_verifiers / policy_read / submit_draft）零测试——按 tempdir 真内核惯例补门面测试（重点钉 holder 公钥绑定拒绝分支、损坏声明 fail-closed、prev 草稿比较链）；② `market/permissions.rs` normalize/resolve 纯函数零单测 + 非法权限静默过滤无日志/安装侧提示；③ C7 删除面 grep 型守卫测试（禁 `org:acl:`/`orgkey:`/`grant_access` 出现在非注释上下文，防回潮）。2026-10-10 核实：①②③ 均未做 | 评审遗留（community-credential-policy-review 建议 2；community-sdk-shell-plugins-review §3 遗漏清单） | `core/src/kernel/credential_ops.rs` / `policy_ops.rs`、`app/src-tauri/src/market/permissions.rs` | 无 | 四 |
+| A65 | S3 恒执行护栏测试重建：stall_tests 删 S2 两例时带走了「阶段挂起时 S3 hello 恒执行」的护栏（F6 硬修复语义），改写为 S0/S1 挂起形态重建护栏。2026-10-10 核实：stall_tests.rs 头注自述两例已删、替代护栏未建；e2e scenario_org_sync_stall.py 已随 P3 不存在，无需处置 | 评审遗留（org-p3-retire-review 建议 1） | `core/src/kernel/org_sync/stall_tests.rs`、`architecture/sync/org-sync-stall-fix.md` §3.2 | 无 | 四 |
+| A66 | P4 legacy 回退拆除：JOIN_VIA_ORGSYNC 回退开关 + legacy 入站 handler（org-pull 响应 / org-share 合入 / ack 接收）退役，门禁条件按设计 §11 冻结清单执行；顺带复核 `orgsync_round_with_peer` 返回 `synced:1`（hello 发出即记）的语义膨胀 | 评审遗留（org-p3-retire-review 建议 2/3 + 设计 §11 既定阶段） | `architecture/sync/org-member-split-and-legacy-retirement.md` §11 | 设计 §11 触发条件 | 四 |
+| A67 | 存证锚定远端合入不挂刷新：orgsync 合入改链头不触发锚定（规格触发口径 = doc 写/删 + 启动兜底，远端缝隙自愈收敛）；治理面若要求锚更贴链头，在入站 apply 的 evidence 追加点补挂。2026-10-10 核实：`kernel/inbound_dm/orgsync/data.rs` evidence 块仅分叉检测留档，无刷新 | 评审遗留（evidence-anchor-review 建议 1） | `architecture/sync/evidence-anchoring-export.md` §6 | 无（规格外增强，先观察） | backlog |
+| A68 | affair 暂存容量卫生：OpLog 内存 pending（未知 prevOpHash 暂存）无界 + affairsync 持久暂存无上限——恶意刷未知引用可撑内存，加容量上限/淘汰策略（orgkey 暂存三层防护同手法）。2026-10-10 核实：`affair/op.rs` pending Vec 仍无界 | 评审遗留（community-affair-review 提示 1） | `core/src/affair/op.rs`、`core/src/sync/affairsync/` | 无 | 四 |
+| A69 | org 小修合集：① orgq 写入分支吞错（`orgq.rs` `let _ = put_personal(...)` 失败仍 return true）对齐删除分支如实上报；② `org_add_member` 直达路径无对账触发（先邀请后直达加人 → outbound pending 悬置至下次 org:meta 合入自愈，低频）——facade 补一行对账调用。2026-10-10 核实：两处均未做 | 评审遗留（org-vv-fix-review 建议 2；org-batch3-review 建议 1） | `core/src/kernel/inbound_dm/orgq.rs`、`core/src/kernel/org_ops.rs` | 无 | 四 |
+| A70 | SQLite 后端后续：① batch COMMIT 失败路径补显式 ROLLBACK 防御（现依赖 SQLite 自动回滚）；② crates.io 可达后评估迁回 rusqlite（自持 FFI 面随之删除，偏差三处注记随之撤）。2026-10-10 核实：① 未做（sqlite.rs COMMIT 失败直返错误） | 评审遗留（sqlite-backend-review 建议 2/3） | `core/src/storage/sqlite.rs`、`architecture/sqlite-backend.md` 头注 | ② 依赖网络环境 | backlog |
+| A71 | Android 可重建性/生命周期：① `app/src-tauri/gen/android/` 放手写件清单 README（MainActivity.kt 定制 + KeepAliveService/NotificationHelper/NetworkHelper 三手写 Kotlin 件，`tauri android init` 重建会丢）；② NotificationHelper 持 MainActivity 的 GlobalRef 无 onDestroy 反注册（configChanges 全量声明下窗口≈进程死亡，观察项）。2026-10-10 核实：README 无 | 评审遗留（android-keepalive-review 建议 1/2） | `code/app/src-tauri/gen/android/` | 无 | backlog |
+| A72 | 市场索引 org 域覆盖二期（mkt:ann 现仅 pdsync 个人域类目；org 集合覆盖 + 协议守护评审）+ LRU 裸删除的墓碑化打磨（随存量迁移一起）。2026-10-10 核实：mkt:ann 仅 pdsync 注册 | 评审遗留（mobile-leaf-mode-review §六遗留） | `core/src/sync/pdsync.rs`、`architecture/p2p/`（市场索引通路） | 无 | backlog |
+| A73 | login.rs（766 行）/ host/mod.rs（707 行）超 650 硬线拆分（存量超限；手法参考 batch2 已验证的 host_env/orgsync 两例）。2026-10-10 核实行数 | 评审遗留（org-p1-split-review 建议 1） | `core/src/kernel/identity/login.rs`、`core/src/kernel/host/mod.rs` | 无 | 四 |
+| A74 | 工程卫生专项：① 全仓 rustfmt 漂移（本机 rustfmt 与全仓风格不一致，fmt 检查无信号价值——统一工具链版本或 CI 固定）；② 存量 flaky 用例加固（`kernel_orgsync_inbound::deliver::member_online_write_denied_maps_access_denied` 时序竞态、`kernel_plugin_runtime` QuickJS 线程时序面） | 评审遗留（org-vv-fix/f6/f7/f8/f123/batch1/batch2/batch2b/batch3/p1/p2/p3、sqlite-backend 多轮反复挂账） | code 仓工具链 / CI、`core/tests` | 无 | 四 |
+| A75 | 评审 nit 合集（顺手修，不单独排期）：① 注销链「链属于该 issuer」从隐式（验签公钥）改显式 identity 相等断言（verify_not_revoked 加一行）；② community 线形 serde 未知键策略评估（提交入口 round-trip 比对或 deny_unknown_fields，需兼容口径规格背书）；③ F8 原语 raw 句柄退化路径补单测；④ `publish_access_key_pdsync` 等保留未用的 node_id 参数清理（涉 21 处调用点，成本自负）；⑤ dcutr 冒烟用例补「identify 会交换监听地址但本配置无自动拨号器消费」注释；⑥ orgkey stash 测试重复断言笔误（`orgkey_unbox.is_empty() && ...` 同条件两遍）；⑦ org-mail fetch 同网关多端点被 1s 限流空轮询（无害微损，可不修） | 评审遗留（community-credential-policy-review 提示 4/5；org-f8-review 建议 2/3；dcutr-review 建议 1；org-batch1-review 建议 3；org-mail-review 建议 2） | 各处见左 | 无 | backlog |
 
 ## 2026-10-07 校对记录
 
@@ -140,3 +154,37 @@
 - **A61 移出**：forum/example 台账迁 sdk.data local 集合完成（moments 核查无台账无需迁移；kanban 指派台账同日随 spark-project 评审顺手迁移）。commit `45c3bda` + `35c0d18`。
 - **七插件开发完成**：spark-project MVP 交付（commit `7af6557`，评审 wiki/review/spark-project-review.md 无硬伤，R1 拍板=处置走内核决议公示期）；git-repo 补库包形态（`ec0a6b2`）。至此自举插件群七件全部 MVP 落地并评审合入，整仓回归 1464 测试全绿。
 - **遗留**（验收阶段/后续迭代）：两节点真机联调、公共目录可搜实测、moments 互动通知去重台账缺口（A61 连带发现）、project 的 PR 合并回执字段待 git-repo 库件接入。
+
+---
+
+## 2026-10-10 A 系列评审清理（报告退役登记）
+
+A28/A33/A34/A42/A54/A55/A56/A57 八份评审与两份回归报告逐项核对完毕（主体修复均已合入，报告随清理删除）。当日顺手修复：A34 建议 3（announce 事件 kind 显式白名单）/建议 5（灰度 e2e 补 WindowFrame 窗口路径覆盖）/建议 6（bridge-dispatcher 市场后端改为委托 sdk-browser `backend.market` 单一事实源，重复消除）；A42 建议 3（org-settings-gray e2e 补 SettingsPage mobile/desktop 两分支覆盖）；A54 建议 1（AffairChanged 读写位分离反例测试）+ SDK create JSDoc 补 identity:sign 依赖；A57 建议 3（AppMessageCard 握手 ctx 注入测试）/建议 4（appVersion「同源」表述收窄为手工同步同值约定，SDK+开发指南同步）；A33 下批项 U4（vendor 哈希排序改码位升序 + 符号链接 fail-closed）/S1（锁文件 generatedAt 幂等写）/S3（parseArgs 布尔旗显式集合）/S4（README 写明测试前置 app/node_modules）+ 补测试。
+
+**遗留登记（不值得本轮修 / 不属本轮范围）：**
+
+- **A34 建议 4**：blob 归属簿记（`spark:blob-registry`）无清理路径——blob 删除/GC 后登记残留，宜随 GC 联动或 TTL；与「core QuickJS host_env blob 面全局池」同属内核 blob 面排期。
+- **A42 建议 4**：spark-org-admin OrgInfoPanel 保存 logo 不写壳层 org-avatars localStorage 展示缓存（灰度期可接受；壳层展示位等下次 refreshOrganizations 水合回填），随 spark-org-admin 插件迭代处理。
+- **A42 建议 5（正式确认遗留）**：插件版移动端系统回退键不接壳层 overlay-stack（iframe 沙箱无该通路；OrgAdminApp 以自足 media query + 返回栏替代 MobileBackBar），Android 回退不逐层关闭插件内 section。
+- **A42 建议 6**：policy.read/publish 桥面无 orgId 空间门控（既有面非 A42 改动；policy:write 高级位 + 内核名册服务端校验兜底），后续与 ORG_ID_SCOPED_CALLS 同口径补齐。
+- **A54 建议 3**：事件门控不区分 view type（message-card 视图授 affairs:read 也收 onChange；与既有全部事件门控同模式，可接受）——如需严格化，宜对所有事件统一加 view 裁剪而非单独改 affairs。
+- **A55 建议 4**：内核单测可补 publish 非布尔边界形态（`1`/`{}`/`null`；`as_bool` 已 fail-closed，锦上添花，core 侧）。
+
+---
+
+## 2026-10-10 交叉评审退役核查（bootstrap-plugins-cross-review）
+
+> `wiki/review/bootstrap-plugins-cross-review.md`（2026-10-07，44 条待拍板 + X1–X11）处置核查：44 条全部在 `wiki/product/bootstrap-plugins/decisions.md` 有对应条目（档一 6 + 档二 11 + 档三 27 全齐）；X1–X11 修订已全部落入七份设计稿 v0.2（抽查 X1/X2/X3 及各 X 项对应段落均在）；档二内核配合项 A54–A60 登记无缺口。补登档二-6 / 档二-7 的残余工作为 **A62 / A63**（档二-8 的拍板残余已随 spark-release-manager 设计注释落地、network:fetch 权限位既有，无独立待办）。评审文件随之退役删除。
+
+---
+
+## 2026-10-10 历史评审清理登记（2026-09 各批次 24 份评审退役）
+
+> 来源：wiki/review/ 下 24 份 2026-09 批次评审（android-keepalive / community-affair / community-credential-policy / community-orgmember-sync-index / community-sdk-shell-plugins / dcutr / evidence-anchor / mobile-leaf-mode / org-batch1 / org-batch2 / org-batch2b / org-batch3 / org-f123 / org-f6 / org-f7 / org-f8 / org-mail / org-p1-split / org-p2-channel / org-p2-rulings / org-p3-retire / org-vv-fix / relay-reservation-live-test / sqlite-backend）。逐份通读并到 code 仓逐项核实（只读）：各份的「必须修/阻塞」项均已在当时修复或随后续批次（batch1–3、P2 裁决、A 系列）闭环；协议回写类建议（threshold 计入口径、freshness 复制豁免、wall-clock 容忍带、UTF-16 口径、initialVoters 空集语义、rosterCommit 登记改注等）核实已全部落进 `code/docs/protocol/affairs/affair.md` 等权威副本；协议会签类挂账均有 cosign 档在案（org-vv-fix-cosign / org-invitations-cosign / org-member-split-cosign / p2-org-join-claim-cosign / p3-legacy-outbound-retirement-cosign）。24 份评审文件随本清理删除，原文留 git 历史。
+
+**未闭环项登记（新增 A64–A75，见表）**，不再逐份复述。补充说明：
+
+- **真机联调类遗留不重复登记**：dcutr 真实 NAT 成功率矩阵、android §7 联调清单、org-mail 多网关/TTL 实跑等，均已在各设计文档的联调/分级节跟踪。
+- **已接受不修的观察项不登记**：mobile-leaf 的 dial.rs sort key / presence helper 近亲重复（评审明示不修）、batch2b 履职观测键无老化（明示接受）、affair ladderDerive 向量自产自销（评审已人工对照 §13 逐条，备查）、relay 实测 §五遗留观察（纯口径备忘）。
+- **文档层吸收两处**：`architecture/p2p/org-gateway-mailbox.md` §5 补纵深观察项（org-mail 建议 1）；`architecture/plugins/plugin-background.md` 在线 API 行补「denied 不 reject」口径（org-batch3 建议 2）。
+- **与既有条目有交叠的不再重复登记**：community-sdk-shell-plugins-review 阻塞 3（签名主体）已由 product/todo #36 覆盖；org-card 收录面由 A27 覆盖；threshold/op-count 内核缺口由 A60 覆盖。

@@ -9,17 +9,17 @@
 > `core/tests/repro_org_fold.rs` 承担，本次联调未回退内核重跑旧代码）。
 >
 > **终验追记（2026-09-02 晚）**：F1/F2/F3 修复批次（评审
-> [org-f123-review](../review/org-f123-review.md)）e2e 终验**通过**——三处规避
+> org-f123-review（评审报告为临时工件，已删除，留 git 历史））e2e 终验**通过**——三处规避
 > 编排全部移除后场景直验（§2.3）。但终验暴露新内核缺陷 **F7**（入站邀请记录键
 > 碰撞 + 无 pmeta 覆盖，§3 F7），多被邀请人 join 间歇失败（~5/8）。
 >
 > **F7 收口追记（2026-09-03）**：F7 修复（org:invites 退出 orgsync + 入站显式
-> 记账 + unlock 存量迁移，[org-f7-review](../review/org-f7-review.md)）后复跑
+> 记账 + unlock 存量迁移，org-f7-review（已删除留 git 历史））后复跑
 > org_orgq 10 轮 F7 签名零复现、全量 7/7——**F7 收口**。残余观察项 F6
 > （org-sync worker 出站停滞，1/11）继续挂账观察（§5）。
 >
 > **F6 收口追记（2026-09-03 晚）**：F6 修复（tick 注入合并 + 四阶段超时 + 心跳
-> 日志 + 故障注入，[org-f6-review](../review/org-f6-review.md)）**修复本身有效**
+> 日志 + 故障注入，org-f6-review（已删除留 git 历史））**修复本身有效**
 > ——全部复跑中心跳锚点（`[ORG_SYNC] request done`）持续、`hello sent` 节奏正常、
 > 零 `budget exceeded`，worker 停滞签名（hello 归零）未再出现。但设计的收口条件
 > 「org_orgq 连跑 ≥15 次稳定」**未达成**：15 连跑 3 绿 12 败，失败全部是新签名
@@ -29,7 +29,7 @@
 >
 > **F8 收口追记（2026-09-03 深夜）**：F8 修复（`update_record_atomic` 原子段
 > 原语 + org:meta 写入口全收敛 + 收侧 WARN 观测，
-> [org-f8-review](../review/org-f8-review.md)，1184 测试全绿）后：
+> org-f8-review（已删除留 git 历史），1184 测试全绿）后：
 > **org_orgq 连跑 15 轮全绿**（10.8–11.5s/轮，收口标准达成）；收侧
 > 「org:meta remote overwrite shrinks members」WARN 观测在 15 轮全部节点
 > 日志中**归零**（脱节残留观测指标，修复前连跑 12/15 命中）；8 场景全量一轮
@@ -183,7 +183,7 @@ recovery.rs/replica.rs/dial.rs 删除），join/移除/sync-now 全走 orgsync�
 
 ### 2.3 F1/F2/F3 修复终验（2026-09-02 晚，规避编排全移除后）
 
-F1/F2/F3 修复批次落地（[评审记录](../review/org-f123-review.md)）后，场景内
+F1/F2/F3 修复批次落地（评审记录（org-f123-review，已删除留 git 历史））后，场景内
 三处规避编排全部移除并直验通过（单次通过 31.3s；另 3 次运行均在本阶段之前
 的 join 段被 F7 阻断，见 §3 F7）：
 
@@ -206,7 +206,7 @@ F1/F2/F3 修复批次落地（[评审记录](../review/org-f123-review.md)）后
 - **F1（已收口，2026-09-02 晚 e2e 实证）**：`org:meta` 成员表曾为 whole-record
   LWW，并发写互相覆盖丢更新（实测 B/C 背靠背发布 accessKey 互抹）。已由
   [org-meta-lww-fix](../architecture/sync/org-meta-lww-fix.md) 修复（orgsync 面
-  结构化成员级合并），评审记录见 [org-f123-review](../review/org-f123-review.md)。
+  结构化成员级合并），评审记录见 org-f123-review（评审报告为临时工件，已删除，留 git 历史）。
   **e2e 终验**：规避编排（严格串行化发布）已移除，三方背靠背发布后六向可见 ✅。
 - **F2（已收口，2026-09-02 晚 e2e 实证）**：data-accounts 集合声明原只在复制组
   内流动，成员本地声明的 `declaredBy`（内核钉为本机 rootId）与 acl 创世锚冲突，
@@ -247,7 +247,7 @@ F1/F2/F3 修复批次落地（[评审记录](../review/org-f123-review.md)）后
   证据归档：`temp/o2-acceptance/f8-member-drop/`（diag 双脚本 + 失败三端日志 +
   org_orgq run-11 三端日志）。
   **修复**（[org-meta-rmw-fix](../architecture/sync/org-meta-rmw-fix.md)，评审
-  [org-f8-review](../review/org-f8-review.md)）：`update_record_atomic` 原子段
+  org-f8-review（已删除留 git 历史））：`update_record_atomic` 原子段
   原语 + org:meta 写入口全收敛 + 收侧「members 减少」WARN 观测。
   **收口复跑**：org_orgq 连跑 15 轮全绿；WARN 观测 15 轮全节点归零
   （脱节残留指标）；8 场景全量 8/8。
@@ -266,7 +266,7 @@ F1/F2/F3 修复批次落地（[评审记录](../review/org-f123-review.md)）后
   org:inv:in 应用记录）；批次后 F2-P1 让集合声明/记录更早进入 hello 交换，
   覆盖在「邀请到达→应答」窗口内稳定发生（2026-09-02 晚 8 次 org_orgq 运行
   中 5 次命中）。单被邀请人场景（scenario_org）无碰撞不受影响。
-  **修复**（评审+协议会签 [org-f7-review](../review/org-f7-review.md)）：
+  **修复**（评审+协议会签 org-f7-review（已删除留 git 历史））：
   org:invites 退出 orgsync、入站显式记账、unlock 存量迁移。
   **收口复跑（2026-09-03）**：org_orgq 单场景 10 轮 F7 签名（「组织邀请不存在」）
   零复现（9 全绿 + 1 次 F6 抖动）；7 场景全量一轮 7/7。失败期日志归档：
@@ -323,7 +323,7 @@ F1/F2/F3 修复批次落地（[评审记录](../review/org-f123-review.md)）后
   见 §2.3/§3；F3 暂存 DoS 面在评审记录建议 1 挂复议，随下次联调评估）；
 - F4 org-invite-reply 回执可靠性；
 - ~~F7 入站邀请记录键碰撞 + 无 pmeta 覆盖~~ **已收口（2026-09-03）**：org:invites
-  退出 orgsync + 入站显式记账 + unlock 存量迁移（[org-f7-review](../review/org-f7-review.md)）；
+  退出 orgsync + 入站显式记账 + unlock 存量迁移（org-f7-review（已删除留 git 历史））；
   复跑 org_orgq 10 轮 F7 签名零复现 + 全量 7/7（见 §3 F7）；
 - ~~F5 friends/devices/chat 三旧场景按端点化 view 修复~~ **已修复（2026-09-02）**：
   friends/devices 断言改读 `peers`；chat 适配离线消息新语义（sending 入队 +
@@ -331,12 +331,12 @@ F1/F2/F3 修复批次落地（[评审记录](../review/org-f123-review.md)）后
   接线）org_orgq 偶遇一次「预录成员快照 40s 未达」（约 1/7，复跑 2/2 通过，
   日志存 temp/o2-acceptance/flaky-join-c-snapshot/），记为偶发抖动待观察；
 - F6（worker 出站停滞）：**已收口（2026-09-03 深夜）**。修复（tick 注入合并 +
-  四阶段超时 + 心跳日志 + 故障注入，[org-f6-review](../review/org-f6-review.md)）
+  四阶段超时 + 心跳日志 + 故障注入，org-f6-review（已删除留 git 历史））
   复跑确认停滞签名消除；中间曾被 F8 阻断收口连跑（15 连跑 12 败全为 F8），
   F8 修复落地后 org_orgq 15 连绿 + 全量 8/8，F6 随之一并收口；
 - ~~F8 成员表丢新成员~~ **已收口（2026-09-03 深夜）**：`update_record_atomic`
   原子段原语 + 写入口全收敛 + 收侧 WARN（[org-meta-rmw-fix](../architecture/sync/org-meta-rmw-fix.md)，
-  评审 [org-f8-review](../review/org-f8-review.md)）；收口数据见 §3 F8——
+  评审 org-f8-review（已删除留 git 历史））；收口数据见 §3 F8——
   org_orgq 15 连绿、「members 减少」WARN 归零、全量 8/8；
 - 桌面双实例（Tauri 壳层）联调未跑——内核级已覆盖协议面，壳层无独立同步逻辑，
   如需 UI 走查可用 `app/scripts/dev-multi.mjs`（`npm run tauri dev 2`）另行安排。

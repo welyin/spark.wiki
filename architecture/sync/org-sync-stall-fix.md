@@ -1,7 +1,7 @@
 # org-sync worker 出站停滞修复设计（F6）
 
 > 状态：**已实施**（2026-09 立项并落地；评审
-> [org-f6-review](../../review/org-f6-review)，1180 测试全绿 + 故障注入
+> org-f6-review，1180 测试全绿 + 故障注入
 > 场景 scenario_org_sync_stall PASS；e2e 复跑收口见
 > [testing/org-o2-acceptance](../../testing/org-o2-acceptance) §5 F6）。
 >

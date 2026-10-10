@@ -280,7 +280,7 @@ sdk.feed.pull(topic: string, { since?: number, limit?: number })
 互动通知（"X 赞了你的动态""X 评论了你"）经内核现成的应用会话机制推送：
 
 - 朋友圈插件启用后自动拥有应用会话 `app:spark-moments`；
-- 互动发生时，插件后台运行时（QuickJS 沙箱）生成应用消息写入会话；
+- 互动发生时，插件生成应用消息写入会话（QuickJS 后台与 iframe 视图在线路径双写者，经 sdk.data `scope:'local'` 去重台账 `spark-moments:notified` 保证同一互动事件只通知一次）；
 - `message:app` 权限（高级 + 限流，内核 10 条/60s）；
 - 消息带摘要字段（消息自描述约定）；
 - 用户可对 `app:spark-moments` 会话免打扰/屏蔽。
@@ -292,9 +292,9 @@ sdk.feed.pull(topic: string, { since?: number, limit?: number })
   "storage:read",
   "storage:write",
   "identity:sign",
-  "identity:verify",
   "contact:read",
-  "feed:deliver",
+  "feed:read",
+  "feed:write",
   "message:app"
 ]
 ```
@@ -303,14 +303,16 @@ sdk.feed.pull(topic: string, { since?: number, limit?: number })
 |---|---|---|
 | `storage:read`/`storage:write` | 读写自身域动态/互动数据 | 基础 |
 | `identity:sign` | 动态/互动记录作者签名（防伪造） | 高级 + 使用时询问 |
-| `identity:verify` | 验签他人动态/互动 | 基础 |
 | `contact:read` | 读通讯录（联系人/分组/标签）用于"谁可以看"选择器 UI 展开 | 高级 + 使用时询问 |
-| `feed:deliver` | `sdk.feed.deliver` 定向投递动态与互动 | 高级 + 限流 |
+| `feed:read` | `sdk.feed.pull`/`onReceive` 收件箱拉取与订阅 | 高级 |
+| `feed:write` | `sdk.feed.deliver` 定向投递动态与互动 | 高级 + 限流 |
 | `message:app` | 互动通知写入应用会话 | 高级 + 限流 |
 
 **注意**：`contact:read` 的用途是**发动态时展开可见名单**（读联系人/分组/标签元数据），**不用于可见性裁决**（裁决在发送方过滤 + 内核 DM 过滤，插件不读通讯录做判断）。使用时弹确认，用户知情授权。
 
-> 相对产品原建议的修正（据架构师 [social-feed §10 偏差表第 7 条](../architecture/plugins/social-feed)）：新增 `feed:deliver` 权限项，不复用"DM 既有权限"——插件从无 DM 能力，无既有权限可复用。`contact:read` 现状只有权限项无 SDK 能力，架构师在 [social-feed §9.4](../architecture/plugins/social-feed) 中同步补齐 SDK 只读面。
+> 权限位口径（A18 权限归一后回写）：投递/收件的 canonical 权限位为 `feed:write`/`feed:read`，旧位 `feed:deliver` 保留向后兼容但不再门控任何调用面（`app/src-tauri/src/market/permissions.rs`、桥 dispatcher）；`identity:verify` 为基础权限恒授予、免使用时询问，无需在 manifest 声明（2026-10-10 评审清理移除）。
+
+> 相对产品原建议的修正（据架构师 [social-feed §10 偏差表第 7 条](../architecture/plugins/social-feed)）：投递权限独立设项（初名 `feed:deliver`，A18 起归一为 `feed:write`/`feed:read`，见上注），不复用"DM 既有权限"——插件从无 DM 能力，无既有权限可复用。`contact:read` 现状只有权限项无 SDK 能力，架构师在 [social-feed §9.4](../architecture/plugins/social-feed) 中同步补齐 SDK 只读面。
 
 ## 九、UI 集成点
 

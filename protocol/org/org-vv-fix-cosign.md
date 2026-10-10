@@ -3,7 +3,7 @@
 > 会签日期：2026-09-02 ｜ 角色：协议守护
 > 会签对象：[org-orgsync](org-orgsync) §20.3 折叠 vv 条目新增的 vv 计数语义注记
 > 依据文档：[org-vv-fix](../../architecture/sync/org-vv-fix)（设计）、
-> [org-vv-fix-review](../../review/org-vv-fix-review)（评审）、
+> 评审 org-vv-fix-review（临时工件，已随 2026-10 清理删除，留 git 历史）、
 > [sync-storm-fix §Z.4](../../architecture/sync/sync-storm-fix)（个人域 2026-08-30
 > per-key → per-node 先例）
 > 结论：**修订后通过**（注记原文准确、无需改动；顺带修订 §20.4 示例漂移一处，见 §3）
