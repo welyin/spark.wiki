@@ -1,7 +1,7 @@
 # org-record
 > 来源：organization/types.ts/service.ts/transaction-store.ts。
 >
-> ⚠️ 决策变更（2026-09-10）：组织与共同体已合并为统一概念（成员分个人/组织两类，加入类型由创世策略声明；副本按全副本设备计数）。本篇涉及"叶组织/共同体域"二分的规则以 [docs/product/community/model.md](../../code/docs/product/community/model.md) 修订为准，全量改写见架构任务 A53。
+> 成员种类由目标组织创世记录的 `acceptedMemberTypes` 声明。缺省时用创建模板推断，leaf 接受个人，community 接受组织。组织身份与个人身份沿各自的签名和加入流程验证。
 
 ## 1. 身份锚点
 
@@ -40,8 +40,7 @@ OrganizationMember（types.ts:19-25）：
 > `domainType: 'leaf'|'community'`（缺省 leaf，创建后不可变）；`OrganizationMember`
 > 追加可选 `kind: 'person'|'org'`（缺省 person）与 `orgBinding`。字节级定义、
 > 加入验证硬规则与兼容策略见 [community/org-genesis](../community/org-genesis) §3。
-> ⚠️ 2026-09-10 决策：`domainType` 二分将改由创世策略的「成员类型门槛」声明
-> 取代（仅个人/仅组织/两者，默认维持现状、存量零迁移）；本注记涉及字段待 A53 改写。
+> `acceptedMemberTypes` 位于创世策略。成员本地添加、免预录加入和远端名册合入均读取该策略。
 
 > **O2b 端点化（2026-08-10）**：nodeInfo 升级为按 deviceUid 聚合的端点集——
 > 单端点恒为上述单对象线形（可含 `deviceUid` 键，旧端忽略），多端点序列化为

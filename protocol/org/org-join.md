@@ -1,7 +1,7 @@
 # org-join
 > 来源：organization/service.ts/bootstrap.ts。
 >
-> ⚠️ 决策变更（2026-09-10）：组织与共同体已合并为统一概念（成员分个人/组织两类，加入类型由创世策略声明；副本按全副本设备计数）。本篇涉及"叶组织/共同体域"二分的规则以 [docs/product/community/model.md](../../code/docs/product/community/model.md) 修订为准，全量改写见架构任务 A53。
+> 成员种类由目标组织创世记录的 `acceptedMemberTypes` 声明。缺省时用创建模板推断，leaf 接受个人，community 接受组织。组织身份与个人身份沿各自的签名和加入流程验证。
 
 ## 6. 加入流程（invite → 连接 → claim → 拉取）
 
@@ -99,6 +99,6 @@
 结构校验 → 声明签名 → 新鲜度 → accessKey 验绑，随后按名册状态分派——**预录-认领与免预录两条路径合入同一验证函数**：
 
 1. **预录-认领**：名册已有 applicant 条目（管理员预录）→ 直接受理（认领授权来自预录本身；附带的 credential 不消费）；
-2. **免预录**：无预录条目 → `credential` 必携且 `holder == applicant`（kind person，identity/publicKey 逐字匹配——⚠️ holder 限 person 是旧二分口径；2026-09-10 决策后成员类型门槛由创世策略声明，组织申请人路径待 A53 改写）→ 现行（`effectiveAt ≤ now`）准入策略（policy §9）存在且某条规则匹配（`credType == credential.credType` 且 `issuerTrust == credential.subjectDomain`）→ credential §6 第 1–5 步验证链（结构 → credId 复算 → 验签 → 签发者在 issuerTrust 域信任声明内（按 issuedAt 时刻信任集，既往不咎）→ 注销检查（头承诺 + 全量链复算））。信任声明 / 注销快照本地缺失即失败（fail-closed，与 read-gate 同口径）。
+2. **免预录**：无预录条目 → `credential` 必携且 `holder == applicant`（本条个人加入路径要求 kind 为 person，identity/publicKey 逐字匹配；组织以域身份走组织加入流程）→ 现行（`effectiveAt ≤ now`）准入策略（policy §9）存在且某条规则匹配（`credType == credential.credType` 且 `issuerTrust == credential.subjectDomain`）→ credential §6 第 1–5 步验证链（结构 → credId 复算 → 验签 → 签发者在 issuerTrust 域信任声明内（按 issuedAt 时刻信任集，既往不咎）→ 注销检查（头承诺 + 全量链复算））。信任声明 / 注销快照本地缺失即失败（fail-closed，与 read-gate 同口径）。
 
-受理后入册（`accept_join_request`）：认领 = 预录条目补 accessKey（写一次）/nodeInfo（端点集 upsert）；免预录 = 新增成员条目（role member、addedBy = applicant 自录、成员种类硬规则同 addMember——⚠️ 该硬规则的"域类型 × kind"二分已于 2026-09-10 决策废止，改为校验创世策略声明的成员类型门槛，待 A53 改写——、事务审计携带 credId），whole + per-member 条目双写（org:meta 原子段原语，F8）。任何一步失败拒收不落库。处理节点须为目标组织**成员**（其名册写入须经 orgsync「from ∈ 成员表 ∩ 复制组」前置才能扩散）；入册结果经 orgsync 全员收敛，多节点并发处理同一申请按既有合并规则收敛（幂等）。
+受理后入册（`accept_join_request`）：认领 = 预录条目补 accessKey（写一次）/nodeInfo（端点集 upsert）；免预录 = 新增成员条目（role member、addedBy = applicant 自录、按目标创世声明验证成员种类，与 addMember 相同、事务审计携带 credId），whole + per-member 条目双写（org:meta 原子段原语，F8）。任何一步失败拒收不落库。处理节点须为目标组织**成员**（其名册写入须经 orgsync「from ∈ 成员表 ∩ 复制组」前置才能扩散）；入册结果经 orgsync 全员收敛，多节点并发处理同一申请按既有合并规则收敛（幂等）。

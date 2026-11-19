@@ -172,3 +172,5 @@ impl StorageBackend for Backend { /* 逐方法委托 */ }
 
 **可后续做**：桌面 SQLite 联调开关的常态化（CI 加一轨双后端跑契约）；
 page_size/mmap 等移动端实测调优；iOS 目标接入（同规则，随 iOS 批次）。
+
+2026-11-19 离线复核。事务 COMMIT 因延迟外键失败时显式 ROLLBACK，单测验证全部写入撤回且同一连接可继续写入。当前 core 与桌面使用 libsqlite3-sys 0.30；缓存的 rusqlite 0.40.2 在原生目标要求 0.38.2。二者共享 SQLite 的 native links，无法在同一图中并存。本轮保留 0.30，未来统一升级底层版本时再替换封装并对照 Android 历史数据库。

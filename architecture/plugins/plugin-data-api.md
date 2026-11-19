@@ -24,7 +24,7 @@
 // 组织空间插件的最小声明：sync/accounts 均为缺省，personal/org 由内核按空间处理
 declareCollection({
   name: "finance:ledger",
-  confidentiality: "encrypted",
+  confidentiality: "member-epoch-v1",
   merge: "lww-record",
   version: "1.0.0",
 });
@@ -48,7 +48,7 @@ readBlob(hash);
 | `scope` | `sync` / `local` | `sync` | 只表达**同步/不同步**；同步到"自设备间（personal）还是组织内（org）"由内核按插件运行空间自动处理，插件不感知 |
 | `accounts` | `all-members` / `data-accounts` | **`data-accounts`** | **org 专有**：驻留到哪些账号（org-data-sync §3）。默认最小扩散面；`all-members` 全员驻留须显式声明（组织元数据由内核显式声明此值） |
 | `devices` | `all` / `pc-backup` / `pc-only` / `mobile-only` | `all` | 通用：持有账号内部驻留到哪类设备 |
-| `confidentiality` | `filtered` / `encrypted` | `filtered` | **org 专有**：明文过滤 / 密文仓库（org-data-sync §5） |
+| `confidentiality` | `filtered` / `member-epoch-v1` | `filtered` | 组织集合按明文过滤或成员代际加密（§5） |
 | `merge` | `lww-record` / `append-only` / `whole` | `lww-record` | 合并规则，三档封顶不开放自定义 |
 | `version` | 字符串（建议 semver 形如 `"1.0.0"`；字符集 `[0-9A-Za-z.-]`，禁 `:`/`@`） | `"1"` | **集合代际标签**：同名不同 version = 独立命名空间（`name@v{version}`），策略可不同；框架**不解析版本号语义**，代际新旧按声明时间排序（§6） |
 
@@ -56,7 +56,7 @@ readBlob(hash);
 
 1. `accounts`/`confidentiality` 仅在组织空间实例可用（personal 空间隐含自有账号、
    完全信任，无需这两个轴）；
-2. `encrypted` 必须搭配 `accounts: "data-accounts"`（全员驻留与限制可见冲突）；
+2. `member-epoch-v1` 要求组织空间、同步集合、成员读策略。
 3. `scope: "local"` 忽略 accounts/devices/confidentiality（不驻留他端，无意义）；
    > **local 的精确语义 = 数据不离开本机**；声明记录（`pdecl:`）本身仍经
    > pdsync 在自设备间同步（2026-08-31 裁决：同账号设备互可见「装了哪些
@@ -75,7 +75,7 @@ readBlob(hash);
 | 组织结构/通讯录（内核内建） | `accounts: "all-members"`（内核显式声明） |
 | 组织共享相册 | `accounts: "all-members"` + `devices: "pc-backup"`（记录全员，blob 只驻留 PC） |
 | 组织业务数据（项目/文档） | 全缺省（sync + data-accounts + filtered） |
-| 薪酬/法务（连管理员也不可见） | `confidentiality: "encrypted"`（accounts 缺省即 data-accounts） |
+| 按当期组织成员保密的会议纪要 | `confidentiality: "member-epoch-v1"` |
 
 **驻留 ≠ 访问**：devices 只约束持久驻留；未驻留的设备经查询通道临时取
 （优先本账号其他设备，其次数据账号），本地缓存可淘汰。`data-accounts` 集合
@@ -96,7 +96,7 @@ readBlob(hash);
 - 本地已驻留 → 直接读；
 - 本账号其他设备持有（devices 轴未驻留本机）→ 经 pdsync-attachment 式按需拉取；
 - `data-accounts` 集合且本账号非数据账号 → 经 orgq 查询通道向在线数据账号取
-  （filtered 过 `canRead` 钩子，encrypted 过 readers 名单过滤后本地解密）；
+  （filtered 过 `canRead` 钩子）。成员代际加密集合经 orgsync 到达后在本机读取。
 - 全部持有者离线 → 返回缓存（标注陈旧）或 `UnavailableOffline` 错误。
 
 ## 4. 大文件（内建 blob）
@@ -120,24 +120,16 @@ onWriteFilter("finance:ledger", (member, key, value) => validate(value));
 - 要求数据账号设备运行该插件（后台运行时）；未运行时该集合只存不服务；
 - 钩子逻辑可任意复杂，spark 不内置权限模型。
 
-### 5.2 encrypted：授权名单
+### 5.2 成员代际加密
 
-```ts
-grantAccess("finance:ledger", [memberA, memberB]);  // 内核自动派发密钥
-revokeAccess("finance:ledger", [memberB]);          // 内核自动轮换 epoch
-listAccess("finance:ledger");  // → { owners, readers, epoch }
-```
+组织空间的新同步集合可在声明时选 `confidentiality: "member-epoch-v1"`，读策略为 `members`。组织管理收集对轮换提案的现行签署策略签名。达到门槛后，内核把随机域密钥分别包裹给已验绑的在册成员。组织成员以本组织在共同体的域身份收取，代表人须为子组织现任管理员且持有子组织根密钥。旧成员记录的收钥材料由这些代表人在解锁或查看共同体成员时补签。
 
-- 插件按自己的权限模型评估"谁该有访问权"，把结果**物化为名单**；内核不理解
-  评估逻辑，只认名单数据；
-- 名单管理权属于 **owner**（插件声明时指定的业务负责人），不属于 spark 管理员；
-  spark 管理员的唯一兜底是锁死后的重置接管（只能重启、读不到历史）；
-- 名单及其变更历史全员可见（有意取舍 + 审计兜底）；
-- 密钥生命周期（生成/轮换/派发/自设备扩散）全由内核完成，插件不接触密钥。
+记录值在写数据库前用 AES-256-GCM 加密。组织、集合、声明版本、完整记录键和签发包哈希均参与认证。副本按普通 orgsync 路径传密文。名册变化后写入等待新的有效签发包，加入者无旧代钥，退出者无新代钥。此前收到的密钥和已解密副本仍由原持有者保管。记录键及同步元数据可见，大文件 API 独立存储。
 
 ## 6. 声明的生命周期与版本迁移
 
 - **声明先行**：集合声明作为系统记录先于数据同步（对端合入数据前必已知策略）；
+- 组织集合的自动同步沿用其声明和读写权限。`org:sync` 授权插件主动调用 `sdk.runtime.syncOrganizationData(orgId)`，用于显式刷新组织数据。
 - **代际内不可变更**：同 `name` 同 `version` 的策略一旦声明即冻结；
 - **升级 = 同名新代际**：改策略时以**新版本号字符串**重新声明（建议 semver
   递增，但框架不解析语义、按声明时间定新旧），框架按 `name@v{version}`
@@ -166,17 +158,8 @@ listAccess("finance:ledger");  // → { owners, readers, epoch }
 
 ## 8. 权限要求与错误语义
 
-- SDK 权限：读写自身域数据需 `storage:read` / `storage:write`（基础权限，
-  见 [插件体系](plugin_system) 权限表）；`grantAccess`/`revokeAccess` 无额外权限项，
-  由内核按名单 owner 签名校验；
-- 常见错误：`CollectionNotDeclared`（未声明先读写）、`DeclarationConflict`
-  （轴取值冲突）、`ImmutableDeclaration`（重复声明不同策略）、`AccessDenied`
-  （钩子/名单拒绝，含非 owner 调 access API）、`KeyUnavailable`（encrypted
-  集合本账号无当前 epoch 密钥——非读者的写/读拒绝）、`UnavailableOffline`
-  （无持有者在线且无缓存）。
-- access API（grant/revoke/list）权限：`storage:write`；内核强制集合名插件
-  前缀归属（插件 A 不可操作插件 B 的集合名单）、orgId 按声明/实例空间绑定
-  注入（不接受插件自报）、调用方须为该组织成员。
+- 读写自身域数据需要 `storage:read` / `storage:write`。组织域密钥的签发和轮换需要组织当前策略授权。
+- 声明缺失、声明版本内的策略冲突、缺少有效密钥、签名门槛不足或成员身份失效时，内核会返回错误。新成员查询历史集合时，会略过没有相应代际密钥的行。
 
 ## 9. 完整示例：财务插件
 
@@ -186,13 +169,9 @@ listAccess("finance:ledger");  // → { owners, readers, epoch }
 declareCollection({ name: "finance:ledger-index",
   accounts: "all-members", merge: "lww-record" });
 
-// 薪酬明细：只有财务组能看，连 spark 管理员也不可见
-// accounts 缺省即 data-accounts
-declareCollection({ name: "finance:payroll",
-  confidentiality: "encrypted", merge: "lww-record" });
-// 声明时指定 owner = 财务负责人 rootId；之后名单自治
-grantAccess("finance:payroll", [finLead, hrLead]);
+// 当期成员按加入的代际读取财务纪要。名册变化后由组织管理收集轮换签名。
+declareCollection({ name: "finance:minutes", space: "org",
+  confidentiality: "member-epoch-v1", merge: "lww-record" });
 
-// 日常读写：与权限机制完全无关
-save("finance:payroll", `2026-08:${memberId}`, payslip);
+save("finance:minutes", meetingId, minutes);
 ```

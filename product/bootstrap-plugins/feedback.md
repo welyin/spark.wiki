@@ -188,3 +188,7 @@
 ---
 
 > 关联：`code/docs/product/roadmap.md` 第三节（验收第 5 条）、`code/docs/product/plugins/catalog.md`（清单行）、`wiki/architecture/community-affairs.md` §7（事务容器 / SDK 分界）、`code/packages/plugin-sdk/src/affair-wire.ts`（refs 线形与校验）、`code/docs/protocol/foundation/p2p/p2p-app-messages.md` §20（应用消息）、`wiki/architecture/plugins/plugin-interop.md`（契约草案与优雅降级）、同目录 [project.md](project.md)（回流对端）。
+
+## 2026-11-19 开发记录
+
+提交反馈后，创建者以同一身份把签名创世记录写入指定父项目的通告。提交到公开项目须逐次确认，组织项目的子事务继承父项目的组织域。通告暂未写入时，反馈台账保留原子事务 ID，可由原创建者补发；重复补发复用同一份通告。只关注父项目的成员可从通告核验原文并选择关注。

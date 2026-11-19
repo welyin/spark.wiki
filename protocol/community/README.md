@@ -23,7 +23,7 @@
 | 文档 | 内容 |
 | --- | --- |
 | `affair`（已迁 code 仓库 docs/protocol/affairs/） | 事务容器线形：创世记录与 affairId、操作日志（DAG 自链）、规则文档与集体决策机制、决议产物、事务间引用、主持人展示层操作、时间语义、存储键 |
-| [org-genesis](org-genesis) | 创世策略记录与新 orgId（`org_<64hex>` 自认证）、legacy 并存互绑（决策点 1 = C1）、域类型 leaf/community、成员 kind person/org 扩展、组织域身份派生、成环禁令（⚠️ 域类型二分与 kind 硬规则已于 2026-09-10 决策变更，见该篇篇首标注，待 A53 改写） |
+| [org-genesis](org-genesis) | 创世策略记录与新 orgId（`org_<64hex>` 自认证）、legacy 并存互绑（决策点 1 = C1）、域类型 leaf/community、成员 kind person/org 扩展、组织域身份派生、创世成员类型声明与成环禁令 |
 | [org-signature](org-signature) | 组织签名包线形、策略文档与 policyHash、名册状态承诺、五步验证链（回查历史名册）、legacy 降级标注 |
 | `credential`（已迁 code 仓库 docs/protocol/community/） | 资格凭证 schema 与 credId、注销列表（append-only 签名日志 + 头承诺）、验证人信任声明、同人关联声明（opt-in） |
 | `read-gate`（已迁 code 仓库 docs/protocol/community/） | 读授权门禁：`org:coll` readPolicy 扩展、orgq-req 的凭证呈现段、数据账号侧验证链（对齐策略引擎 B1 最小规则集） |

@@ -5,11 +5,10 @@
 > domainType 全链路贯通（UI → IPC → 内核 → 记录）；入站合入侧执法已接线
 > （创世三重校验写一次不可变、trustDecl 经 OrgSigSet 五步链合入、名册
 > kind/成环硬规则合入时剔除违规条目）。剩余缺口：跨组织加入的网关邮箱
-> accept 流（加入时验证目前落在合入侧）、策略修订链（`org:policy:`）的
-> 生产方。依据：[总体方案](../../architecture/community-affairs) §4、§6 方案 C（决策点 1 已定 **C1**）。
+> accept 流（加入时验证目前落在合入侧）。新策略修订按 §5 收集签名并经治理窗后追加。依据：[总体方案](../../architecture/community-affairs) §4、§6 方案 C（决策点 1 已定 **C1**）。
 > 通用编码约定见 [community 总约](README)。
 >
-> ⚠️ 决策变更（2026-09-10）：组织与共同体已合并为统一概念（成员分个人/组织两类，加入类型由创世策略声明；副本按全副本设备计数）。本篇涉及"叶组织/共同体域"二分的规则以 [docs/product/community/model.md](../../code/docs/product/community/model.md) 修订为准，全量改写见架构任务 A53。
+> 成员种类由目标组织创世记录的 `acceptedMemberTypes` 声明。缺省时用创建模板推断，leaf 接受个人，community 接受组织。组织身份与个人身份沿各自的签名和加入流程验证。
 
 ## 1. 创世策略记录线形
 
@@ -35,7 +34,8 @@
 | --- | --- |
 | `genesisV` | 恒 1 |
 | `name` / `description` | 同 [org-record](../org/org-record) §3.1 归一化口径（trim + 连续空白归一） |
-| `domainType` | `leaf`（叶组织，成员为个人）\| `community`（共同体域，成员为组织）；**创建时确定、不可变更**（⚠️ 2026-09-10 决策：域类型二分废止，改为创世策略声明成员类型门槛——仅个人/仅组织/两者，默认模板维持现状、存量零迁移；本字段线形待 A53 改写） |
+| `domainType` | 创建模板，取 leaf 或 community，创建后固定。 |
+| `acceptedMemberTypes` | 可选的非空成员种类数组，元素为 person 或 org，种类不可重复。显式数组按原次序参与创世签名和 orgId 哈希。创建后固定。键缺失时保留原始签名字节，按创建模板推断。 |
 | `rootPublicKey` | 组织根 Ed25519 公钥（`org-address`（已迁 code 仓库 docs/protocol/community/org/） §15 同一密钥体系） |
 | `orgAddress` | **互绑（C1）**：必须等于 §15 公式对 rootPublicKey 的派生值（`base32(sha256(pub)‖checksum)`）——创世记录与组织地址记录互相锚定：创世含 orgAddress，地址记录的 `orgId` 字段（`org-address`（已迁 code 仓库 docs/protocol/community/org/） §16.1）必须等于本记录算出的新 orgId |
 | `signingPolicy` | 组织签名策略：`{ "kind": "any-admin" }`（默认，任一现任管理员签）\| `{ "kind": "m-of-n", "m": <int>, "n": <int> }`（1 ≤ m ≤ n）。求值规则见 [org-signature](org-signature) §4 |
@@ -74,7 +74,6 @@ orgId = "org_" + sha256hex(normalizeObject(创世策略记录剔除 sig))   // "
 
 ```
 domainType?: 'leaf' | 'community'    // 缺省 'leaf'（向后兼容：存量记录无此键即叶组织）；创建时确定、不可变更
-                                     // ⚠️ 2026-09-10 决策：二分字段将由创世策略的「成员类型门槛」声明取代（待 A53 改写）
 ```
 
 - 新组织（创世哈希型）**必须**显式携带且与创世策略记录一致；不一致 = 创世无效；
@@ -89,7 +88,7 @@ orgBinding?: { orgId?: string,      // opt-in 公开 orgId 绑定（可见性策
                orgAddress?: string }
 ```
 
-- ~~**成员种类约束 = 内核硬规则**（加入验证时强制）：`community` 域只接受 `kind: 'org'`；`leaf` 域只接受 `kind: 'person'`（个人只能加入叶组织，组织才能加入共同体）~~ **（2026-09-10 决策废止）**：新口径 = 加入类型门槛由**创世策略声明**（仅个人 / 仅组织 / 两者），内核只验证申请者 kind 与声明一致，不预设域类型二分；默认模板维持「仅个人」（与存量 leaf 行为一致，存量零迁移）。本条线的具体验证规则待 A53 改写；
+- 加入、邀请与名册合入共享同一准入判定。显式声明优先；不在声明内的成员拒收。组织成员仍须通过各自的身份验证及成环检查。
 - `kind: 'org'` 时：成员条目的 `rootId` 槽位承载该组织**在本域的域身份 id**（§4 派生，`^[0-9a-f]{64}$` 不变）——orgId 不直接出现在成员关系中；`nodeInfo` 语义变为「该组织的数据账号/网关账号端点集」（经该组织自己的网关发布解析获得，复用 `org-address`（已迁 code 仓库 docs/protocol/community/org/） §16 组织地址记录），不内嵌个人 rootId；
 - `orgBinding` 为成员自写字段（仅本人可改，同 accessKey 口径）；公开 orgId 属可见性策略；
 - 旧端读到含未知字段的成员条目按既有「忽略未知键」行为解析（nodeInfo 端点化先例，org-orgsync §20.8.1）——但**共同体域整体要求全新端**（§2.1），混端运营不做承诺。
@@ -128,6 +127,7 @@ identity id = sha256hex(domainPublicKey)
   "prevPolicyHash": "<64hex>",
   "signingPolicy": { "kind": "m-of-n", "m": 2, "n": 3 },
   "updatedAt": 1720000000000,
+  "governance": { "affairId": "<64hex>", "rulesHash": "<64hex>", "anchors": [] },
   "sigSet": { "…": "OrgSigSet，按 prevPolicyHash 对应策略签名" }
 }
 ```
@@ -136,6 +136,14 @@ identity id = sha256hex(domainPublicKey)
 - 修订 = 追加记录：`prevPolicyHash` 指向前版，签名集合按**修订前**策略求值（含 transition 生效后的集体决策约束；单点禁令不可关闭——`affair`（已迁 code 仓库 docs/protocol/affairs/） §5.3 硬校验同源）；
 - `policyHash = sha256hex(normalizeObject(策略文档剔除 sigSet))`；验证方按签名包内 policyHash 定位版本，沿 prevPolicyHash 链可溯至创世；
 - 存放：策略修订记录入 `org:genesis:{orgId}` 同域的追加键 `org:policy:{orgId}:{seq:06}`，并入 org:structure@v1 键域（同 §2.1 变更注记）。
+
+新修订的 `governance` 在旧策略签名前固定。它包含治理事务、提案所据规则版本、签名时组织已知的完整节点签名锚集，以及当时名单中身份、角色、进社时间和根签发域公钥绑定的最小快照。接收节点仍须与本地权威名册或此前观察的快照比对。线上锚集至少一条，逐条检查所属组织、签名、名册身份和时间，并以整组复算签名包承诺的锚根。节点后续刷新链头仍可重验原始载荷。旧向量继续使用其原始字段和哈希。
+
+修订含已有预算授权时，`governance.budgetGrants` 按字典序承诺其完整已联署记录哈希。后加入的节点可用之后已经核验的修订确认旧预算在换版前存在，再按原策略复验其签名和历史名册。旧策略签名的未承诺包在新节点保持待验，直到取得可核验的承诺。
+
+每条通过复验的修订使用 `org:policyproof:{orgId}:{seq}:{policyHash}` 保留原始证明。若同一已授权前序产生同序竞争，以完整连续链上较小的 policyHash 选取同序记录。已签修订先于所据事务到达时进入本地待验区，补齐事务和前序后再试。升级前已有的历史格式修订按原签名及旧策略验证，升级后收到的新修订必须带有效治理依据。
+
+提案引用带 `windowV:1` 的规则，`change` 只含 `orgSigningPolicyRevision`，机制等于被引用版本的 `ruleChange`。已达创世 transition 条件的组织还须满足创世规定的机制、最低延迟和否决门槛。管理员签名在事务多签之前收集。后续签名包的 `subject` 是待写修订剔除 `sigSet` 后的哈希。组织同步接收方重新求值同一事务；请求方仅提供指针。已核验的同一记录可重复应用。
 
 ## 6. 决议效力的事先声明记录
 
@@ -164,4 +172,5 @@ identity id = sha256hex(domainPublicKey)
 | `orgDomainIdentity` | 固定组织根私钥 + 域串 → §4 域公钥/身份 id 固定值 | 已产出 |
 | `policyChain` | 创世 + 一条修订 → policyHash 链逐字节 | 已产出 |
 | `cycleCheck` | 固定成员图 → 成环拒绝/无环放行用例集 | 已产出（生成器自产） |
-| `memberKindEnforce` | 域类型 × kind 匹配矩阵（community 拒 person / leaf 拒 org） | 已产出（生成器自产）；⚠️ 对应硬规则已于 2026-09-10 决策废止，本组向量随 A53 改写重新定稿 |
+| `memberKindEnforce` | 缺省声明时两种模板的成员类型判定矩阵 | 保留存量向量 |
+| `acceptedMemberTypes` | 两种模板分别配缺省、仅个人、仅组织及混合声明；复算实际接受的成员类型与自认证 orgId | 八种组合 |

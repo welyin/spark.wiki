@@ -128,4 +128,4 @@ false 保桌面行为；`leaf_mode` 不进协议、不进存储键（节点形�
 - **灰度**：推送侧按对端 hello 声明门控——未声明 `mkt:ann` 的对端不推该类目（防老端白名单拒收整批）；
 - 公告持久化改受管写（带 pmeta，pdsync 折叠/增量可见）；存量裸写记录由后续公告自然补齐；
 - leaf 三 topic 全不订阅（PLUGIN_ANNOUNCE 一并移出）；PC 桥 = 订阅+校验+受管落 mkt:ann+同步，叶子侧读取链路（list_plugin_announces + 核查 worker）不变。
-- 遗留：org 域覆盖（无自 PC 用户）列二期，需 org 集合或 all-members 复用 + 协议守护评审。
+- 组织成员通过独立的 all-members 集合 org:market@v1 交换公开公告，成员和集合边界沿用 orgsync。只传原始公告，接收节点重新检查 ID、签名、PoW 和 TTL，本地核查状态及修正字段不能由其他节点写入。索引容量或过期清理发布墓碑。

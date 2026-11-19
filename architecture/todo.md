@@ -5,47 +5,7 @@
 > ② 架构师差距分析（product 文档写了、现状未做、product/todo 未覆盖，回链 product 文档章节）。
 > 每项注明架构文档与依赖；完成后移出本表并更新对应架构文档状态。
 
-| # | 任务 | 来源 | 架构文档 | 依赖 | 批次 |
-| --- | --- | --- | --- | --- | --- |
-| A50 | 成员记录类型字段＋加入协议按创世策略验证成员类型：`kind` 线形已在（member.rs，键缺失=person 兼容），本项 = `enforce_member_kind` 由 domainType 硬矩阵换源为创世策略 acceptedMemberTypes（缺失按 domainType 推断），涉及 org/types/member.rs、kernel/org_join_ops、create 守卫及 community.rs 各验证点 | P#26 | `community/model.md`（code 仓库 docs/architecture/community/model.md） §7.3–7.4 | 无 | 三 |
-| A51 | 副本健康度按全副本设备计数：全副本设备集合 = 成员资格 ∩ 设备全副本声明 ∩ 在线证据；health.rs/presence.rs 计数输入换集合，K 不足提示按设备口径；域密钥随资格下发机制重建（orgkey 族，C7 退役后） | P#27 | `community/membership.md`（code 仓库 docs/architecture/community/membership.md） §七 | A50 弱相关（成员资格判定复用名册口径） | 三 |
-| A52 | 创世策略 `acceptedMemberTypes` 字段线形与默认模板（叶=仅个人、共同体=仅组织，缺失按 domainType 推断）＋创建/设置 UI（CreateOrgDialog 二选一改为成员类型组合，非默认组合版本门控提示） | P#28 | `community/model.md`（code 仓库 docs/architecture/community/model.md） §7.4 | A50 | 三 |
-| A53 | wiki 协议规格全量改写：org-join / org-invite / org-record / org-orgsync / community 各篇按合并模型修订（二分假设清单见 model §7.3） | 架构师差距分析（community/model §7.2–7.3） | `community/model.md`（code 仓库 docs/architecture/community/model.md） §七 | A50–A52 设计冻结 | 三 |
-| A49 | 副本健康度体验增强：presence 变化实时推送（现打开设置页才拉取）+ 配对/迁移流程 onboarding 副本数告知（A3 遗留）。2026-10-07 核实：底座已在（sync/blob/presence.rs 账本、health.rs 域级聚合），推送与 onboarding 告知未做 | 架构师差距分析（personal-data §4.5） | `foundation/personal-data.md`（code 仓库 docs/architecture/foundation/personal-data.md） §4.5 | 无（A3 已完成） | 三 |
-| A48 | leaf 空域显式判定与提示（A13 遗留：现靠「无成员即无 admin」自然封死，如需显式空域提示位）。2026-10-07 核实：OrgSettingsPanel 已有「末员退出即成空域」提示文案（部分缓解），显式空域状态位仍无 | 架构师差距分析（model §三） | `community/model.md`（code 仓库 docs/architecture/community/model.md） §4.3 | 无（A13 已完成） | 三 |
-| A23 | rules.rs 校验改写：删 m<2 拒绝 + delayMs>0 全机制强制；vote/multisig 补公示窗字段；存量规则 grandfathered（UI 提示补窗）；exec 核查三形态与规则声明对齐核验。2026-10-07 核实：未启动，现状仍旧语义——multisig m<2 拒绝（affair/rules.rs:325）、公示期下限 24h 已在（:448）、delayed-veto 仅 ruleChange | P#20 | `affairs/governance.md`（code 仓库 docs/architecture/affairs/governance.md） §4.1、`affairs/affair-model.md`（code 仓库 docs/architecture/affairs/affair-model.md） §4.3 | 无 | 三 |
-| A24 | `org:policy:` 策略修订链生产方接线（ruleChange 联动 policyHash）。2026-10-07 核实：规则修订链已在（affair/rulechain.rs 逐版求值），生产方接线未做（kernel/policy_ops.rs:298 policyHash 定位缺口自述「如实报错」） | P#20 配套 | 同上 §4.2 / §五 | A23 | 三 |
-| A25 | 门限签名选型评估（可识别门限 vs 多签聚合位图；先答"如何逐分量识别签名者"）→ sigSetV=2 设计。2026-10-07 核实：sigset.rs 仅 sigSetV=1（:155 拒绝其他版本），未启动 | P#21 | 同上 §4.3 | 无（signingPolicy 面，与 A23 弱相关） | 四（独立排期） |
-| A26 | 策略配置 UI 中心化密钥保管提示（m=1 / 分片集中 ≤2 人检测）。2026-10-07 核实：插件侧无此提示，未启动 | P#19 | 同上 §4.4 | A23 | 三 |
-| A27 | org-card 扩展字段线形（名片插件）+ 发布通路（spark-affair-meta 发布侧）+ indexer 前端设置界面 + 启用态持久化（intake 与 Tauri 命令已于 186f7a2 落地：kernel/index_ops.rs、core/src/index/*）。2026-10-07 核实：剩余四面均未做——全仓无 org-card 踪迹、plugins/ 无 spark-affair-meta、app 与插件均无 indexer 设置界面（spark-affairs/AffairsView.vue:9 自述 sdk.affairs 无 indexer 目录面） | C11 剩余、零调用清单（09-08 部分已消） | `affairs/public-topics.md`（code 仓库 docs/architecture/affairs/public-topics.md） §4.1–4.2 | 无 | 三·自举优先 |
-| A29 | indexer 索引侧过滤规则（运营者本地配置，不入协议）。2026-10-07 核实：index/directory.rs 已有覆盖维度收录过滤（协议内覆盖声明，另一物），运营者本地过滤规则未做 | P#22③ | 同上 §4.4 | A27 | 三 |
-| A30 | policy 求值器重排：`eval_disclosure` / `eval_gate` + 三接线点（保存静态分析 / 服务装配 / 城门验证）。2026-10-07 核实：eval_disclosure 已在（policy/disclosure.rs:159），eval_gate 无，三接线点未齐 | P#14 配套 | `plugins/interpretation.md`（code 仓库 docs/architecture/plugins/interpretation.md） §4.2–4.3 | A15 | 三 |
-| A31 | 插件间契约层：manifest provides/consumes 解析 + RPC 中介路由 + 版本协商降级。2026-10-07 核实：未启动——packages/plugin-sdk（src/bridge: client/host/protocol）、壳层 app/src/plugin（bridge-dispatcher 等）、各插件 manifest 均无 provides/consumes 踪迹。**2026-10-09 拍板：不阻塞阶段⑥验收，自举插件 MVP 降级口径先行** | P#9 | `plugins/plugin-types.md`（code 仓库 docs/architecture/plugins/plugin-types.md） §4.1 | 无 | 三·自举优先 |
-| A32 | 契约发布物 schema（snapshotV 线形）+ 求值器三验证（签名/哈希/时点）+ 监督驾驶舱首场景。2026-10-07 核实：snapshotV 线形无（evidence/export.rs 是导出包另一物），未启动。**2026-10-09 拍板：不阻塞阶段⑥验收，自举插件 MVP 降级口径先行** | P#23、#9 | 同上 §4.2–4.3 | A31（与 A23 弱相关：同触 rules 求值器） | 三 |
-| A35 | 经济内核 `core/src/economy/`：fixed + types → issuance（策略触发 + 分流 + 形式合规校验）。2026-10-07 核实：core/src/ 无 economy/，未启动 | P#8 | `economy/credits.md`（code 仓库 docs/architecture/economy/credits.md） §4.1–4.2、§4.5 | A21（evi:resolution 授权锚，已落地）、A23（公示延迟校验） | 四（2026-10-10 拍板重启：与自举线并行推进） |
-| A36 | redemption 兑付单状态机 + supply 供给声明 + reserve 不可分割储备 + 生命周期（红冲/时效/退社/排队） | P#8 | 同上 §4.3–4.4 | A35 | 四（2026-10-10 拍板重启：与自举线并行推进） |
-| A37 | 恒等式独立复算工具 + 导出包积分流水核验扩展（evidence 篇导出包扩展随本项补设计） | P#8 | 同上 §六、`foundation/evidence.md`（code 仓库 docs/architecture/foundation/evidence.md） §六 | A36 | 四（2026-10-10 拍板重启：与自举线并行推进） |
-| A38 | inter-org：agreements/ledger 线形 + 两阶段实报实销 + 平仓/解除 + 定点汇率 | P#8、Q13 后段 | `economy/inter-org.md`（code 仓库 docs/architecture/economy/inter-org.md） §4 | A36（里程碑二后启动） | 五 |
-| A39 | 健康度指标 `health.rs` + 出清原语 `winddown.rs` + 枢纽/重叠度（在外/可兑比可随 A36 先行） | P#8、Q13 后段 | `economy/capital-defense.md`（code 仓库 docs/architecture/economy/capital-defense.md） §4 | A38 | 五 |
-| A40 | 经营账插件（模板层候选：法币收支留痕、分账、分配决议走事务） | product/economy/fiat-compliance §四 | `economy/fiat-compliance.md`（code 仓库 docs/architecture/economy/fiat-compliance.md） §4.2 | A31（契约层） | 五 |
-| A43 | 组织域内容处置操作（#22②：本域折叠/移除 + 公示延迟 + 存证留痕 + 申诉复核） | P#22② | `affairs/public-topics.md`（code 仓库 docs/architecture/affairs/public-topics.md） §4.5 | A23（公示延迟适用范围） | 三 |
-| A58 | 组织策略「预置插件清单」机制（组织管理/壳层；机制落地前 MVP 安装引导文案缓解，公告验收按「已装插件成员」口径） | decisions 档二-10 | 组织策略线形（`core/src/org/`）、组织管理应用/壳层 | 无 | 三（不标自举优先，MVP 有降级路径） |
-| A59 | 仓库锚定通路更新探测补全（plugin-release checkForUpdates/upgrade 只认内置目录的已知限制） | decisions 档二-11 | `plugin-dist/plugin-release.md`（code 仓库 docs/architecture/plugin-dist/plugin-release.md） | 无 | backlog（验收④已拍板走内置目录链路） |
-| A60 | 内核 threshold 关闭条件支持 payload.kind filter + op-count 按操作者去重（2026-10-07 投票闭环修复时发现的两个内核缺口：rules.rs 约 L242 只读 base/ratio 无法表达赞成票比例、op-count 不去重可刷票） | decisions.md 内核 backlog | `core/src/affair/rules.rs`、`affairs/affair-model.md`（code 仓库 docs/architecture/affairs/affair-model.md） | 无 | 四 |
-| A62 | 平台权限裁剪与 `mobileReadonly` 字段线形补入分发规格（档二-6 残余：system:exec 声明位置已统一进 permissions 并随设计稿 v0.2 落实，剩余 = 按平台裁剪/拆包与 mobileReadonly 字段线形，随分发规格一并补） | decisions 档二-6 | `plugin-dist/`（code 仓库 docs/architecture/plugin-dist/）、manifest schema | A33（已落地，CLI 工具链可承载） | backlog |
-| A63 | `org:sync` 权限必要性统一口径：dev-guide §5 与新插件数据 API 文档对齐后，七插件统一加或统一去（forum / announcement / release-management 现声明，project / kanban / feedback 未声明） | decisions 档二-7 | `docs/dev/plugin-development-guide.md`（code 仓库）、插件数据 API 文档 | 无 | backlog |
-| A64 | 测试补强合集：① C9 凭证/策略内核门面五方法（credential_list_held / present_holder_proof / query_verifiers / policy_read / submit_draft）零测试——按 tempdir 真内核惯例补门面测试（重点钉 holder 公钥绑定拒绝分支、损坏声明 fail-closed、prev 草稿比较链）；② `market/permissions.rs` normalize/resolve 纯函数零单测 + 非法权限静默过滤无日志/安装侧提示；③ C7 删除面 grep 型守卫测试（禁 `org:acl:`/`orgkey:`/`grant_access` 出现在非注释上下文，防回潮）。2026-10-10 核实：①②③ 均未做 | 评审遗留（community-credential-policy-review 建议 2；community-sdk-shell-plugins-review §3 遗漏清单） | `core/src/kernel/credential_ops.rs` / `policy_ops.rs`、`app/src-tauri/src/market/permissions.rs` | 无 | 四 |
-| A65 | S3 恒执行护栏测试重建：stall_tests 删 S2 两例时带走了「阶段挂起时 S3 hello 恒执行」的护栏（F6 硬修复语义），改写为 S0/S1 挂起形态重建护栏。2026-10-10 核实：stall_tests.rs 头注自述两例已删、替代护栏未建；e2e scenario_org_sync_stall.py 已随 P3 不存在，无需处置 | 评审遗留（org-p3-retire-review 建议 1） | `core/src/kernel/org_sync/stall_tests.rs`、`architecture/sync/org-sync-stall-fix.md` §3.2 | 无 | 四 |
-| A66 | P4 legacy 回退拆除：JOIN_VIA_ORGSYNC 回退开关 + legacy 入站 handler（org-pull 响应 / org-share 合入 / ack 接收）退役，门禁条件按设计 §11 冻结清单执行；顺带复核 `orgsync_round_with_peer` 返回 `synced:1`（hello 发出即记）的语义膨胀 | 评审遗留（org-p3-retire-review 建议 2/3 + 设计 §11 既定阶段） | `architecture/sync/org-member-split-and-legacy-retirement.md` §11 | 设计 §11 触发条件 | 四 |
-| A67 | 存证锚定远端合入不挂刷新：orgsync 合入改链头不触发锚定（规格触发口径 = doc 写/删 + 启动兜底，远端缝隙自愈收敛）；治理面若要求锚更贴链头，在入站 apply 的 evidence 追加点补挂。2026-10-10 核实：`kernel/inbound_dm/orgsync/data.rs` evidence 块仅分叉检测留档，无刷新 | 评审遗留（evidence-anchor-review 建议 1） | `architecture/sync/evidence-anchoring-export.md` §6 | 无（规格外增强，先观察） | backlog |
-| A68 | affair 暂存容量卫生：OpLog 内存 pending（未知 prevOpHash 暂存）无界 + affairsync 持久暂存无上限——恶意刷未知引用可撑内存，加容量上限/淘汰策略（orgkey 暂存三层防护同手法）。2026-10-10 核实：`affair/op.rs` pending Vec 仍无界 | 评审遗留（community-affair-review 提示 1） | `core/src/affair/op.rs`、`core/src/sync/affairsync/` | 无 | 四 |
-| A69 | org 小修合集：① orgq 写入分支吞错（`orgq.rs` `let _ = put_personal(...)` 失败仍 return true）对齐删除分支如实上报；② `org_add_member` 直达路径无对账触发（先邀请后直达加人 → outbound pending 悬置至下次 org:meta 合入自愈，低频）——facade 补一行对账调用。2026-10-10 核实：两处均未做 | 评审遗留（org-vv-fix-review 建议 2；org-batch3-review 建议 1） | `core/src/kernel/inbound_dm/orgq.rs`、`core/src/kernel/org_ops.rs` | 无 | 四 |
-| A70 | SQLite 后端后续：① batch COMMIT 失败路径补显式 ROLLBACK 防御（现依赖 SQLite 自动回滚）；② crates.io 可达后评估迁回 rusqlite（自持 FFI 面随之删除，偏差三处注记随之撤）。2026-10-10 核实：① 未做（sqlite.rs COMMIT 失败直返错误） | 评审遗留（sqlite-backend-review 建议 2/3） | `core/src/storage/sqlite.rs`、`architecture/sqlite-backend.md` 头注 | ② 依赖网络环境 | backlog |
-| A71 | Android 可重建性/生命周期：① `app/src-tauri/gen/android/` 放手写件清单 README（MainActivity.kt 定制 + KeepAliveService/NotificationHelper/NetworkHelper 三手写 Kotlin 件，`tauri android init` 重建会丢）；② NotificationHelper 持 MainActivity 的 GlobalRef 无 onDestroy 反注册（configChanges 全量声明下窗口≈进程死亡，观察项）。2026-10-10 核实：README 无 | 评审遗留（android-keepalive-review 建议 1/2） | `code/app/src-tauri/gen/android/` | 无 | backlog |
-| A72 | 市场索引 org 域覆盖二期（mkt:ann 现仅 pdsync 个人域类目；org 集合覆盖 + 协议守护评审）+ LRU 裸删除的墓碑化打磨（随存量迁移一起）。2026-10-10 核实：mkt:ann 仅 pdsync 注册 | 评审遗留（mobile-leaf-mode-review §六遗留） | `core/src/sync/pdsync.rs`、`architecture/p2p/`（市场索引通路） | 无 | backlog |
-| A73 | login.rs（766 行）/ host/mod.rs（707 行）超 650 硬线拆分（存量超限；手法参考 batch2 已验证的 host_env/orgsync 两例）。2026-10-10 核实行数 | 评审遗留（org-p1-split-review 建议 1） | `core/src/kernel/identity/login.rs`、`core/src/kernel/host/mod.rs` | 无 | 四 |
-| A74 | 工程卫生专项：① 全仓 rustfmt 漂移（本机 rustfmt 与全仓风格不一致，fmt 检查无信号价值——统一工具链版本或 CI 固定）；② 存量 flaky 用例加固（`kernel_orgsync_inbound::deliver::member_online_write_denied_maps_access_denied` 时序竞态、`kernel_plugin_runtime` QuickJS 线程时序面） | 评审遗留（org-vv-fix/f6/f7/f8/f123/batch1/batch2/batch2b/batch3/p1/p2/p3、sqlite-backend 多轮反复挂账） | code 仓工具链 / CI、`core/tests` | 无 | 四 |
-| A75 | 评审 nit 合集（顺手修，不单独排期）：① 注销链「链属于该 issuer」从隐式（验签公钥）改显式 identity 相等断言（verify_not_revoked 加一行）；② community 线形 serde 未知键策略评估（提交入口 round-trip 比对或 deny_unknown_fields，需兼容口径规格背书）；③ F8 原语 raw 句柄退化路径补单测；④ `publish_access_key_pdsync` 等保留未用的 node_id 参数清理（涉 21 处调用点，成本自负）；⑤ dcutr 冒烟用例补「identify 会交换监听地址但本配置无自动拨号器消费」注释；⑥ orgkey stash 测试重复断言笔误（`orgkey_unbox.is_empty() && ...` 同条件两遍）；⑦ org-mail fetch 同网关多端点被 1s 限流空轮询（无害微损，可不修） | 评审遗留（community-credential-policy-review 提示 4/5；org-f8-review 建议 2/3；dcutr-review 建议 1；org-batch1-review 建议 3；org-mail-review 建议 2） | 各处见左 | 无 | backlog |
+10 月 10 日清单共 39 项。各项开发记录和集中实测入口见本页末尾。
 
 ## 2026-10-07 校对记录
 
@@ -192,3 +152,65 @@ A28/A33/A34/A42/A54/A55/A56/A57 八份评审与两份回归报告逐项核对完
 ### 追加（2026-10-10 范围拍板）
 
 - 用户拍板：架构 todo **全部 39 项**执行到底——含经济内核 A35-A37（撤销 10-07 暂缓）、批次五 A38-A40（提前启动）、A25 门限签名选型。roadmap/product todo 的暂缓口径随实现进度同步修订。
+
+---
+
+## 2026-10-10 完成记录（A50 / A52）
+
+- **A50 移出**：加入协议成员类型验证换源为创世策略——`genesis.rs` 新增 `enforce_member_kind_accepted` / `accepted_member_types_of` / `infer_accepted_member_types`（`enforce_member_kind` 硬矩阵保留为默认模板等价形态，拒绝文案逐字稳定、memberKindEnforce 向量不动）；各验证点（`service/members.rs` addMember、`service/join.rs` 免预录入册、`service/community.rs` validate_org_join / enforce_incoming_roster / create_community_org_invite / leave_community 四处）统一改走 `OrganizationService::enforce_member_kind_for_domain`（创世 `acceptedMemberTypes` 显式声明优先，键缺失/无创世记录按 domainType 推断，存量逐案例等价）。kernel 层（org_join_ops / community_ops）无验证点本体，未改。
+- **A52 移出**：创世策略 `acceptedMemberTypes` 线形落地——`GenesisPolicyRecord.accepted_member_types: Option<Vec<MemberKind>>`（serde 缺省丢键、显式声明入 canonical 载荷即入 orgId 哈希承诺）+ 创建守卫 `validate_accepted_member_types`（空/重复 fail-closed，`OrgError::InvalidAcceptedMemberTypes` 新变体）；创建链路 `CreateOrganizationInput` → 壳层 DTO（`acceptedMemberTypes` camelCase 可选键）→ `CreateOrgDialog` 域类型二选一改为成员类型组合（仅个人=leaf 默认 / 仅组织=community 默认 / 混合=community+['person','org'] 显式声明 + 版本门控提示）。
+- **测试**：core 新增 6 项（genesis 线形/推断等价/真值表/守卫 4 项 + create 守卫 1 项 + 共同体换源正反 1 项）+ app 渲染测试 3 项；core 全量与 app vitest 1507 全绿、typecheck 干净、src-tauri cargo check 过。未提交 git（由主账号统一收尾）。
+- **遗留**：① acceptedMemberTypes 的 golden 向量组（缺省/仅个人/仅组织/两者 × domainType 推断矩阵、入 orgId 承诺哈希用例）未扩展进 `core/spec/vectors/community.json`——随 A53 规格改写一并登记；② 设置 UI 侧仅创建期可选（字段创建后不可变更），OrgSettingsPanel 展示位未加；③ `OrgError` 新增变体为 org/mod.rs 追加式改动，`sigset.rs` 测试夹具因结构体新字段编译必需补了一行 `accepted_member_types: None`（与并行任务的 sigset 改动需对账）。
+
+## 2026-11-19 开发与验收记录
+
+本轮范围为 10 月 10 日的 39 项及自举验收产品项。开发使用单测、协议向量、编译和类型检查。双端安装、网络传播、移动系统生命周期和真实发布统一留到集中验收。
+
+本地回归通过 1,589 项前端测试、841 项 Rust 内核库测试、252 项桌面宿主库测试及 10 项宿主公开接口测试。内核库回归沿用 5 项忽略标记，Windows 进程树超时用例单独执行通过。PR 合并和反馈采纳都已从宿主入口验证到独立审计，重试不增发，篡改凭据会被拒绝。
+
+| 移出项 | 可复查的交付 |
+| --- | --- |
+| A23 | 新创世按 windowV=1 约束公示窗，回放已有签名规则；投票、单签、多签、撤销与截止边界见 core 的 affair 与 kernel 单测。 |
+| A25 | governance.md §4.3 核对 FROST 和参与者逐分量验证，给出 sigSetV=2 格式与兼容门槛。本排期交付选型和设计。 |
+| A48 | OrganizationView 返回 isEmptyLeafArchive；退出最后一个成员后显示档案状态；待加入的本地占位记录排除。 |
+| A53 | org-join、org-invite、org-record、org-orgsync、community 创世与凭证规格改按 acceptedMemberTypes；community_orgmember_vectors 固定 8 个输入组合及创世 ID。 |
+| A65 | stall_tests 注入 S0 网关挂起和 S1 自设备挂起，断言两个请求被取消且 S3 仍向已连接成员发送组织摘要。三项测试通过。 |
+| A68 | 未知引用按事务限制在 256 项，每项至多 256 KiB。内存与持久暂存均有去重和淘汰。affairsync 29 项通过。 |
+| A71 | android/README.md 列出重建需恢复的 Kotlin 文件；通知辅助对象持 applicationContext。真机通知与 Activity 重建留到集中验收。 |
+| A73 | 身份备份移至 kernel/identity/backup.rs，宿主单测移至 kernel/host/tests.rs；原门面路径保持兼容。 |
+| A60 | 新投票关闭条件按不同操作者计数；threshold 支持 payload.kind 过滤。旧无标志的计数条件回放不变。 |
+| A66 | 旧 pull/share/ack 入站与回退开关已退役。主动同步仅计目标设备真实的摘要尝试和送达数，数据收敛异步进行。 |
+| A70 | 延迟外键 COMMIT 失败回滚与连接复用通过单测；SQLite 封装依赖评估见 sqlite-backend.md。 |
+| A50、A52 | 内核的组织视图按创世策略给出可加入的成员类型。桌面设置和组织管理插件显示该只读组合，两个创建入口均提示混合组合的客户端版本要求。创世向量覆盖 8 个组合、缺省声明和创世 ID。 |
+| A24、A26 | 组织签署策略修订由既有规则授权。管理员在设置页检查保管集中度、传递联署包并应用公示期满的修订；内核核验修订来源和原策略签名。 |
+| A27、A29 | 公开组织名片支持扩展字段。索引节点启用状态、覆盖范围与本机过滤条件可配置并持久化。 |
+| A30 | 共享开放声明、凭证读门禁，以及按生效声明签名导出名册已经接线。门面回归覆盖重复扩大申请、公示期间沿用旧授权、域身份和隐藏字段；声明与名册可由两位管理员跨副本联署。 |
+| A31、A32 | 插件可声明提供和消费的接口并协商兼容版本。快照核查签名、哈希和依据操作；监督插件可在授权后读取。 |
+| A43 | 管理员可按当前策略签署本域处置。公示期、精确内容哈希、不同组织、公共集合、重复收件和带签名的历史锚均有回归；成员可从处置历史发起关联申诉。 |
+| A49 | 设置页接收设备状态变更；配对和迁移时显示可用全副本设备数量。 |
+| A58、A59 | 组织预置应用随策略下发；市场对仓库锚定与内置短名安装包均支持探测和升级；内置通路要求签名清单与包内身份匹配，权限扩大由用户为对应哈希重新授权。 |
+| A62、A63 | 安装、更新和插件运行时使用归一化后的平台权限；插件开发文档同步权限与入口。 |
+| A64 | 凭证与策略门面覆盖持有人公钥绑定、损坏声明及前一草稿。权限模块覆盖解析、筛选和提示，前端单测扫描退役键与命令。 |
+| A67、A69 | 同步合入后仅在本地存证链头推进时重签本机锚。组织查询写入返回真实失败，直达加人后重对账已送达邀请。 |
+| A72 | 已签名且未过期的市场公告进入组织集合。每台设备独立核查安装信息；过期及容量淘汰产生可同步墓碑。 |
+| A74、A75 | CI 固定 Rust 1.97.1 的 rustfmt，检查修改的 Rust 行。QuickJS 用同步信号替换定时等待；补原始存储原子区段回归和协议评审注记。多端点邮箱保留逐端点检查。 |
+| A35、A37 | 预算授权、可核验的贡献被采纳后按版计奖；导出包绑定截止时刻与全套收据，独立 evidence-verify 命令逐项核对原签、授权、单位、兑付销毁、到期与红冲。 |
+| A36 | 自举预算采用 3 台独立保管的见证设备。申请至少获得其中 2 台签收后参与排序，按当前有效签收时刻的中位数排列，同值按申请哈希消歧。补到的签收可调整待受理顺序，不足 2 份时保留待见证。授权设备以生效预算为准，其他预算也可选择单设备顺序签收。新供给另绑定受理设备，供应者同意后，由这台设备为有队位的申请签发库存凭证才可交付。 |
+| A38、A39 | 双方凭各自预算决议和签名开约，独立账本可交换锁定、交付、净额结算凭证；按单位披露健康度，冻结、盘点、出清均须生效的预算决议。 |
+| A40 | spark-operating-ledger 提供组织空间独立的经营账、凭证附件、预算授权分配和可验的只读快照。 |
+| A51 | 五项密钥与同步专项覆盖新集合选择加密、成员加入与退出、2/2 联署、子组织代表和独立存储收发。全新设备恢复历史代需要相应的历史授权证据；已有集合继续沿用声明。 |
+
+### 集中实测入口
+
+准备两个独立桌面资料目录、一个 Android 设备、两个测试组织和各自的维护者身份。为稀缺供给准备三台独立保管的见证设备，可复用上述三端。登记客户端版本与插件包哈希，在测试组织内完成下表。保留事务 ID、发布单、包哈希和独立复算报告供复核。
+
+| 路线图验收项 | 操作与通过条件 |
+| --- | --- |
+| ① 源码与 PR | 从维护者导入的初始镜像读取代码，由另一身份提交带 bundle 或 patch 的 PR。维护者从父项目通告验证并关注 PR；分别验证 bundle 的提交祖先与 patch 系列的基线、结果文件树，第二台设备复算合并回执。 |
+| ② 开发事务 | 两个身份在同一议题讨论并表决。断开其中一端，在公示窗口内和窗口结束后分别核对决议状态；重连后逐端复算。 |
+| ③ 签名发布 | 以测试发行身份签署包，登记发布并导出存证。另一独立节点核对签名信任链和包哈希，确认缺签或被替换的包无法登记为已验证。 |
+| ④ 网络更新 | 发行人明确公开一个不超过 10 MiB 的已签包并做种。第二台设备从发布单接受签名清单，在屏蔽官方 HTTPS 的条件下从 Spark 节点取包、复验摘要并升级；重启后核对版本。另测本地缓存、无可用节点与超过内容层单包上限时的 HTTPS 回退，确认界面注明实际来源，新增权限须由用户确认。 |
+| ⑤ 反馈回流 | 正式 Spark 项目由维护者创世，发布构建注入该 ID。新用户检索、关注后提交反馈，另一端仅关注父项目，从签名通告核对子事务 ID 与父引用，再点击验签和关注。发送通告失败时在反馈台账补发。 |
+| ⑥ 积分 | 组织先为一个项目批准 PR 合并和需求采纳的相应奖额。用来源插件身份关联组织域身份，分别认领一项已合并 PR 和已采纳需求；验证批准价格后的真实贡献能直接入账，重复申领不增发，批准前的旧贡献无法套用新价格。完成兑付与销毁，分别做一笔到期与红冲。两个副本独立导出流水，按总发行＝在外＋兑付销毁＋到期注销＋从在外撤销的红冲核对，已兑付损失另列。用预算点名三台见证设备，断开一台，核对一份签收时待见证、两份时可排序；重连后对照三端的申请、签收、队位和实际受理结果。另取容量一份、两个申请，隔离两台供应者终端，在两端同时同意受理。确认只有指定设备能签出该份库存，其他端待凭证；补签改排和签发端重启后，凭证仍只对应原订单。 |
+
+组织副本另外用独立设备验证首次邀请、公示、成员加入与退出后的换钥、子组织代表签收、换网后的追赶以及 Android 后台恢复。已入册并获授权的旧设备参与历史恢复，另测仅有现行名册的空设备向用户显示的恢复边界。

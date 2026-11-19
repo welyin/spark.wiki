@@ -36,23 +36,23 @@
 
 | # | 事项 | 产品定义出处 | 当前实现状态 | 登记 |
 | --- | --- | --- | --- | --- |
-| 8 | **经济内核**：积分发行 / 兑付销毁 / 发行恒等式 / 兑付单状态机（2026-10-07 起暂缓，不再作为里程碑⑥自举前置） | `economy/`（code 仓库 docs/product/economy/） 五篇；`roadmap.md`（code 仓库 docs/product/roadmap.md） §七（2026-10-07 暂缓决策） | 代码为零；暂缓实现（2026-10-07 决策：不急于实现，不再作为阶段⑥自举的前置） | 2026-09-06 |
+| 8 | **经济内核**：积分发行 / 兑付销毁 / 发行恒等式 / 兑付单状态机（2026-10-10 恢复，与自举插件并行） | `economy/`（code 仓库 docs/product/economy/） 五篇；`roadmap.md`（code 仓库 docs/product/roadmap.md） §七 | 积分发行、兑付、导出复算与跨组织操作已通过离线回归。自举组织采用三台设备多数见证，等待多端集中实测 | 2026-09-06 |
 
 ## plugins 插件
 
 | # | 事项 | 产品定义出处 | 当前实现状态 | 登记 |
 | --- | --- | --- | --- | --- |
-| 9 | **插件间契约**（业务插件只读接口 + 监督驾驶舱聚合） | `plugin-types.md`（code 仓库 docs/product/plugins/plugin-types.md）（自承设计草案） | 未实现，第一版单插件闭环；**2026-10-09 拍板**：契约不作为阶段⑥验收前置，自举插件 MVP 全部按降级口径（直建子事务 / 手动公告 / 本机复算）先行，契约层排后续迭代（对应架构 A31/A32） | 2026-09-06 |
+| 9 | **插件间契约**（业务插件只读接口 + 监督驾驶舱聚合） | `plugin-types.md`（code 仓库 docs/product/plugins/plugin-types.md）（自承设计草案） | 契约协商与签名快照已有实现，直建子事务等自举降级路径保留 | 2026-09-06 |
 | 23 | **治理策略引用插件契约发布物**：数据持有插件按契约发布可锚定数据快照（插件签名 + 存证锚 + 时点），策略文本声明引用为资格 / 权重输入（股权加权等）；求值器验证来源 / 完整性 / 时点（快照须早于决议开始），不理解数据语义。**不设"求值器直接读插件集合"的通道**（2026-09-07 拍板） | `governance.md`（code 仓库 docs/product/affairs/governance.md） 决策结构条；`plugin-types.md`（code 仓库 docs/product/plugins/plugin-types.md） 契约节 | 未做；依赖插件间契约（#9）与策略引擎接线（#20） | 2026-09-07 |
 | 24 | **代码仓库工作流落地（取消独立 Git 协议层）**：项目仓库经内核文件同步分发为**只读镜像**；桌面随代码仓库应用安装本地 git CLI、移动端 isomorphic-git 只读；PR = 子事务 + bundle / patch 附件（blob）；维护者本地合并、串行约定；**wiki 侧 Git over P2P 独立协议层设计作废重订** | `public-topics.md`（code 仓库 docs/product/affairs/public-topics.md）（2026-09-07 拍板：写从协议问题变为制度问题） | **产品设计已拍板**（wiki/product/bootstrap-plugins/git-repo.md v0.2 + decisions.md 档一-3/档一-4/档二-5：单维护者回执合并、一次性导入+哈希入创世、镜像清单=签名事务操作）；实现未启动（代码仓库应用插件 / PR 子事务 / git CLI 工具链落地未做） | 2026-09-07 |
 | 25 | **插件库包机制与构建工具链**：库包角色（纯代码、无数据域、不单独运行）；manifest 依赖声明以仓库地址 + commit/哈希为准（不以包注册中心名为准）；构建工具链双产物（安装包 = 全量依赖打进 + SBOM + 锚定签名；库包 = npm 包 / git 仓库引用，Spark 不自建包仓库）；安装时依赖树展示 | `plugin-types.md`（code 仓库 docs/product/plugins/plugin-types.md） 组合节（2026-09-07 拍板：组合 = 构建期代码复用，不是 iframe 拼装） | 未做；**2026-10-09 拍板**：manifest 增 libraries 仓库哈希锚定 + SBOM 渲染（档二-3），随架构 A33 落地 | 2026-09-07 |
 | 10 | **里程碑业务插件**：自举 6 个 + 小区自治 10 个（MVP 铁三角 = 签名表决 + 公共账本 + 信息公示优先） | `plugins/catalog.md`（code 仓库 docs/product/plugins/catalog.md） | 自举线七件 MVP 全部实现并评审合入（2026-10-09：project/git-repo/forum/announcement/feedback/kanban/release-manager），待两节点真机验收；小区自治线未启动 | 2026-09-06 |
 | 11 | **手机屏幕手写签字**：投票 / 签名征集场景在手机屏上手写签名并随事务存证（MVP 签名表决插件的组成部分；业委会场景实名签字的配套） | Q05 拍板时用户提出（2026-09-06） | 未做 | 2026-09-06 |
-| 29 | **公开发布开关对插件暴露**：`sdk.affairs.create` 增公开发布声明位（或独立 publish 接口），复用已落地的 C10 `indexer_publish_meta` 通路；community-affairs §8 已定「declareCollection 增公开发布开关为参数化扩展」口径 | `bootstrap-plugins/decisions.md` 档二-2（2026-10-09 拍板） | 未做（对应架构 A55） | 2026-10-09 |
-| 30 | **组织预置插件清单机制**：组织策略增「预置插件清单」（组织管理 / 壳层能力），解决公告全员可达边界；机制落地前 MVP 以组织内安装引导文案缓解，公告验收按「已装插件成员」口径执行 | `bootstrap-plugins/decisions.md` 档二-10（2026-10-09 拍板） | 未做（对应架构 A58） | 2026-10-09 |
+| 29 | **公开发布开关对插件暴露**：`sdk.affairs.create` 增公开发布声明位（或独立 publish 接口），复用已落地的 C10 `indexer_publish_meta` 通路；community-affairs §8 已定「declareCollection 增公开发布开关为参数化扩展」口径 | `bootstrap-plugins/decisions.md` 档二-2（2026-10-09 拍板） | SDK 和议题/项目创建页已支持公开发布选择 | 2026-10-09 |
+| 30 | **组织预置插件清单机制**：组织策略增「预置插件清单」（组织管理 / 壳层能力），解决公告全员可达边界；机制落地前 MVP 以组织内安装引导文案缓解，公告验收按「已装插件成员」口径执行 | `bootstrap-plugins/decisions.md` 档二-10（2026-10-09 拍板） | 组织策略与应用空间已支持预置应用，公告触达按已装插件成员验收 | 2026-10-09 |
 | 31 | **SDK 运行信息注入**：桥握手 ctx 注入 appVersion / platform / 壳版本（壳层小改）；注入前 MVP 用户手填版本号 | `bootstrap-plugins/decisions.md` 档二-9（2026-10-09 拍板） | 未做（对应架构 A57） | 2026-10-09 |
 | 34 | **SDK 补 `identity.publicKey` 只读查询面**：消除 spark-affairs `ensureActor` 以一次签名调用（`spark-affairs:actor-probe`）探测公钥的副作用（多触发一次 identity:sign 使用时询问语义） | spark-affairs 评审（2026-10-07，S8 / §2.4） | 未做 | 2026-10-10 |
-| 35 | **indexer 目录查询面进桥 / SDK**：`plugin_affairs_indexer_directory/query` 已注册 Tauri 命令（`app/src-tauri/src/lib.rs`）但未进桥 dispatcher / `sdk.affairs`，公共目录「能查的命令在内、插件够不着」；与 #29 发布开关配套（发布 + 搜索才构成公共目录闭环） | spark-affairs 评审（2026-10-07，S9 / 待核 4）；`bootstrap-plugins/project.md` §9.3 | 未做 | 2026-10-10 |
+| 35 | **indexer 目录查询面进桥 / SDK**：`plugin_affairs_indexer_directory/query` 已注册 Tauri 命令（`app/src-tauri/src/lib.rs`）但未进桥 dispatcher / `sdk.affairs`，公共目录「能查的命令在内、插件够不着」；与 #29 发布开关配套（发布 + 搜索才构成公共目录闭环） | spark-affairs 评审（2026-10-07，S9 / 待核 4）；`bootstrap-plugins/project.md` §9.3 | 议题、项目、反馈已接公共索引搜索；可按经发布人授权的地址获取签名创世，或导入邀请后关注 | 2026-10-10 |
 | 36 | **个人 / 公共身份签名面（平台拍板）**：插件以用户个人身份签名（而非插件域身份）的 SDK / 内核面；决定「一人一票 = 一人」语义与公共履历承诺能否成立。spark-affairs 的 identityMode 开关已于 2026-10-10 移除（名不副实，载荷自报标签无密码学效力），本面落地前各插件不得再引入同类开关 | spark-affairs 评审（2026-10-07，P3 / 待核 3）；前轮评审 community-sdk-shell-plugins-review 阻塞 3 遗留 | 待拍板 | 2026-10-10 |
 | 37 | **affair-ui 共享库件抽取**：讨论流时间线、阶梯名册、决议状态呈现、按创世关注等展示层按 plugin-types 库依赖机制抽为共享库包（纯代码无数据域），spark-affairs 与 spark-project 构建期复用，防两套平行实现漂移；spark-affairs 的 model.ts 视图映射与子组件（AffairLadderCard / AffairResolutionCard 等，2026-10-10 已拆分）是首批候选内容 | spark-affairs 评审（2026-10-07，R3.2）；依赖 #25 库包机制 | 未做 | 2026-10-10 |
 | 39 | **应用会话迁入聊天插件的 SDK 契约**：SDK 需补「聊天应用代管全部应用会话」数据面（appList / appMarkRead / appDeleteConversation 等；现有 listAppMessages 只服务本插件自己的服务号），先补契约再按 communication §4.2 把应用会话列表从壳层挂载区迁入 spark-chat | spark-chat 评审（2026-10-07，U4 / R6.2）；`communication.md` §4.2 | 未做 | 2026-10-10 |
@@ -69,10 +69,10 @@
 | 50 | **SDK 内核加密 secret 存储能力（平台级）**：插件持引用、内核保管明文、使用时由内核注入请求头；ai-chat 为首个消费方（现状兜底：apiKey 拆 `scope:"local"` 机密集合 + https 强制 + 日志纪律，评审 R1.1–1.5 已落地） | ai-chat 评审（2026-10-07，R1.6） | 待拍板 | 2026-10-10 |
 | 51 | **org 空间 bot 会话可达性核实（一般化）**：其他成员能否向 `bot:{pluginId}:*` 会话投递消息——个人空间已证不可（`core/src/message/inbound_dm/chat.rs:186-194`，对端消息一律按 from 推导会话），org 空间会话模型未逐行核实；若可达，codebuddy 类 exec 后端构成对 bot 宿主机的远程 prompt-injection→exec 驱动面。对一切在 org 空间跑后台 bot 的插件普遍成立（ai-chat 已收敛 personal 空间而豁免，spark-example 等仍在 org） | ai-chat 评审（2026-10-07，待核 1） | 待核 | 2026-10-10 |
 | 52 | **sled 静态加密（平台级）**：插件文档与 local scope 机密集合落盘为明文（仅身份文件有 scrypt 加密）；apiKey 已保证不出本机（#50 前置兜底已落地），静态加密属纵深防御，若有内核计划可重估优先级 | ai-chat 评审（2026-10-07，待核 4） | 待拍板 | 2026-10-10 |
-| 53 | **spark-feedback 内置 Spark 议题创世与常量回填**：`BUILTIN_SPARK_AFFAIR_ID` 现为占位空串（`code/plugins/spark-feedback/model.ts:33`），档三-15 三路兜底的「内置路」生效前提 = Spark 自身议题创世后回填常量；回填前自动降级到「已关注议题 / 公共目录搜索」两路（搜索路待 #35） | `bootstrap-plugins/decisions.md` 档三-15；spark-feedback 评审遗留 | 未做（占位空串，内置路空转） | 2026-10-10 |
+| 53 | **spark-feedback 内置 Spark 议题创世与常量回填**：`BUILTIN_SPARK_AFFAIR_ID` 现为占位空串（`code/plugins/spark-feedback/model.ts:33`），档三-15 三路兜底的「内置路」生效前提 = Spark 自身议题创世后回填常量；回填前自动降级到「已关注议题 / 公共目录搜索」两路（搜索路待 #35） | `bootstrap-plugins/decisions.md` 档三-15；spark-feedback 评审遗留 | 发布构建可注入 SPARK_PROJECT_AFFAIR_ID；等待维护者签发正式议题并随正式发布验证 | 2026-10-10 |
 | 54 | **spark-forum 后续项**：① 回复验签入口（主题验签徽标已有，回复楼层缺验签 UI 入口；forum.md 主题详情页口径含验签徽标）；② 通知台账「发送 ↔ 标记已送达」双轮并发瑕疵复核（A61 迁 sdk.data local 后仍需核并发安全） | `bootstrap-plugins/forum.md`；spark-forum 评审建议 | 未做 | 2026-10-10 |
 | 55 | **spark-kanban 后续项**：① `listAffairCards` O(N) 全日志读 → 提 SDK backlog（readGenesis / 创世摘要查询出口）；② 多终态列映射（档三-21 列—状态映射的扩展，设计迭代）；③ 状态操作排序冗余简化（代码质量项）；④ 查询上限的分页 / 检索（forum / release-manager 同口径，当前视图层已加「仅显示最近 N 条」如实标注兜底） | `bootstrap-plugins/kanban.md`；spark-kanban 评审建议 | 未做（截断标注已落地） | 2026-10-10 |
-| 56 | **spark-project 库件锚定提升与代码视图接入**：git-repo 库件已就位（lib.ts + namespace 参数化，commit ec0a6b2），project 侧提升 vendor 锚定 commit 即可接入代码视图；顺带：PR 处置载荷的合并回执字段回接（档一-3「回执即生效」的展示闭环）；vendor kanban 副本旧式 localStorage 台账随锚定提升自然更新（上游已修） | `bootstrap-plugins/project.md` §9；spark-project 评审遗留 | 未做 | 2026-10-10 |
+| 56 | **spark-project 库件锚定提升与代码视图接入**：git-repo 库件已就位（lib.ts + namespace 参数化，commit ec0a6b2），project 侧提升 vendor 锚定 commit 即可接入代码视图；顺带：PR 处置载荷的合并回执字段回接（档一-3「回执即生效」的展示闭环）；vendor kanban 副本旧式 localStorage 台账随锚定提升自然更新（上游已修） | `bootstrap-plugins/project.md` §9；spark-project 评审遗留 | 已接项目代码视图、PR 回执与父项目签名通告。bundle、patch 与跨设备关注列入集中验收 | 2026-10-10 |
 | 57 | **公开议题的子事务可发现性拍板**：子事务不带 publish 位，公开议题下子事务的公共目录可发现性未见权威口径（与 #29 发布开关语义相关） | spark-project 评审遗留；`bootstrap-plugins/decisions.md` 档二-2 | 待拍板 | 2026-10-10 |
 | 58 | **插件验签的 publicKey 与声称身份绑定校验（域身份目录前置）**：forum / announcement / release-manager 的验签均不校验签名 publicKey 与声称的 author / publisher rootId 绑定（插件群同姿态的既定缺口）；域身份目录能力落地后统一补 | 三插件评审遗留确认（2026-10-09） | 待拍板（依赖域身份目录） | 2026-10-10 |
 
@@ -119,7 +119,7 @@
 | # | 影响面（wiki 规格 / 代码模块） |
 | --- | --- |
 | 7 | `docs/protocol/affairs/affair*`；`core/src/affair/`、组织存证链（`org/`） |
-| 8 | 母稿 §9（技术落点）；新建 `wiki/protocol/economy/` 与 `core` 经济模块（代码为零） |
+| 8 | 母稿 §9；`code/docs/architecture/economy/credits.md`、`code/core/src/economy/` 与 `code/core/src/kernel/economy_ops.rs` |
 | 9 | `wiki/architecture/plugins/`（plugin-data-api、契约格式）；插件 SDK / bridge |
 | 10 | `plugins/catalog.md` 各行；新插件仓库（spark-* 系列） |
 | 11 | 签名表决插件 + 移动端手写输入 |

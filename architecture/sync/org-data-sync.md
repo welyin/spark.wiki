@@ -65,7 +65,7 @@ declareCollection({
   // scope 缺省 sync；同步到组织内由内核按运行空间处理，插件不感知 org/personal
   // accounts 缺省即 data-accounts；all-members 全员驻留须显式声明
   devices: "all",                 // 设备维度：all（缺省）/ pc-backup / pc-only / mobile-only
-  confidentiality: "filtered",    // 保密维度：filtered（唯一取值；原 encrypted 已随 C7 退役，见 §5 首部注记）
+  confidentiality: "filtered",    // 保密维度：filtered（缺省）；新建组织同步集合可选 member-epoch-v1（§5）
   merge: "lww-record",
 });
 // encrypted 集合的授权名单 API（已随 C7 退役，留档——以下两行不再存在）：
@@ -173,12 +173,7 @@ personal scope 的 residency 即 devices 轴）：
 
 `confidentiality` 轴（**一期实现**，见 §8）：
 
-> **C7 注记（2026-09）**：`encrypted` 取值及其全部机制（透明加解密、密钥
-> 生成/epoch 轮换/定向派发、名单 owner 自治与重置接管、内核 readers 过滤）
-> **已随 encrypted 轴整体退役**——`confidentiality` 收缩为单值 `filtered`
-> （退役决策与删除面清单见 [community-affairs](../community-affairs) §5）。
-> 以下 `filtered` 条目为现役口径；`encrypted` 相关段落保留为历史设计档案，
-> 不再对应任何实现。
+> C7 在 2026-09 退役了 `encrypted`、集合读者名单与 owner 发钥。后续 A51 新增独立选项 `member-epoch-v1`。当前组织签署策略授权轮换，内核为每个已验绑的在册成员包裹当代域密钥。授权包随 `org:structure@v1` 复制，记录值以密文随自身集合复制。个人和组织成员均可收钥。子组织由持有子组织根私钥的现任管理员，用共同体域身份收发针对该域的 orgsync 信封。权限、应用范围与旧集合兼容见[插件数据 API §5.2](../plugins/plugin-data-api#52-成员代际加密)。以下旧 `encrypted` 设计属于历史档案。
 
 - **目的**：`filtered` 防的是普通成员越权（靠数据账号诚实执行过滤）；
   ~~`encrypted` 额外防的是**数据账号自己**——设备被攻破/丢失/送修、人员好奇心，
